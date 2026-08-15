@@ -48,6 +48,10 @@ export async function getWeekOccurrences(userId: string, tasks: TaskLike[], week
     .filter((item) => !completionMap.get(`${item.task.id}:${item.date}`)?.skipped)
     .filter((item) => {
       if (!item.task.deletedAt) return true;
+      // Apagar corta de hoje em diante; o que já passou é histórico e continua no dia,
+      // tenha sido marcado como feito ou não (antes só sobrevivia se estivesse feito,
+      // então apagar um evento passado o sumia do dia dele também).
+      if (item.date < todayISO) return true;
       return completionMap.get(`${item.task.id}:${item.date}`)?.done === true;
     })
     .map((item) => {

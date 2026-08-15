@@ -44,7 +44,7 @@ Erro padrão: `{statusCode, message}`.
 |---|---|---|
 | `/auth` | POST register, login, refresh, resend-verification, forgot-password, reset-password, cancel-email-change · GET me, verify-email, verify-email-change · PATCH profile · POST change-password · DELETE account | login com rate-limit (5/min); register e demais fluxos de email com `RATE_LIMIT_AUTH` |
 | `/categories` | GET /, POST /, PATCH /:id, DELETE /:id | |
-| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, POST /:id/extra-days | linha única cobre rotina recorrente OU evento pontual (campo `type`) |
+| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, DELETE /scheduled/past, POST /:id/extra-days | linha única cobre rotina recorrente OU evento pontual (campo `type`); `DELETE /scheduled/past` soft-deleta de uma vez todo evento cuja data (ou `endDate`) já passou — usado pelo "Apagar todos" da seção Passados |
 | `/week` | GET /?weekStart=YYYY-MM-DD | expande `Task`+`ExtraOccurrence` da semana via `buildWeekOccurrences` (shared) e junta com `Completion` |
 | `/completions` | PUT /, PATCH / | upsert de done/skipped por (taskId, date) |
 | `/goals` | GET /, GET /summary, POST /, PATCH /:id, DELETE /:id, PUT /:id/progress | |

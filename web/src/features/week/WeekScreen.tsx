@@ -238,6 +238,9 @@ export function WeekScreen() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['week', weekStartISO] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      // Apagar daqui remove a Task inteira — as abas Rotinas e Eventos listam a mesma Task.
+      qc.invalidateQueries({ queryKey: ['tasks'] });
+      qc.invalidateQueries({ queryKey: ['events'] });
     },
     onError: () => showError('Erro ao apagar. Tente novamente.'),
   });
@@ -450,17 +453,13 @@ export function WeekScreen() {
                   {isConfirming ? (
                     <div className="task-row" style={{ gap: 8, flexWrap: 'wrap', rowGap: 6 }}>
                       <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', flex: '1 1 160px' }}>
-                        {item.type === 'RECURRING' ? 'Remover só esse dia ou a rotina toda?' : 'Remover deste dia?'}
+                        {item.type === 'RECURRING' ? 'Remover só esse dia ou a rotina toda?' : 'Remover só esse dia ou o evento todo?'}
                       </span>
                       <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => setConfirmSkip(null)}>Não</button>
-                      {item.type === 'RECURRING' ? (
-                        <>
-                          <button className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Só hoje</button>
-                          <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { deleteRoutineMutation.mutate(item.taskId); setConfirmSkip(null); }}>Rotina toda</button>
-                        </>
-                      ) : (
-                        <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Sim</button>
-                      )}
+                      <button className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Só esse dia</button>
+                      <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { deleteRoutineMutation.mutate(item.taskId); setConfirmSkip(null); }}>
+                        {item.type === 'RECURRING' ? 'Rotina toda' : 'Evento todo'}
+                      </button>
                     </div>
                   ) : (
                     <div
@@ -505,17 +504,13 @@ export function WeekScreen() {
                 {isConfirming ? (
                   <div className="task-row" style={{ gap: 8, flexWrap: 'wrap', rowGap: 6 }}>
                     <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', flex: '1 1 160px' }}>
-                      {item.type === 'RECURRING' ? 'Remover só esse dia ou a rotina toda?' : 'Remover deste dia?'}
+                      {item.type === 'RECURRING' ? 'Remover só esse dia ou a rotina toda?' : 'Remover só esse dia ou o evento todo?'}
                     </span>
                     <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => setConfirmSkip(null)}>Não</button>
-                    {item.type === 'RECURRING' ? (
-                      <>
-                        <button className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Só hoje</button>
-                        <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { deleteRoutineMutation.mutate(item.taskId); setConfirmSkip(null); }}>Rotina toda</button>
-                      </>
-                    ) : (
-                      <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Sim</button>
-                    )}
+                    <button className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { skipMutation.mutate({ taskId: item.taskId, date: item.date }); setConfirmSkip(null); }}>Só esse dia</button>
+                    <button className="btn btn-danger" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => { deleteRoutineMutation.mutate(item.taskId); setConfirmSkip(null); }}>
+                      {item.type === 'RECURRING' ? 'Rotina toda' : 'Evento todo'}
+                    </button>
                   </div>
                 ) : (
                   <>

@@ -138,6 +138,24 @@ export async function deleteTask(userId: string, id: string) {
   return { success: true };
 }
 
+// Limpa de uma vez a lista de "Passados" da aba Eventos. É o mesmo soft-delete do
+// deleteTask (deletedAt = hoje), então as ocorrências já passadas continuam no dia
+// delas na Semana — só o evento sai da listagem.
+export async function deletePastEvents(userId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const events = await prisma.task.findMany({
+    where: { userId, type: 'SCHEDULED', deletedAt: null },
+    select: { id: true, date: true, endDate: true },
+  });
+  // O "fim" de um evento multi-dia é o endDate; sem ele, a própria data. Filtro em JS
+  // porque esse coalesce não sai limpo no where do Prisma e a lista é pequena.
+  const pastIds = events.filter((e) => (e.endDate ?? e.date ?? '') < today).map((e) => e.id);
+  if (pastIds.length > 0) {
+    await prisma.task.updateMany({ where: { id: { in: pastIds }, userId }, data: { deletedAt: today } });
+  }
+  return { success: true, count: pastIds.length };
+}
+
 export async function addExtraOccurrence(userId: string, taskId: string, date: string) {
   const existing = await prisma.task.findFirst({ where: { id: taskId, userId } });
   if (!existing) throw new Error('Tarefa não encontrada');

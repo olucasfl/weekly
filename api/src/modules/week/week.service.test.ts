@@ -29,6 +29,27 @@ describe('getWeekOccurrences', () => {
     expect(occurrences.some((item) => item.title === 'Reunião')).toBe(true);
   });
 
+  it('mantém no dia a ocorrência passada de um evento apagado, mesmo sem estar feita', async () => {
+    const past = new Date();
+    past.setDate(past.getDate() - 28);
+    const weekStartISO = mondayOf(past);
+    const eventDate = new Date(weekStartISO + 'T12:00:00');
+    eventDate.setDate(eventDate.getDate() + 2);
+    const eventDateISO = eventDate.toISOString().slice(0, 10);
+    const todayISO = new Date().toISOString().slice(0, 10);
+
+    const tasks = [
+      {
+        id: '1', title: 'Consulta', type: 'SCHEDULED' as const, weekdays: [],
+        date: eventDateISO, startTime: '10:00', active: true,
+        deletedAt: todayISO,
+      },
+    ];
+
+    const occurrences = await getWeekOccurrences('user-1', tasks, weekStartISO);
+    expect(occurrences.map((o) => o.date)).toContain(eventDateISO);
+  });
+
   it('esconde ocorrências futuras de uma rotina pausada, mas mantém as passadas', async () => {
     const today = new Date();
     const todayISO = today.toISOString().slice(0, 10);

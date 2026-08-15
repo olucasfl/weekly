@@ -126,10 +126,34 @@ export function startNotificationJob() {
           deletedAt: null,
           OR: [{ reminder: true }, { important: true }],
         },
-        include: { user: { include: { pushSubscriptions: true } } },
+        include: {
+          user: { include: { pushSubscriptions: true } },
+          extraOccurrences: { select: { date: true } },
+        },
       });
 
       if (tasks.length === 0) return;
+
+      // Ocorrências removidas de um dia específico (o "Só hoje" da Semana grava um
+      // Completion com skipped=true) não podem notificar — o job só olhava a recorrência
+      // e continuava avisando de um dia que o usuário já tinha apagado.
+      const utcToday = new Date().toISOString().slice(0, 10);
+      let maxOffset = 0;
+      for (const t of tasks) {
+        if (t.reminder && t.reminderMin >= 1440) maxOffset = Math.max(maxOffset, Math.floor(t.reminderMin / 1440));
+        if (t.important && t.countdownDays) maxOffset = Math.max(maxOffset, t.countdownDays);
+      }
+      // Janela de ontem (fusos atrás do UTC) até o maior offset usado por lembrete de
+      // dia/contagem regressiva + 1 (fusos à frente).
+      const skippedRows = await prisma.completion.findMany({
+        where: {
+          skipped: true,
+          taskId: { in: tasks.map((t) => t.id) },
+          date: { gte: addDays(utcToday, -1), lte: addDays(utcToday, maxOffset + 1) },
+        },
+        select: { taskId: true, date: true },
+      });
+      const skipped = new Set(skippedRows.map((c) => `${c.taskId}:${c.date}`));
 
       // Group by userId so we run recurrence logic once per user
       const byUser = new Map<string, typeof tasks>();
@@ -184,6 +208,10 @@ export function startNotificationJob() {
           monthlyWeek: t.monthlyWeek ?? undefined,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           yearlyMonth: (t as any).yearlyMonth ?? undefined,
+          // Sem estes dois o job notificava rotina pausada e ignorava dia extra —
+          // divergindo do que a tela da Semana mostra para o mesmo dia.
+          pausedUntil: t.pausedUntil ?? undefined,
+          extraDays: t.extraOccurrences.map((e) => e.date),
         }));
 
         for (const [tz, tzSubs] of subsByTz) {
@@ -193,13 +221,14 @@ export function startNotificationJob() {
           // ── 1. Same-day reminders (reminderMin < 1440) ──────────────────
           const reminderTasks = userTasks.filter(t => t.reminder && t.reminderMin < 1440);
           if (reminderTasks.length > 0) {
-            const todayOccs = buildWeekOccurrences(taskLikes, mondayOf(dateStr));
+            const todayOccs = buildWeekOccurrences(taskLikes, mondayOf(dateStr), dateStr);
             const todayTaskIds = new Set(
               todayOccs.filter(o => o.date === dateStr).map(o => o.task.id)
             );
 
             for (const task of reminderTasks) {
               if (!todayTaskIds.has(task.id)) continue;
+              if (skipped.has(`${task.id}:${dateStr}`)) continue;
 
               const startMin = timeToMinutes(task.startTime);
               const reminderAt = startMin - task.reminderMin;
@@ -232,13 +261,14 @@ export function startNotificationJob() {
 
             for (const [reminderDays, tasks] of grouped) {
               const targetDate = addDays(dateStr, reminderDays);
-              const futureOccs = buildWeekOccurrences(taskLikes, mondayOf(targetDate));
+              const futureOccs = buildWeekOccurrences(taskLikes, mondayOf(targetDate), dateStr);
               const futureTaskIds = new Set(
                 futureOccs.filter(o => o.date === targetDate).map(o => o.task.id)
               );
 
               for (const task of tasks) {
                 if (!futureTaskIds.has(task.id)) continue;
+                if (skipped.has(`${task.id}:${targetDate}`)) continue;
 
                 const startMin = timeToMinutes(task.startTime);
                 const diff = nowMin - startMin;
@@ -275,6 +305,7 @@ export function startNotificationJob() {
               targetDate = nextYearlyOccurrence((task as any).yearlyMonth, task.monthlyDay, dateStr);
             }
             if (!targetDate) continue;
+            if (skipped.has(`${task.id}:${targetDate}`)) continue;
 
             const daysUntil = diffDays(targetDate, dateStr);
             if (daysUntil <= 0 || daysUntil > task.countdownDays) continue;

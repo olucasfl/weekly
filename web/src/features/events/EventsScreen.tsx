@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Bell, CalendarDays, Search, ArrowRight, X, ChevronDown, ChevronUp, Star, ListChecks } from 'lucide-react';
+import { Plus, Bell, CalendarDays, Search, ArrowRight, X, ChevronDown, ChevronUp, Star, ListChecks, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AppNav } from '../../components/AppNav';
 import { TaskRowSkeleton } from '../../components/Skeleton';
@@ -21,7 +21,6 @@ type Event = {
   important: boolean;
   countdownDays?: number | null;
   active: boolean;
-  deletedAt?: string | null;
   notes?: string | null;
   steps?: EventStep[];
 };
@@ -104,7 +103,7 @@ export function EventModal({ event, initialDate, onClose, onSaved }: { event: Ev
 
   const del = useMutation({
     mutationFn: () => api(`/tasks/${event!.id}`, { method: 'DELETE' }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['events'] }); onClose(); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['events'] }); qc.invalidateQueries({ queryKey: ['week'] }); onClose(); },
   });
 
   function submit() {
@@ -316,11 +315,23 @@ export function EventsScreen() {
   const [showUpcoming, setShowUpcoming] = useState(true);
   const [showPast, setShowPast] = useState(false);
 
+  const qc = useQueryClient();
+  const [confirmClearPast, setConfirmClearPast] = useState(false);
+
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: ['events'],
-    // includeDeleted=true: eventos apagados continuam aparecendo em "Passados" como histórico,
-    // do mesmo jeito que rotinas apagadas mantêm suas ocorrências passadas visíveis na semana.
-    queryFn: () => api('/tasks?type=scheduled&includeDeleted=true'),
+    // Sem includeDeleted: apagar um evento tira ele desta aba. O histórico do dia não se
+    // perde — a ocorrência já passada continua aparecendo na Semana (soft-delete).
+    queryFn: () => api('/tasks?type=scheduled'),
+  });
+
+  const clearPast = useMutation({
+    mutationFn: () => api('/tasks/scheduled/past', { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] });
+      qc.invalidateQueries({ queryKey: ['week'] });
+      setConfirmClearPast(false);
+    },
   });
 
   const today = todayISO();
@@ -328,19 +339,14 @@ export function EventsScreen() {
   const filtered = q ? events.filter((e) => e.title.toLowerCase().includes(q)) : events;
 
   const todayEvents = filtered.filter((e) => {
-    if (e.deletedAt) return false;
     if (!e.date) return false;
     if (e.endDate) return e.date <= today && e.endDate >= today;
     return e.date === today;
   }).sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  const upcoming = filtered.filter((e) => {
-    if (e.deletedAt) return false;
-    return (e.date ?? '') > today;
-  }).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.startTime.localeCompare(b.startTime));
+  const upcoming = filtered.filter((e) => (e.date ?? '') > today)
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.startTime.localeCompare(b.startTime));
 
-  // Eventos apagados entram aqui como histórico (desde que a data já tenha passado) — só
-  // ficam de fora de "Hoje"/"Próximos" (filtros acima já excluem e.deletedAt nesses dois).
   const past = filtered.filter((e) =>
     (e.endDate ? e.endDate : e.date ?? '') < today
   ).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
@@ -477,6 +483,33 @@ export function EventsScreen() {
                 {showPast ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </span>
             </button>
+            {showPast && (
+              confirmClearPast ? (
+                <div className="task-row" style={{ gap: 8, flexWrap: 'wrap', rowGap: 6 }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', flex: '1 1 160px' }}>
+                    Apagar {past.length === 1 ? 'o evento passado' : `os ${past.length} eventos passados`}? Eles continuam no dia deles na Semana.
+                  </span>
+                  <button className="btn btn-ghost" style={{ padding: '4px 10px', fontSize: '0.8rem' }} onClick={() => setConfirmClearPast(false)}>Não</button>
+                  <button
+                    className="btn btn-danger"
+                    style={{ padding: '4px 10px', fontSize: '0.8rem' }}
+                    onClick={() => clearPast.mutate()}
+                    disabled={clearPast.isPending}
+                  >
+                    {clearPast.isPending ? 'Apagando…' : 'Apagar todos'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="btn btn-ghost"
+                  style={{ gap: 6, padding: '4px 10px', fontSize: '0.8rem', alignSelf: 'flex-start', marginBottom: 4 }}
+                  onClick={() => setConfirmClearPast(true)}
+                >
+                  <Trash2 size={13} strokeWidth={1.8} />
+                  Apagar todos
+                </button>
+              )
+            )}
             {showPast && past.map((ev) => (
               <div key={ev.id} className="task-row done" onClick={() => setModal({ open: true, event: ev })}>
                 <div className="task-cat-bar" style={{ background: EVENT_COLOR, opacity: 0.4 }} />
@@ -493,7 +526,7 @@ export function EventsScreen() {
                   <div className="task-meta">
                     {ev.date ? formatDate(ev.date) : ''}{ev.endDate ? ` → ${formatDate(ev.endDate)}` : ''} · {ev.startTime}
                     <span style={{ color: EVENT_COLOR, fontWeight: 600, marginLeft: 5, opacity: 0.6 }}>
-                      · {ev.deletedAt ? 'Evento apagado' : 'Evento'}
+                      · Evento
                     </span>
                   </div>
                 </div>

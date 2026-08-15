@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { addExtraOccurrence, createTask, deleteTask, listTasks, updateTask } from './tasks.service.js';
+import { addExtraOccurrence, createTask, deletePastEvents, deleteTask, listTasks, updateTask } from './tasks.service.js';
 import { toggleStepCompletion } from '../completions/completions.service.js';
 
 const taskInputSchema = z.object({
@@ -77,6 +77,20 @@ export const tasksRoutes: FastifyPluginAsync = async (app) => {
       return reply.send(task);
     } catch (error) {
       return reply.code(404).send({ statusCode: 404, message: error instanceof Error ? error.message : 'Erro ao atualizar tarefa' });
+    }
+  });
+
+  // Rota estática antes de /:id — apaga em lote os eventos já passados.
+  app.delete('/scheduled/past', async (request, reply) => {
+    const userId = request.user?.sub;
+    if (!userId) {
+      return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
+    }
+
+    try {
+      return reply.send(await deletePastEvents(userId));
+    } catch (error) {
+      return reply.code(400).send({ statusCode: 400, message: error instanceof Error ? error.message : 'Erro ao apagar eventos passados' });
     }
   });
 
