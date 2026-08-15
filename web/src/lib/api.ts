@@ -43,6 +43,22 @@ async function tryRefresh(): Promise<string | null> {
   return _refreshing;
 }
 
+// Rotas públicas do backend (espelha PUBLIC_PATHS em api/src/app.ts): um 401 aqui é
+// credencial/link errado, não sessão vencida — tentar refresh não faria sentido. O resto
+// de /auth/* (me, profile, change-password, account…) é autenticado e PRECISA do refresh:
+// checar só o prefixo "/auth/" deixava essas rotas sem renovação e elas quebravam sozinhas
+// 15 min depois do login.
+const PUBLIC_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/verify-email',
+  '/auth/verify-email-change',
+  '/auth/resend-verification',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+]);
+
 function buildHeaders(token: string | null, init?: RequestInit) {
   return {
     'Content-Type': 'application/json',
@@ -63,7 +79,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     headers: buildHeaders(token, init),
   });
 
-  if (res.status === 401 && !path.startsWith('/auth/')) {
+  if (res.status === 401 && !PUBLIC_PATHS.has(path.split('?')[0])) {
     const newToken = await tryRefresh();
     if (newToken) {
       const retry = await fetch(`${API_URL}${path}`, {

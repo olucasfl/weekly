@@ -66,9 +66,10 @@ export function AuthScreen() {
     setError('');
     setEmailNotVerified(false);
 
-    if (mode === 'register' && password !== confirm) {
-      setError('As senhas não coincidem');
-      return;
+    if (mode === 'register') {
+      if (!name.trim()) { setError('Informe seu nome'); return; }
+      if (password.length < 6) { setError('A senha precisa ter no mínimo 6 caracteres'); return; }
+      if (password !== confirm) { setError('As senhas não coincidem'); return; }
     }
 
     setLoading(true);
@@ -76,7 +77,7 @@ export function AuthScreen() {
       if (mode === 'register') {
         await api<{ id: string }>('/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
         });
         setRegistered(true);
         return;
@@ -84,7 +85,7 @@ export function AuthScreen() {
 
       const result = await api<{ user: User; accessToken: string; refreshToken: string }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
       setSession(result.user, result.accessToken, result.refreshToken);
       navigate('/');

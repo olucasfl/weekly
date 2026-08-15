@@ -17,15 +17,18 @@ import {
 } from './auth.service.js';
 import { isStudyTimerAllowed } from '../../lib/studyTimerAccess.js';
 
+// Mensagens em pt-BR porque elas chegam na tela: o catch genérico do register engolia o
+// motivo real ("senha curta" virava "Erro ao criar conta") e no login uma senha curta nem
+// chegava a ser comparada — estourava como 500.
 const registerInputSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(6),
+  name: z.string().trim().min(1, 'Informe seu nome'),
+  email: z.string().trim().email('Email inválido'),
+  password: z.string().min(6, 'A senha precisa ter no mínimo 6 caracteres'),
 });
 
 const loginInputSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.string().trim().email(),
+  password: z.string().min(1),
 });
 
 const RATE_LIMIT_AUTH   = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
@@ -33,9 +36,13 @@ const RATE_LIMIT_STRICT = { config: { rateLimit: { max: 20, timeWindow: '1 minut
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post('/register', RATE_LIMIT_AUTH, async (request, reply) => {
+    const parsed = registerInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ statusCode: 400, message: parsed.error.issues[0]?.message ?? 'Dados inválidos' });
+    }
+
     try {
-      const body = registerInputSchema.parse(request.body);
-      const user = await registerUser(body);
+      const user = await registerUser(parsed.data);
       return reply.code(201).send(user);
     } catch (error) {
       const msg = error instanceof Error ? error.message : '';
@@ -45,9 +52,14 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const parsed = loginInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      // Email malformado/senha vazia é credencial errada como qualquer outra — 401, não 500.
+      return reply.code(401).send({ statusCode: 401, message: 'Credenciais inválidas' });
+    }
+
     try {
-      const body = loginInputSchema.parse(request.body);
-      const result = await loginUser(body);
+      const result = await loginUser(parsed.data);
       return reply.send(result);
     } catch (error) {
       const msg = error instanceof Error ? error.message : '';

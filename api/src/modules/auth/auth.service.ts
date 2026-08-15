@@ -14,8 +14,21 @@ function generateToken() {
   return crypto.randomBytes(32).toString('hex');
 }
 
+// Email no Postgres é case-sensitive: quem cadastrou "Lucas@Gmail.com" (teclado do celular
+// capitaliza sozinho) não conseguia logar com "lucas@gmail.com" e ainda dava para criar duas
+// contas do mesmo email. Guardamos sempre em minúsculo e procuramos ignorando caixa, para
+// que as contas antigas gravadas com maiúscula continuem funcionando sem migração.
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase();
+}
+
+function findByEmail(email: string) {
+  return prisma.user.findFirst({ where: { email: { equals: normalizeEmail(email), mode: 'insensitive' } } });
+}
+
 export async function registerUser(input: { name: string; email: string; password: string }) {
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const email = normalizeEmail(input.email);
+  const existing = await findByEmail(email);
   if (existing) {
     throw new Error('Email já cadastrado');
   }
@@ -25,8 +38,8 @@ export async function registerUser(input: { name: string; email: string; passwor
 
   const user = await prisma.user.create({
     data: {
-      name: input.name,
-      email: input.email,
+      name: input.name.trim(),
+      email,
       password: await hashPassword(input.password),
       emailVerified: false,
       verificationToken,
@@ -57,7 +70,7 @@ export async function verifyEmail(token: string) {
 }
 
 export async function loginUser(input: { email: string; password: string }) {
-  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  const user = await findByEmail(input.email);
   if (!user) {
     throw new Error('Credenciais inválidas');
   }
@@ -82,7 +95,7 @@ export async function loginUser(input: { email: string; password: string }) {
 }
 
 export async function resendVerification(email: string) {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findByEmail(email);
   if (!user || user.emailVerified) return; // silencioso por segurança
 
   const verificationToken = generateToken();
@@ -92,7 +105,7 @@ export async function resendVerification(email: string) {
 }
 
 export async function forgotPassword(email: string) {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await findByEmail(email);
   if (!user) return; // silencioso por segurança — não revela se email existe
 
   const resetToken = generateToken();
@@ -153,23 +166,24 @@ export async function updateProfile(userId: string, input: { name?: string; emai
   const data: Record<string, unknown> = {};
 
   // Name: update immediately
-  if (input.name && input.name !== current.name) {
-    data.name = input.name;
+  if (input.name && input.name.trim() !== current.name) {
+    data.name = input.name.trim();
   }
 
   // Email: initiate pending verification flow
-  if (input.email && input.email !== current.email) {
-    const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const newEmail = input.email ? normalizeEmail(input.email) : null;
+  if (newEmail && newEmail !== normalizeEmail(current.email)) {
+    const existing = await findByEmail(newEmail);
     if (existing) throw new Error('Email já está em uso');
 
     const pendingEmailToken = generateToken();
-    data.pendingEmail = input.email;
+    data.pendingEmail = newEmail;
     data.pendingEmailToken = pendingEmailToken;
     data.pendingEmailExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
 
-    const updatedName = (input.name ?? current.name);
+    const updatedName = (input.name?.trim() || current.name);
     await prisma.user.update({ where: { id: userId }, data });
-    await sendEmailChangeVerification(input.email, updatedName, pendingEmailToken);
+    await sendEmailChangeVerification(newEmail, updatedName, pendingEmailToken);
 
     const updated = await prisma.user.findUnique({ where: { id: userId } });
     return {
@@ -190,7 +204,7 @@ export async function verifyEmailChange(token: string) {
   if (!user || !user.pendingEmail) throw new Error('Link inválido ou expirado');
   if (!user.pendingEmailExpiry || user.pendingEmailExpiry < new Date()) throw new Error('Link inválido ou expirado');
 
-  const alreadyTaken = await prisma.user.findUnique({ where: { email: user.pendingEmail } });
+  const alreadyTaken = await findByEmail(user.pendingEmail);
   if (alreadyTaken && alreadyTaken.id !== user.id) throw new Error('Este email já está sendo usado por outra conta');
 
   await prisma.user.update({
