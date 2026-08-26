@@ -11,7 +11,7 @@ type Category = { id: string; name: string; color: string };
 
 type TaskStep = { id: string; title: string };
 
-type Task = {
+export type Task = {
   id: string;
   title: string;
   type: string;
@@ -315,7 +315,13 @@ export function TaskModal({ task, categories, initialWeekday, onClose, onSaved }
 
   const del = useMutation({
     mutationFn: () => api(`/tasks/${task!.id}`, { method: 'DELETE' }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); onClose(); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['tasks'] });
+      // A aba Semana também lê essa Task (via GET /week) — sem isso ela some do
+      // Rotinas mas continua aparecendo com dados velhos na Semana até o refetch natural.
+      qc.invalidateQueries({ queryKey: ['week'] });
+      onClose();
+    },
   });
 
   function submit() {

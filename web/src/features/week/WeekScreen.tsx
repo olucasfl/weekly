@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Check, Leaf, CheckCheck, RotateCcw, List, LayoutGrid, CalendarDays, ArrowRight, Trash2, Plus, Repeat } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Check, Leaf, CheckCheck, RotateCcw, List, LayoutGrid, CalendarDays, ArrowRight, Trash2, Plus, Repeat, Pencil } from 'lucide-react';
 import { api } from '../../lib/api';
 import { localISO, weekStartOf, addDays } from '../../lib/date';
 import { EVENT_COLOR, DAY_NAMES, DAY_NAMES_FULL, MONTH_NAMES_LC } from '../../lib/constants';
@@ -9,8 +9,8 @@ import { LogoFull } from '../../components/Logo';
 import { TaskRowSkeleton } from '../../components/Skeleton';
 import { TimeGridView } from './TimeGridView';
 import { MonthView } from './MonthView';
-import { TaskModal } from '../tasks/TasksScreen';
-import { EventModal } from '../events/EventsScreen';
+import { TaskModal, type Task } from '../tasks/TasksScreen';
+import { EventModal, type Event } from '../events/EventsScreen';
 import { WeekGoalsCard } from '../goals/GoalsCard';
 
 type Occurrence = {
@@ -30,19 +30,10 @@ type Occurrence = {
   steps?: { id: string; title: string; done: boolean }[];
 };
 
-type AnyTask = {
-  id: string;
-  title: string;
-  type: 'RECURRING' | 'SCHEDULED';
-  date?: string | null;
-  startTime: string;
-  endTime?: string | null;
-  notes?: string | null;
-  reminder: boolean;
-  reminderMin: number;
-  categoryId?: string | null;
-  category?: { id: string; name: string; color: string } | null;
-};
+// GET /tasks?type=scheduled|recurring já retorna a Task inteira (categoria + steps incluídos),
+// então dá pra reaproveitar essas listas tanto no "usar rotina/evento existente" quanto pra abrir
+// o TaskModal/EventModal em modo de edição direto na aba Semana, sem precisar de um novo fetch por id.
+type WeekEvent = Event & { categoryId?: string | null; category?: { id: string; name: string; color: string } | null };
 
 function fmtShort(iso: string) {
   const d = new Date(iso + 'T12:00:00');
@@ -64,6 +55,8 @@ export function WeekScreen() {
   const [addingTaskId, setAddingTaskId] = useState<string | null>(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [showTaskModal, setShowTaskModal] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<WeekEvent | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [expandedChecklist, setExpandedChecklist] = useState<Record<string, boolean>>({});
   const showAddExisting = sheetStep !== 'closed';
 
@@ -78,16 +71,14 @@ export function WeekScreen() {
     queryFn: () => api(`/week?start=${weekStartISO}`),
   });
 
-  const { data: allRecurring = [], isLoading: loadingRecurring } = useQuery<AnyTask[]>({
+  const { data: allRecurring = [], isLoading: loadingRecurring } = useQuery<Task[]>({
     queryKey: ['tasks', 'recurring'],
     queryFn: () => api('/tasks?type=recurring'),
-    enabled: showAddExisting,
   });
 
-  const { data: allEvents = [], isLoading: loadingEvents } = useQuery<AnyTask[]>({
+  const { data: allEvents = [], isLoading: loadingEvents } = useQuery<WeekEvent[]>({
     queryKey: ['tasks', 'scheduled'],
     queryFn: () => api('/tasks?type=scheduled'),
-    enabled: showAddExisting,
   });
 
   const loadingAddModal = loadingRecurring || loadingEvents;
@@ -95,7 +86,7 @@ export function WeekScreen() {
   const { data: categories = [] } = useQuery<{ id: string; name: string; color: string }[]>({
     queryKey: ['categories'],
     queryFn: () => api('/categories'),
-    enabled: showTaskModal,
+    enabled: showTaskModal || !!editingTask,
   });
 
   const { data: note } = useQuery<{ date: string; content: string }>({
@@ -246,7 +237,7 @@ export function WeekScreen() {
   });
 
   const addExistingMutation = useMutation({
-    mutationFn: (task: AnyTask) => {
+    mutationFn: (task: { id: string }) => {
       setAddingTaskId(task.id);
       return api(`/tasks/${task.id}/extra-days`, {
         method: 'POST',
@@ -267,6 +258,20 @@ export function WeekScreen() {
   function onToggle(taskId: string, date: string, done: boolean) {
     if ('vibrate' in navigator) navigator.vibrate(30);
     toggleMutation.mutate({ taskId, date, done });
+  }
+
+  function onEditEvent(taskId: string) {
+    const event = allEvents.find((e) => e.id === taskId);
+    if (event) setEditingEvent(event);
+  }
+
+  function onEditItem(item: Occurrence) {
+    if (item.type === 'SCHEDULED') {
+      onEditEvent(item.taskId);
+      return;
+    }
+    const task = allRecurring.find((t) => t.id === item.taskId);
+    if (task) setEditingTask(task);
   }
 
   function onToggleStep(taskId: string, date: string, stepId: string, done: boolean, allSteps: { id: string; done: boolean }[]) {
@@ -485,6 +490,15 @@ export function WeekScreen() {
                           </span>
                         </div>
                       </div>
+                      {item.type === 'SCHEDULED' && (
+                        <button
+                          className="btn-skip"
+                          onClick={(e) => { e.stopPropagation(); onEditEvent(item.taskId); }}
+                          title="Editar evento"
+                        >
+                          <Pencil size={13} strokeWidth={1.8} />
+                        </button>
+                      )}
                       <button
                         className="btn-skip"
                         onClick={(e) => { e.stopPropagation(); setConfirmSkip(item.taskId + item.date); }}
@@ -569,6 +583,13 @@ export function WeekScreen() {
                         ? <ChevronUp size={14} strokeWidth={2} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                         : <ChevronDown size={14} strokeWidth={2} color="var(--text-muted)" style={{ flexShrink: 0 }} />
                     )}
+                    <button
+                      className="btn-skip"
+                      onClick={(e) => { e.stopPropagation(); onEditItem(item); }}
+                      title={item.type === 'RECURRING' ? 'Editar rotina' : 'Editar evento'}
+                    >
+                      <Pencil size={13} strokeWidth={1.8} />
+                    </button>
                     <button
                       className="btn-skip"
                       onClick={(e) => { e.stopPropagation(); setConfirmSkip(item.taskId + item.date); }}
@@ -710,12 +731,30 @@ export function WeekScreen() {
           onSaved={() => qc.invalidateQueries({ queryKey: ['week'] })}
         />
       )}
+      {editingEvent && (
+        <EventModal
+          event={editingEvent}
+          onClose={() => setEditingEvent(null)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ['week'] });
+            qc.invalidateQueries({ queryKey: ['tasks', 'scheduled'] });
+          }}
+        />
+      )}
       {showTaskModal && (
         <TaskModal
           task={null}
           categories={categories}
           initialWeekday={new Date(selectedDate + 'T12:00:00').getDay()}
           onClose={() => setShowTaskModal(false)}
+          onSaved={() => qc.invalidateQueries({ queryKey: ['week'] })}
+        />
+      )}
+      {editingTask && (
+        <TaskModal
+          task={editingTask}
+          categories={categories}
+          onClose={() => setEditingTask(null)}
           onSaved={() => qc.invalidateQueries({ queryKey: ['week'] })}
         />
       )}

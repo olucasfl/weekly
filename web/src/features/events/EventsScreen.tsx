@@ -9,7 +9,7 @@ import { ChecklistFieldEditor, type ChecklistStep } from '../../components/Check
 
 type EventStep = { id: string; title: string };
 
-type Event = {
+export type Event = {
   id: string;
   title: string;
   date?: string | null;
@@ -97,13 +97,26 @@ export function EventModal({ event, initialDate, onClose, onSaved }: { event: Ev
   const upsert = useMutation({
     mutationFn: (d: Record<string, unknown>) =>
       isEdit ? api(`/tasks/${event.id}`, { method: 'PATCH', body: JSON.stringify(d) }) : api('/tasks', { method: 'POST', body: JSON.stringify(d) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['events'] }); onSaved?.(); onClose(); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] });
+      // WeekScreen mantém sua própria lista de eventos (['tasks','scheduled']) pro botão de
+      // editar/pencil na aba Semana — sem isso ela fica com título/horário desatualizado até
+      // o staleTime global expirar sozinho.
+      qc.invalidateQueries({ queryKey: ['tasks', 'scheduled'] });
+      onSaved?.();
+      onClose();
+    },
     onError: (e) => setError(e instanceof Error ? e.message : 'Erro'),
   });
 
   const del = useMutation({
     mutationFn: () => api(`/tasks/${event!.id}`, { method: 'DELETE' }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['events'] }); qc.invalidateQueries({ queryKey: ['week'] }); onClose(); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['events'] });
+      qc.invalidateQueries({ queryKey: ['week'] });
+      qc.invalidateQueries({ queryKey: ['tasks', 'scheduled'] });
+      onClose();
+    },
   });
 
   function submit() {
