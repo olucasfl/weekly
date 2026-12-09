@@ -4,3 +4,6 @@ dist/
 .vite/
 coverage/
 *.tsbuildinfo
+
+# scratch dos canvases de design (fontes das pranchas)
+.artifact-tmp/

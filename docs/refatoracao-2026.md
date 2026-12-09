@@ -1,8 +1,10 @@
 # Weekly — Auditoria + Plano de Refatoração (dez/2026)
 
 > **Status:** só pesquisa, diagnóstico e proposta. Nada de código de produção foi escrito nesta
-> rodada. Design (animações, transições, loadings, exceptions, visual) vem numa rodada seguinte e
-> **não** está coberto aqui.
+> rodada. O **visual** foi decidido em 09/12/2026 — **Direção B, "Editorial"** — e vive em
+> [`guia-visual.md`](guia-visual.md): temas claro e escuro, marca, ícones do PWA, componentes,
+> motion, padrões de celular/PC/responsividade e checklist de aceite. Este documento é o "o quê e em
+> que ordem"; o guia é o "como".
 >
 > **Base auditada:** branch `main` em `3775a40`, working tree limpo. `npm --prefix api run test` →
 > 5/5 verdes. `tsc` em `api/` e `web/` → exit 0.
@@ -633,6 +635,7 @@ colunas; sheet vs painel lateral; lista vs grade densa). Quando só mudam tamanh
 | 5 | Escopo mobile × desktop | ⏳ **Pendente** — Etapa 3 tem três variantes em §5.5 |
 | 6 | Widgets de tela de início | ✅ **Níveis 1 e 2** (§5.6.3) → **W1 + W2**. O app apenas **expõe os dados**, opt-in. Nível 3 (**W3**, widget nativo) ❌ recusado. **Regra: pegada zero no app** — §5.6.4 |
 | 7 | Integrações, de modo geral | ✅ **Nenhuma liga sozinha**, nenhum endpoint existe antes do opt-in — §5.6.1 |
+| 8 | Direção visual | ✅ **B — "Editorial"**: clara por padrão **+ tema escuro completo**, acento violeta, `Space Grotesk` display, anel de sete arcos servindo de marca **e** de medidor de progresso. Tudo em [`guia-visual.md`](guia-visual.md). A direção A ("Operador", escura e densa) ❌ recusada |
 
 ### 5.2 Etapa 0 — Rede de segurança · 1-2 dias
 
@@ -685,6 +688,24 @@ Depende da Etapa 1 (**N5** usa o `ItemForm` de **U1**).
 
 **Risco:** médio — **N5** muda o mapa mental do app e é a maior refatoração de UI do plano.
 **Feito quando:** nenhuma tela guarda data em estado interno, toda visão é linkável, e o nav tem 5 itens.
+
+### 5.4a Etapa 2.5 — Fundação visual (Direção B) · 5 dias
+
+Etapa criada em 09/12/2026, quando a direção visual foi escolhida. **Detalhada em
+[`guia-visual.md`](guia-visual.md)** — aqui fica só o resumo e o encaixe no plano.
+
+| # | Tipo | O que |
+|---|---|---|
+| 1 | R | **V1** `tokens.css` com os **dois temas inteiros** (claro e escuro), incluindo semântica, categorias, elevação, marca e esqueleto |
+| 2 | F | **V2** Troca de tema: `auto` / claro / escuro, script anti-flash antes do primeiro paint, `theme-color` por tema, `color-scheme`, View Transition de 260ms |
+| 3 | R | **V3** Fontes autohospedadas (Fontsource) com pesos e subset exatos — acaba a dependência do CDN do Google |
+| 4 | F | **V4** `WeekRing` (logo = medidor) + kit do PWA gerado de **um** SVG master: `any`, `maskable`, `monochrome`, apple-touch, favicon e splash **clara e escura** |
+| 5 | R | **V5** Os 15 componentes base do §6 do guia, cada um com todos os estados, nos dois temas |
+| 6 | F | **V6** Camada de motion: corte global de `prefers-reduced-motion`, transições CSS, `withTransition`, `LazyMotion` nos 3 pontos de gesto, header com `scroll-timeline` |
+| 7 | R | **V7** Checagem de contraste dos dois temas no CI — build vermelho se um par reprovar |
+
+**Dependência: nenhuma.** Não toca rota, dado nem recorrência, então roda em paralelo com as Etapas
+0 e 1. Depois dela a Etapa 3 vira "montar com os componentes que já existem" em vez de "desenhar".
 
 ### 5.5 Etapa 3 — Mobile e desktop · ⏳ escopo pendente
 
@@ -917,24 +938,28 @@ certo aqui.
 ### 5.9 Sequência e dependências
 
 ```
-Etapa 0 ──► Etapa 1 ──► Etapa 2 ──► [design] ──► Etapa 5
+Etapa 0 ──► Etapa 1 ──► Etapa 2 ──────────────────► Etapa 5
    │           │  └─ F2 ───────────┐     │
    │           └───────────────────┼─────┴──► Etapa 4
    │                               │          I3 · I5 · I7 · W1 · W2
-   └──► Etapa 3 (3A a qualquer momento; 3B/3C depois da Etapa 2)
+   ├──► Etapa 2.5 (fundação visual, em paralelo) ──┐
+   │                                               ▼
+   └──────────────────────────────────► Etapa 3 (3A a qualquer momento; 3B/3C depois da 2 e da 2.5)
 ```
 
 - **Etapa 0 → todas:** `queryKeys` e `dates.ts` são usados por todo o resto.
 - **F2 (Etapa 1) → I5 (Etapa 4):** feriado precisa de categoria no formulário.
 - **U1 (Etapa 1) → N5 (Etapa 2):** a tela Agenda usa o formulário único.
 - **N1 (Etapa 2) → W2 (Etapa 4):** o widget precisa de `/dia/:date` para o toque abrir o dia certo.
+- **Etapa 2.5 → Etapa 3:** as telas da Etapa 3 são montadas com os tokens e componentes da 2.5.
+  Fazer a 3 antes significa desenhar duas vezes e depois retrabalhar nos dois temas.
 - **3A é independente** e pode entrar a qualquer momento, inclusive antes da Etapa 1 — é quase todo CSS.
-- **Design** (animações, transições, loadings, exceptions) entra entre a Etapa 2/3 e a Etapa 5, em rodada própria, fora deste documento.
 - **Nada da Etapa 4 é pré-requisito de nada.** É a etapa mais fácil de postergar ou fatiar: cada
   item liga sozinho e, desligado, não existe para o app (§5.6.4).
 
-**Total:** 13-20 dias sem a Etapa 5 e sem o design, dependendo da variante da Etapa 3
-(3A: ~13 · 3A+3B: ~16 · 3A+3B+3C: ~20).
+**Total:** 18-25 dias sem a Etapa 5, já com os 5 dias da Etapa 2.5, dependendo da variante da
+Etapa 3 (3A: ~18 · 3A+3B: ~21 · 3A+3B+3C: ~25). Rodando a 2.5 em paralelo com as Etapas 0/1, e
+contando que ela encurta a Etapa 3, o total realista cai 2-3 dias.
 
 ---
 
