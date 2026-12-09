@@ -18,6 +18,8 @@ import { pushRoutes } from './modules/push/push.routes.js';
 import { notesRoutes } from './modules/notes/notes.routes.js';
 import { goalsRoutes } from './modules/goals/goals.routes.js';
 import { studyTimerRoutes } from './modules/study-timer/study-timer.routes.js';
+import { integrationsRoutes, publicIntegrationRoutes } from './modules/integrations/integrations.routes.js';
+import { resolveToken } from './modules/integrations/integrations.service.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
@@ -45,8 +47,22 @@ export async function buildApp() {
     '/health',
   ]);
 
+  /**
+   * Rotas abertas por token opaco, não por sessão (Etapa 4).
+   *
+   * `/calendar/<token>.ics` e `/widget?token=` são chamadas pelo app de calendário
+   * do celular e por um script de widget, que não fazem login. A autorização é o
+   * token em si, conferido dentro da rota; token ausente ou de integração
+   * desligada responde 404.
+   */
+  const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/];
+
   app.addHook('preHandler', async (request, reply) => {
-    if (PUBLIC_PATHS.has(request.url.split('?')[0])) {
+    const path = request.url.split('?')[0];
+    if (PUBLIC_PATHS.has(path)) {
+      return;
+    }
+    if (TOKEN_PATHS.some((re) => re.test(path))) {
       return;
     }
 
@@ -58,7 +74,32 @@ export async function buildApp() {
 
     const token = authHeader.replace('Bearer ', '');
     const payload = verifyAccessToken(token);
+
     if (!payload || typeof payload.sub !== 'string') {
+      /*
+       * Pode ser um token de serviço do MCP (Etapa 4), que não é JWT: é opaco, de
+       * vida longa e vive na tabela `Integration`.
+       *
+       * A ordem importa — o JWT é tentado primeiro, sem ir ao banco, então o
+       * caminho normal de toda request do app continua sem consulta nenhuma. Só
+       * quem falha na verificação de assinatura paga a ida ao Postgres.
+       */
+      const service = await resolveToken('mcp', token);
+      if (service) {
+        const access = (service.options as { access?: string })?.access ?? 'read';
+        // Escopo `read` significa read: nada de POST, PATCH, PUT ou DELETE. O
+        // usuário escolheu isso na tela, e é aqui que a escolha vira regra.
+        if (access === 'read' && request.method !== 'GET') {
+          reply.code(403).send({
+            statusCode: 403,
+            message: 'Este token é só de leitura. Mude o escopo em Perfil → Integrações.',
+          });
+          return;
+        }
+        request.user = { sub: service.userId, email: '' };
+        return;
+      }
+
       reply.code(401).send({ statusCode: 401, message: 'Token inválido' });
       return;
     }
@@ -87,6 +128,11 @@ export async function buildApp() {
   await app.register(notesRoutes,  { prefix: '/notes' });
   await app.register(goalsRoutes,  { prefix: '/goals' });
   await app.register(studyTimerRoutes, { prefix: '/study-timer' });
+  await app.register(integrationsRoutes, { prefix: '/integrations' });
+  // As rotas por token ficam na raiz e fora do hook de autenticação (ver
+  // PUBLIC_PATHS acima): quem as chama é o app de calendário do celular ou um
+  // script de widget, que não têm sessão nenhuma.
+  await app.register(publicIntegrationRoutes);
 
   app.setErrorHandler((error, request, reply) => {
     app.log.error(error);

@@ -33,6 +33,35 @@ model User {
   studySessions     StudySession[]
   taskSteps         TaskStep[]
   stepCompletions   StepCompletion[]
+  integrations      Integration[]
+}
+
+/**
+ * Uma integração do usuário (Etapa 4).
+ *
+ * Toda integração nasce DESLIGADA e sem token: enquanto não existir linha com
+ * `enabled`, a rota pública correspondente responde 404 — não "403", não "vazio":
+ * 404, porque de fora não deve dar nem para saber que há algo ali.
+ *
+ * `token` é a credencial inteira do `.ics` e do widget: quem tem o link vê a agenda.
+ * Por isso é opaco, longo, único e trocável sem apagar as opções.
+ */
+model Integration {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'ics' | 'widget' | 'mcp' | 'holidays'
+  kind       String
+  enabled    Boolean   @default(false)
+  token      String?   @unique
+  /// Opções específicas da integração. Esquema em api/src/modules/integrations.
+  options    Json      @default("{}")
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, kind])
+  @@index([userId])
 }
 
 model Category {
@@ -68,6 +97,12 @@ model Task {
   notes           String?      @default("")
   categoryId      String?
   category        Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // I9′: de onde o item veio. 'manual' é tudo o que a pessoa criou; 'holiday' são os
+  // feriados materializados. `readOnly` esconde lápis e lixeira, tira do progresso e
+  // do push. Migration ADITIVA: o que já existe continua 'manual' e editável.
+  externalId      String?
+  externalSource  String       @default("manual")
+  readOnly        Boolean      @default(false)
   recurrenceType  String       @default("weekly")
   endDate         String?
   biweeklyAnchor  String?
@@ -82,6 +117,7 @@ model Task {
   steps            TaskStep[]
 
   // B4: toda listagem filtra `deletedAt: null`, e o índice parava em (userId, type).
+  @@unique([userId, externalSource, externalId])
   @@index([userId, type, deletedAt])
   @@index([userId, type])
 }

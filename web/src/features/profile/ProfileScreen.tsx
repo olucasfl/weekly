@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { User, Bell, BellOff, LogOut, Smartphone, Info, Moon, Sun, Pencil, Key, Trash2, X, Check, ChevronRight, Clock, AlertCircle, Timer } from 'lucide-react';
+import { User, Bell, BellOff, LogOut, Smartphone, Info, Moon, Sun, Pencil, Key, Trash2, X, Check, ChevronRight, Clock, AlertCircle, Timer, Plug } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { useAuthStore } from '../../store/auth';
 import { useThemeStore } from '../../store/theme';
+import { IntegrationsSection } from '../integrations/IntegrationsSection';
 import { Segmented } from '../../components/ui';
 import { setWeekStartsSunday, weekStartsSunday } from '../../lib/date';
 import { api } from '../../lib/api';
@@ -438,6 +439,16 @@ export function ProfileScreen() {
               <ChevronRight size={15} color="var(--text-muted)" />
             </button>
           )}
+        </div>
+
+        {/* Integrações (Etapa 4) — tudo começa desligado, ver IntegrationsSection */}
+        <div className="card">
+          <div className="section-head">
+            <h2 className="section-head__title">
+              <Plug size={15} strokeWidth={2} /> Integrações
+            </h2>
+          </div>
+          <IntegrationsSection />
         </div>
 
         {/* Tema (V2) */}

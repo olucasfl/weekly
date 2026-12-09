@@ -56,6 +56,20 @@ export type Occurrence = {
   endDate?: string | null;
   notes?: string | null;
   steps?: { id: string; title: string; done: boolean }[];
+  /** I6: feriado e afins — sem lápis, sem lixeira, fora do progresso. */
+  readOnly?: boolean;
+  externalSource?: string;
+};
+
+/** Uma integração da Etapa 4, como `GET /integrations` devolve. */
+export type Integration = {
+  kind: 'ics' | 'widget' | 'mcp' | 'holidays';
+  enabled: boolean;
+  /** Só vem preenchido para `ics` e `widget`, e no instante em que o MCP é ligado. */
+  token: string | null;
+  hasToken: boolean;
+  lastUsedAt: string | null;
+  options: Record<string, unknown>;
 };
 
 export type Goal = {

@@ -96,6 +96,14 @@ export async function getWeekOccurrences(
         multiDayPos: item.multiDayPos ?? null,
         endDate: item.task.endDate ?? null,
         notes: item.task.notes ?? null,
+        // I6: o front esconde lápis e lixeira quando isto é true. Vem do banco, não
+        // da origem: um dia pode haver outra fonte somente-leitura além de feriado.
+        //
+        // O cast existe porque `TaskLike` vive em `shared/src/recurrence.ts`, que esta
+        // refatoração não toca — nem para acrescentar um campo opcional. O motor não
+        // lê nenhum dos dois; eles só atravessam daqui para a resposta.
+        readOnly: (item.task as { readOnly?: boolean }).readOnly ?? false,
+        externalSource: (item.task as { externalSource?: string }).externalSource ?? 'manual',
         steps: taskSteps && taskSteps.length > 0
           ? taskSteps.map((s) => ({ id: s.id, title: s.title, done: stepDoneMap.get(`${s.id}:${item.date}`) ?? false }))
           : undefined,

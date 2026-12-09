@@ -19,6 +19,7 @@
     "@fastify/sensible": "^4.0.0",
     "@prisma/client": "^6.0.0",
     "argon2": "^0.40.0",
+    "date-holidays": "^3.40.1",
     "dotenv": "^16.4.1",
     "fastify": "^4.26.0",
     "fastify-type-provider-zod": "^2.0.0",

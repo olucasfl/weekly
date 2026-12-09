@@ -133,6 +133,10 @@ export function startNotificationJob() {
         where: {
           active: true,
           deletedAt: null,
+          // I6 (aditivo): item somente-leitura nunca manda push. Feriado chegando no
+          // celular às 7h da manhã é notificação que ninguém pediu — e quem quiser
+          // ser lembrado do Natal cria o item dele.
+          readOnly: false,
           OR: [{ reminder: true }, { important: true }],
         },
         include: {

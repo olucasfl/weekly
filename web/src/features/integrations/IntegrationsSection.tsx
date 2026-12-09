@@ -1,0 +1,423 @@
+/**
+ * Integrações (§5.6).
+ *
+ * A regra que governa esta tela inteira: **nada liga sozinho**. Cada bloco nasce
+ * desligado, e enquanto estiver desligado não existe token nem endereço público —
+ * a rota responde 404. Ligar é sempre um gesto da pessoa, aqui, com o que vai
+ * acontecer escrito antes do interruptor, não depois.
+ *
+ * O aviso do `.ics` e do widget não é rodapé: **a URL é a credencial**. Quem tem o
+ * link lê a agenda, sem senha. Isso vai em destaque dentro do bloco, não só na doc,
+ * porque quem cola o link num grupo não vai ler a doc.
+ */
+import { useState, type ReactNode } from 'react';
+import {
+  AlertTriangle, CalendarDays, Check, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
+} from 'lucide-react';
+import { useIntegrations, useSetIntegration } from '../../lib/hooks';
+import { Badge, Segmented, SwitchRow } from '../../components/ui';
+import { useToast } from '../../components/Toast';
+import type { Integration } from '../../lib/types';
+
+/**
+ * Um rótulo com dica em cima do controle.
+ *
+ * O `Field` do design system usa render-prop porque ele cria o `id` e o amarra ao
+ * `<label htmlFor>`. Aqui os controles são `Segmented` (um grupo de botões, cada um
+ * com seu rótulo) e um input já rotulado, então não há um id único para amarrar —
+ * um `<label>` apontando para nada seria pior que nenhum.
+ */
+function Labelled({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      {children}
+      {hint && <span className="field-hint">{hint}</span>}
+    </div>
+  );
+}
+
+const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '');
+
+function icsUrl(token: string) { return `${API_BASE}/calendar/${token}.ics`; }
+function widgetUrl(token: string) { return `${API_BASE}/widget?token=${token}`; }
+
+function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const toast = useToast();
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Sem permissão de clipboard (Safari fora de gesto, http): o input fica
+      // selecionável, que é o que sobra para copiar à mão.
+      toast.error('Não consegui copiar — selecione e copie o texto');
+    }
+  }
+
+  return (
+    <Labelled label={label}>
+      <div className="copy-field">
+        <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} spellCheck={false} />
+        <button type="button" className="btn btn--ghost" onClick={copy}>
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? 'Copiado' : 'Copiar'}
+        </button>
+      </div>
+    </Labelled>
+  );
+}
+
+/** "nunca" ou "há 2 dias" — quando o calendário do celular buscou por último. */
+function lastSeen(iso: string | null): string {
+  if (!iso) return 'ainda não buscaram esta URL';
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (days === 0) return 'buscada hoje';
+  if (days === 1) return 'buscada ontem';
+  return `buscada há ${days} dias`;
+}
+
+type BlockProps = {
+  integration: Integration;
+  onChange: (patch: { enabled?: boolean; rotate?: boolean; options?: Record<string, unknown>; dropCategories?: boolean }) => void;
+  busy: boolean;
+};
+
+/* ─── calendário do celular ───────────────────────────────────────────────── */
+
+function IcsBlock({ integration, onChange, busy }: BlockProps) {
+  const o = integration.options as {
+    scope: string; weeksAhead: number; weeksBehind: number;
+    privacy: string; untimedAsAllDay: boolean; includePaused: boolean;
+    includeHolidays: boolean; alarm: boolean;
+  };
+
+  return (
+    <section className="card integration">
+      <header className="integration__head">
+        <CalendarDays size={18} aria-hidden />
+        <div className="col">
+          <h3>Calendário do celular</h3>
+          <p className="integration__text">
+            Assina o Weekly no app de calendário do iPhone ou do Android. Suas rotinas e
+            eventos aparecem lá junto com o resto — inclusive no widget de calendário que
+            o celular já tem. É <strong>só leitura</strong>: editar no calendário não muda
+            nada aqui.
+          </p>
+        </div>
+        {integration.enabled && <Badge tone="info">ligado</Badge>}
+      </header>
+
+      <SwitchRow
+        label="Ligar a assinatura"
+        hint={integration.enabled ? lastSeen(integration.lastUsedAt) : 'Gera um endereço só seu'}
+        on={integration.enabled}
+        onChange={(next) => onChange({ enabled: next })}
+      >
+        <div className="integration__body">
+          {integration.token && (
+            <>
+              <CopyField label="Endereço da assinatura" value={icsUrl(integration.token)} />
+              <p className="integration__warn">
+                <AlertTriangle size={15} aria-hidden />
+                <span>
+                  <strong>Este link é a senha.</strong> Quem tiver o endereço vê sua agenda,
+                  sem precisar entrar na conta. Não publique em grupo nem em print. Se
+                  escapar, gere um novo — o antigo para de funcionar na hora.
+                </span>
+              </p>
+              <button
+                type="button" className="btn btn--ghost" disabled={busy}
+                onClick={() => onChange({ rotate: true })}
+              >
+                <RefreshCw size={15} /> Gerar novo endereço
+              </button>
+            </>
+          )}
+
+          <Labelled label="O que exportar">
+            <Segmented
+              ariaLabel="O que exportar"
+              value={o.scope as 'all' | 'recurring' | 'scheduled'}
+              onChange={(scope) => onChange({ options: { scope } })}
+              items={[
+                { value: 'all', label: 'Tudo' },
+                { value: 'recurring', label: 'Rotinas' },
+                { value: 'scheduled', label: 'Eventos' },
+              ]}
+            />
+          </Labelled>
+
+          <Labelled label="Quanto tempo à frente" hint="Quanto maior, maior o arquivo">
+            <Segmented
+              ariaLabel="Janela"
+              value={String(o.weeksAhead) as '4' | '12' | '26'}
+              onChange={(v) => onChange({ options: { weeksAhead: Number(v) } })}
+              items={[
+                { value: '4', label: '4 sem.' },
+                { value: '12', label: '12 sem.' },
+                { value: '26', label: '26 sem.' },
+              ]}
+            />
+          </Labelled>
+
+          <Labelled
+            label="O que aparece no título"
+            hint="A URL é a credencial: se ela vazar, quem tiver o link lê os títulos"
+          >
+            <Segmented
+              ariaLabel="Privacidade"
+              value={o.privacy as 'title' | 'category' | 'fixed'}
+              onChange={(privacy) => onChange({ options: { privacy } })}
+              items={[
+                { value: 'title', label: 'O título' },
+                { value: 'category', label: 'A categoria' },
+                { value: 'fixed', label: '"Weekly"' },
+              ]}
+            />
+          </Labelled>
+
+          <SwitchRow
+            label="Item sem hora como dia inteiro"
+            hint="Desligado, ele vira um evento à meia-noite"
+            on={o.untimedAsAllDay}
+            onChange={(v) => onChange({ options: { untimedAsAllDay: v } })}
+          />
+          <SwitchRow
+            label="Incluir itens pausados"
+            on={o.includePaused}
+            onChange={(v) => onChange({ options: { includePaused: v } })}
+          />
+          <SwitchRow
+            label="Incluir feriados"
+            hint="O celular já mostra os feriados dele"
+            on={o.includeHolidays}
+            onChange={(v) => onChange({ options: { includeHolidays: v } })}
+          />
+          <SwitchRow
+            label="Alarme no calendário"
+            hint="Ligado, o lembrete toca duas vezes: aqui e no calendário"
+            on={o.alarm}
+            onChange={(v) => onChange({ options: { alarm: v } })}
+          />
+        </div>
+      </SwitchRow>
+    </section>
+  );
+}
+
+/* ─── feriados ────────────────────────────────────────────────────────────── */
+
+function HolidaysBlock({ integration, onChange }: BlockProps) {
+  const o = integration.options as { scope: string; years: string };
+
+  return (
+    <section className="card integration">
+      <header className="integration__head">
+        <Flag size={18} aria-hidden />
+        <div className="col">
+          <h3>Feriados</h3>
+          <p className="integration__text">
+            Põe os feriados nacionais na sua agenda, com categoria e cor próprias.
+            Feriado não manda notificação e não entra no progresso do dia — ele só
+            aparece, para você saber que o dia é diferente.
+          </p>
+        </div>
+        {integration.enabled && <Badge tone="info">ligado</Badge>}
+      </header>
+
+      <SwitchRow
+        label="Mostrar feriados"
+        on={integration.enabled}
+        onChange={(next) => onChange({ enabled: next })}
+      >
+        <div className="integration__body">
+          <Labelled label="Quais">
+            <Segmented
+              ariaLabel="Quais feriados"
+              value={o.scope as 'national' | 'national+optional'}
+              onChange={(scope) => onChange({ options: { scope } })}
+              items={[
+                { value: 'national', label: 'Nacionais' },
+                { value: 'national+optional', label: '+ facultativos' },
+              ]}
+            />
+          </Labelled>
+          <Labelled label="Quando">
+            <Segmented
+              ariaLabel="Anos"
+              value={o.years as 'current' | 'current+next'}
+              onChange={(years) => onChange({ options: { years } })}
+              items={[
+                { value: 'current', label: 'Este ano' },
+                { value: 'current+next', label: 'Este e o próximo' },
+              ]}
+            />
+          </Labelled>
+        </div>
+      </SwitchRow>
+    </section>
+  );
+}
+
+/* ─── widget ──────────────────────────────────────────────────────────────── */
+
+function WidgetBlock({ integration, onChange, busy }: BlockProps) {
+  return (
+    <section className="card integration">
+      <header className="integration__head">
+        <LayoutGrid size={18} aria-hidden />
+        <div className="col">
+          <h3>Widget na tela de início</h3>
+          <p className="integration__text">
+            Um endereço que devolve o seu dia em JSON — hoje, o próximo item, o
+            percentual e a sequência. O Scriptable (iPhone) ou o KWGT (Android) leem
+            esse endereço e desenham o widget do jeito que você quiser. Os scripts de
+            exemplo estão na pasta <code>widgets/</code> do projeto.
+          </p>
+        </div>
+        {integration.enabled && <Badge tone="info">ligado</Badge>}
+      </header>
+
+      <SwitchRow
+        label="Ligar o endereço do widget"
+        hint={integration.enabled ? lastSeen(integration.lastUsedAt) : 'Só leitura, como o calendário'}
+        on={integration.enabled}
+        onChange={(next) => onChange({ enabled: next })}
+      >
+        <div className="integration__body">
+          {integration.token && (
+            <>
+              <CopyField label="Endereço do widget" value={widgetUrl(integration.token)} />
+              <p className="integration__warn">
+                <AlertTriangle size={15} aria-hidden />
+                <span><strong>Este link também é a senha.</strong> Vale o mesmo cuidado do calendário.</span>
+              </p>
+              <button
+                type="button" className="btn btn--ghost" disabled={busy}
+                onClick={() => onChange({ rotate: true })}
+              >
+                <RefreshCw size={15} /> Gerar novo endereço
+              </button>
+            </>
+          )}
+        </div>
+      </SwitchRow>
+    </section>
+  );
+}
+
+/* ─── MCP ─────────────────────────────────────────────────────────────────── */
+
+function McpBlock({ integration, onChange }: BlockProps) {
+  const o = integration.options as { access: string };
+  // O token do MCP aparece UMA vez, no instante em que a resposta de ligar chega.
+  // Depois disso o servidor não o devolve mais — é isso que o torna um segredo.
+  const [shown, setShown] = useState<string | null>(null);
+
+  return (
+    <section className="card integration">
+      <header className="integration__head">
+        <Terminal size={18} aria-hidden />
+        <div className="col">
+          <h3>Conversar com o Claude</h3>
+          <p className="integration__text">
+            Liga um servidor MCP que roda <strong>no seu computador</strong> e fala com o
+            Weekly. Dá para cadastrar em conversa, consultar e marcar itens pelo Claude no
+            desktop. Não funciona pelo celular, e não faz nada sozinho: só responde
+            enquanto você conversa.
+          </p>
+        </div>
+        {integration.enabled && <Badge tone="info">ligado</Badge>}
+      </header>
+
+      <SwitchRow
+        label="Ligar o acesso do Claude"
+        on={integration.enabled}
+        onChange={(next) => {
+          setShown(null);
+          onChange({ enabled: next });
+        }}
+      >
+        <div className="integration__body">
+          <Labelled label="O que o Claude pode fazer">
+            <Segmented
+              ariaLabel="Escopo"
+              value={o.access as 'read' | 'readwrite'}
+              onChange={(access) => onChange({ options: { access } })}
+              items={[
+                { value: 'read', label: 'Só ler' },
+                { value: 'readwrite', label: 'Ler e escrever' },
+              ]}
+            />
+          </Labelled>
+
+          {(shown ?? integration.token) ? (
+            <>
+              <CopyField label="Token de serviço" value={(shown ?? integration.token)!} />
+              <p className="integration__warn">
+                <AlertTriangle size={15} aria-hidden />
+                <span>
+                  <strong>Copie agora.</strong> Este token não é mostrado de novo. Se
+                  perder, gere outro — o anterior para de funcionar.
+                </span>
+              </p>
+            </>
+          ) : (
+            <p className="integration__text">
+              O token já foi criado e não é mostrado de novo. Perdeu?{' '}
+              <button type="button" className="link-btn" onClick={() => onChange({ rotate: true })}>
+                Gerar um novo
+              </button>.
+            </p>
+          )}
+
+          <p className="integration__text">
+            Como configurar está em <code>mcp/README.md</code>.
+          </p>
+        </div>
+      </SwitchRow>
+    </section>
+  );
+}
+
+/* ─── a seção ─────────────────────────────────────────────────────────────── */
+
+export function IntegrationsSection() {
+  const { data, isLoading } = useIntegrations();
+  const set = useSetIntegration();
+  const toast = useToast();
+
+  if (isLoading) return <p className="integration__text">Carregando…</p>;
+  if (!data) return null;
+
+  const by = (kind: Integration['kind']) => data.find((d) => d.kind === kind)!;
+
+  const handler = (kind: Integration['kind']) =>
+    (patch: Parameters<BlockProps['onChange']>[0]) => {
+      set.mutate({ kind, ...patch }, {
+        onSuccess: (res) => {
+          if (patch.enabled === false) toast.show('Desligado');
+          else if (patch.rotate) toast.show('Novo endereço gerado — o antigo parou de valer');
+          else if (patch.enabled) toast.show(res.kind === 'holidays' ? 'Feriados adicionados' : 'Ligado');
+        },
+        onError: (e) => toast.error(e instanceof Error ? e.message : 'Não deu'),
+      });
+    };
+
+  return (
+    <div className="integrations">
+      <p className="integration__text">
+        Tudo aqui começa desligado. Enquanto estiver desligado, não existe endereço
+        público nenhum — nem para quem souber procurar.
+      </p>
+      <IcsBlock integration={by('ics')} onChange={handler('ics')} busy={set.isPending} />
+      <HolidaysBlock integration={by('holidays')} onChange={handler('holidays')} busy={set.isPending} />
+      <WidgetBlock integration={by('widget')} onChange={handler('widget')} busy={set.isPending} />
+      <McpBlock integration={by('mcp')} onChange={handler('mcp')} busy={set.isPending} />
+    </div>
+  );
+}

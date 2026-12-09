@@ -7,3 +7,7 @@ coverage/
 
 # scratch dos canvases de design (fontes das pranchas)
 .artifact-tmp/
+
+# Servidor MCP local (Etapa 4) — build e deps não vão para o repo
+mcp/node_modules/
+mcp/dist/

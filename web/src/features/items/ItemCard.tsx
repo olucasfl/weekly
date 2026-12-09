@@ -35,12 +35,20 @@ export function ItemCard({
 }: ItemCardProps) {
   const [open, setOpen] = useState(false);
 
+  /*
+   * I6: item somente-leitura (feriado) não se edita, não se apaga, não se duplica e
+   * não se marca como feito. Um feriado não é uma coisa que você faz — e as Tasks
+   * dele são criadas pelo app, então deixar o lápis ali prometia uma edição que o
+   * próximo sync desfazia.
+   */
+  const locked = item.readOnly === true;
+
   // M3: → marca feito, ← tira do dia. O gesto convive com os botões: quem usa mouse
   // nem sabe que ele existe, e quem usa o dedo não precisa acertar a caixa de 24px.
   const swipe = useSwipe({
     onRight: () => onToggle(!item.done),
     onLeft: onSwipeAway,
-    disabled: item.isMultiDay,
+    disabled: item.isMultiDay || locked,
   });
   const committing = Math.abs(swipe.dx) > 120 * SWIPE_COMMIT;
 
@@ -55,7 +63,7 @@ export function ItemCard({
 
   return (
     <div
-      className={`item${item.done ? ' is-done' : ''}${swipe.swiping ? ' is-swiping' : ''}`}
+      className={`item${item.done ? ' is-done' : ''}${swipe.swiping ? ' is-swiping' : ''}${locked ? ' is-locked' : ''}`}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
       {...swipe.bind}
     >
@@ -70,17 +78,23 @@ export function ItemCard({
       )}
       {color && <span className="item__bar" style={{ background: color }} aria-hidden />}
 
-      <button
-        type="button"
-        className="item__check"
-        aria-pressed={item.done}
-        aria-label={item.done ? `Desmarcar ${item.title}` : `Marcar ${item.title} como feita`}
-        onClick={() => { tap(); onToggle(!item.done); }}
-      >
-        <span className="item__box">
-          {item.done && <Check size={15} strokeWidth={3} aria-hidden />}
-        </span>
-      </button>
+      {locked ? (
+        // Um ponto no lugar da caixa: marca a coluna sem prometer um toque que não
+        // faz nada. `aria-hidden` porque a informação já está no título do item.
+        <span className="item__dot" aria-hidden />
+      ) : (
+        <button
+          type="button"
+          className="item__check"
+          aria-pressed={item.done}
+          aria-label={item.done ? `Desmarcar ${item.title}` : `Marcar ${item.title} como feita`}
+          onClick={() => { tap(); onToggle(!item.done); }}
+        >
+          <span className="item__box">
+            {item.done && <Check size={15} strokeWidth={3} aria-hidden />}
+          </span>
+        </button>
+      )}
 
       <div className="item__body">
         <div className="item__title">{item.title}</div>
@@ -129,17 +143,17 @@ export function ItemCard({
       </div>
 
       <div className="item__actions">
-        {onEdit && (
+        {!locked && onEdit && (
           <IconButton label={`Editar ${item.title}`} onClick={onEdit}>
             <Pencil size={17} />
           </IconButton>
         )}
-        {onDuplicate && (
+        {!locked && onDuplicate && (
           <IconButton label={`Duplicar ${item.title}`} onClick={onDuplicate}>
             <Copy size={17} />
           </IconButton>
         )}
-        {onDelete && (
+        {!locked && onDelete && (
           <IconButton label={`Apagar ${item.title}`} danger onClick={onDelete}>
             <Trash2 size={17} />
           </IconButton>

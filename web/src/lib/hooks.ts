@@ -8,7 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api } from './api';
 import { invalidationGroups, qk } from './queryKeys';
-import type { Category, Dashboard, Goal, Item, Occurrence, Profile } from './types';
+import type { Category, Dashboard, Goal, Integration, Item, Occurrence, Profile } from './types';
 import { weekEndISO } from './date';
 
 /* ─── leitura ─────────────────────────────────────────────────────────────── */
@@ -349,3 +349,39 @@ export function useGoalProgress(weekStart: string, onError: (msg: string) => voi
 
 /** Fim da semana exibida, para quem precisa da faixa inteira. */
 export { weekEndISO };
+
+/* ─── integrações (Etapa 4) ───────────────────────────────────────────────── */
+
+/**
+ * A lista inteira num request: são quatro, e a tela mostra todas de uma vez.
+ *
+ * `staleTime` alto de propósito — ligar ou desligar é raro, e o que muda vem da
+ * própria mutação abaixo, não de um refetch.
+ */
+export function useIntegrations() {
+  return useQuery({
+    queryKey: qk.integrations.all,
+    queryFn: () => api<Integration[]>('/integrations'),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSetIntegration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, ...patch }: {
+      kind: Integration['kind'];
+      enabled?: boolean;
+      rotate?: boolean;
+      options?: Record<string, unknown>;
+      dropCategories?: boolean;
+    }) => api<Integration>(`/integrations/${kind}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+    onSuccess: () => {
+      // Ligar os feriados cria Tasks: a semana e o progresso mudam junto.
+      for (const k of invalidationGroups.integrationChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}

@@ -44,6 +44,11 @@ export const qk = {
     summary: (weekStart: string) => ['goals', 'summary', weekStart] as const,
   },
 
+  /** As integrações da Etapa 4. Uma chave só: a lista inteira vem num request. */
+  integrations: {
+    all: ['integrations'] as const,
+  },
+
   dashboard: {
     all: ['dashboard'] as const,
     one: (weekStart: string) => ['dashboard', 'one', weekStart] as const,
@@ -97,6 +102,19 @@ export const invalidationGroups = {
     qk.tasks.all,
     qk.week.all,
     qk.goals.all,
+    qk.dashboard.all,
+  ],
+  /**
+   * Uma integração mudou (Etapa 4).
+   *
+   * Ligar os feriados cria Tasks de verdade, então a semana, a lista de itens, as
+   * categorias e o progresso todos mudam junto — e não só a lista de integrações.
+   */
+  integrationChanged: () => [
+    qk.integrations.all,
+    qk.tasks.all,
+    qk.week.all,
+    qk.categories.all,
     qk.dashboard.all,
   ],
   /** Uma meta mudou. */

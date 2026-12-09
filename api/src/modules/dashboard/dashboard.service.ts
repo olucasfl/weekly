@@ -12,7 +12,9 @@ export async function getDashboard(userId: string, weekStart: string, today: str
   const weekEnd = addDaysISO(weekStart, 6);
 
   const [tasks, completions, extraOccurrences] = await Promise.all([
-    prisma.task.findMany({ where: { userId, active: true }, include: { category: true } }),
+    // I6: item somente-leitura (feriado) fica fora do progresso. Ele não é uma coisa
+    // que você faz — mostrá-lo como pendente derrubaria o percentual do dia sozinho.
+    prisma.task.findMany({ where: { userId, active: true, readOnly: false }, include: { category: true } }),
     prisma.completion.findMany({ where: { userId, date: { gte: weekStart, lte: weekEnd } } }),
     getExtraOccurrencesForUser(userId, weekStart, weekEnd),
   ]);
@@ -115,11 +117,12 @@ export async function getDashboard(userId: string, weekStart: string, today: str
   };
 }
 
-async function computeStreak(userId: string, today: string): Promise<number> {
+export async function computeStreak(userId: string, today: string): Promise<number> {
   const cached = streakCache.get(userId);
   if (cached && cached.expiry > Date.now()) return cached.value;
 
-  const tasks = await prisma.task.findMany({ where: { userId, active: true } });
+  // I6: idem para o streak — um feriado nunca "deixado de fazer" não pode quebrar a sequência.
+  const tasks = await prisma.task.findMany({ where: { userId, active: true, readOnly: false } });
   if (tasks.length === 0) return 0;
 
   const taskLikes = tasks.map((t) => ({
