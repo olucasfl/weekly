@@ -1,4 +1,4 @@
-import { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { env } from '../../env.js';
 import {
@@ -6,6 +6,7 @@ import {
   type HolidayOptions, type IcsOptions, type IntegrationKind,
 } from './integrations.service.js';
 import { buildIcs, collectForIcs } from './ics.service.js';
+import { requireUser } from '../../lib/routes.js';
 import { removeHolidays, syncHolidays } from './holidays.service.js';
 import { buildWidgetPayload } from './widget.service.js';
 
@@ -17,36 +18,28 @@ const patchSchema = z.object({
   options: z.record(z.unknown()).optional(),
   /** Só para `holidays`: apagar também as categorias criadas ao desligar. */
   dropCategories: z.boolean().optional(),
-});
+}).default({});
 
 /**
  * As rotas autenticadas das integrações: ligar, desligar, trocar o token e mexer
  * nas opções. As rotas **públicas por token** ficam em `publicIntegrationRoutes`,
  * registradas fora do hook de autenticação.
  */
-export const integrationsRoutes: FastifyPluginAsync = async (app) => {
+export const integrationsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-    return reply.send(await listIntegrations(userId));
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return listIntegrations(userId);
   });
 
-  app.patch('/:kind', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
+  app.patch('/:kind', {
+    schema: { params: z.object({ kind: kindSchema }), body: patchSchema },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
 
-    const parsedKind = kindSchema.safeParse((request.params as { kind: string }).kind);
-    if (!parsedKind.success) {
-      return reply.code(404).send({ statusCode: 404, message: 'Integração desconhecida' });
-    }
-    const kind: IntegrationKind = parsedKind.data;
-
-    const body = patchSchema.safeParse(request.body ?? {});
-    if (!body.success) {
-      return reply.code(400).send({ statusCode: 400, message: 'Opções inválidas' });
-    }
-
-    const result = await setIntegration(userId, kind, body.data);
+    const kind: IntegrationKind = request.params.kind;
+    const result = await setIntegration(userId, kind, request.body);
 
     // Feriado é a única integração que MEXE nos dados: ligar materializa as Tasks,
     // desligar as remove. As outras só abrem ou fecham um endereço.
@@ -56,7 +49,7 @@ export const integrationsRoutes: FastifyPluginAsync = async (app) => {
         const synced = await syncHolidays(userId, { ...DEFAULTS.holidays as HolidayOptions, ...opts });
         return reply.send({ ...result, synced });
       }
-      const removed = await removeHolidays(userId, body.data.dropCategories ?? false);
+      const removed = await removeHolidays(userId, request.body.dropCategories ?? false);
       return reply.send({ ...result, removed });
     }
 
@@ -71,7 +64,7 @@ export const integrationsRoutes: FastifyPluginAsync = async (app) => {
  * 403. De fora não deve dar nem para distinguir "token errado" de "não existe
  * nada aqui" — senão o endereço vira um oráculo para adivinhação.
  */
-export const publicIntegrationRoutes: FastifyPluginAsync = async (app) => {
+export const publicIntegrationRoutes: FastifyPluginAsyncZod = async (app) => {
   /** `GET /calendar/<token>.ics` */
   app.get('/calendar/:file', async (request, reply) => {
     const file = (request.params as { file: string }).file;

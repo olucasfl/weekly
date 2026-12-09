@@ -1,33 +1,26 @@
-import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { markCompletion, skipOccurrence } from './completions.service.js';
+import { isoDate, requireUser } from '../../lib/routes.js';
 
-const completionInputSchema = z.object({
-  taskId: z.string().min(1),
-  date: z.string().min(1),
-  done: z.boolean(),
-});
+const base = z.object({ taskId: z.string().min(1), date: isoDate });
 
-const skipInputSchema = z.object({
-  taskId: z.string().min(1),
-  date: z.string().min(1),
-  skipped: z.boolean(),
-});
-
-export const completionsRoutes: FastifyPluginAsync = async (app) => {
-  app.put('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-
-    const body = completionInputSchema.parse(request.body);
-    return markCompletion(userId, body.taskId, body.date, body.done);
+export const completionsRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.put('/', {
+    schema: { body: base.extend({ done: z.boolean() }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    const { taskId, date, done } = request.body;
+    return markCompletion(userId, taskId, date, done);
   });
 
-  app.patch('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-
-    const body = skipInputSchema.parse(request.body);
-    return skipOccurrence(userId, body.taskId, body.date, body.skipped);
+  app.patch('/', {
+    schema: { body: base.extend({ skipped: z.boolean() }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    const { taskId, date, skipped } = request.body;
+    return skipOccurrence(userId, taskId, date, skipped);
   });
 };

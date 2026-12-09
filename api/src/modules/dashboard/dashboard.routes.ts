@@ -1,6 +1,8 @@
-import { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { getDashboard } from './dashboard.service.js';
 import { getItemStats } from './itemStats.service.js';
+import { isoDate, notFound, requireUser } from '../../lib/routes.js';
 import { mondayOfISO, todayISO } from '../../../../shared/src/dates.js';
 
 // Segunda da semana atual, usada só quando o cliente omite `start`.
@@ -8,13 +10,13 @@ function currentWeekStartISO(): string {
   return mondayOfISO(todayISO());
 }
 
-export const dashboardRoutes: FastifyPluginAsync = async (app) => {
-  app.get('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-
-    const start = (request.query as { start?: string }).start ?? currentWeekStartISO();
-    return getDashboard(userId, start);
+export const dashboardRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get('/', {
+    schema: { querystring: z.object({ start: isoDate.optional() }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return getDashboard(userId, request.query.start ?? currentWeekStartISO());
   });
 
   /**
@@ -25,12 +27,14 @@ export const dashboardRoutes: FastifyPluginAsync = async (app) => {
    * dashboard faria toda abertura da tela de progresso pagar por um dado que
    * quase nunca é olhado.
    */
-  app.get('/item/:taskId', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
+  app.get('/item/:taskId', {
+    schema: { params: z.object({ taskId: z.string().min(1) }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
 
-    const stats = await getItemStats(userId, (request.params as { taskId: string }).taskId);
-    if (!stats) return reply.code(404).send({ statusCode: 404, message: 'Item não encontrado' });
+    const stats = await getItemStats(userId, request.params.taskId);
+    if (!stats) throw notFound('Item não encontrado');
     return stats;
   });
 };

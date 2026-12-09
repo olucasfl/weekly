@@ -1,3 +1,4 @@
+import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { storageWeekOfWeekStart } from '../../../../shared/src/dates.js';
 
@@ -57,7 +58,7 @@ export async function updateGoal(
   input: { title?: string; target?: number; categoryId?: string | null },
 ) {
   const existing = await prisma.goal.findFirst({ where: { id, userId } });
-  if (!existing) throw new Error('Meta não encontrada');
+  if (!existing) throw notFound('Meta não encontrada');
   return prisma.goal.update({
     where: { id },
     data: {
@@ -71,7 +72,7 @@ export async function updateGoal(
 
 export async function deleteGoal(userId: string, id: string) {
   const existing = await prisma.goal.findFirst({ where: { id, userId } });
-  if (!existing) throw new Error('Meta não encontrada');
+  if (!existing) throw notFound('Meta não encontrada');
   await prisma.goal.delete({ where: { id } });
   return { success: true };
 }
@@ -83,7 +84,7 @@ export async function updateGoalProgress(
   count: number,
 ) {
   const goal = await prisma.goal.findFirst({ where: { id: goalId, userId } });
-  if (!goal) throw new Error('Meta não encontrada');
+  if (!goal) throw notFound('Meta não encontrada');
 
   // Mesma normalização da leitura: o contador manual e o contador automático do
   // `syncGoalProgress` precisam cair na mesma linha.

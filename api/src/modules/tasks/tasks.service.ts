@@ -1,3 +1,4 @@
+import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
@@ -78,7 +79,7 @@ export async function createTask(userId: string, input: Omit<TaskRecord, 'id' | 
 
 export async function updateTask(userId: string, id: string, input: Partial<TaskRecord> & { steps?: TaskStepInput[] }) {
   const existing = await prisma.task.findFirst({ where: { id, userId } });
-  if (!existing) throw new Error('Tarefa não encontrada');
+  if (!existing) throw notFound('Tarefa não encontrada');
 
   // Passos preservam identidade: quem já tem id é update (mantém o histórico de
   // StepCompletion), quem não tem é create, e quem sumiu da lista é deleteMany —
@@ -157,7 +158,7 @@ export async function deleteTask(
   date?: string,
 ) {
   const existing = await prisma.task.findFirst({ where: { id, userId } });
-  if (!existing) throw new Error('Tarefa não encontrada');
+  if (!existing) throw notFound('Tarefa não encontrada');
 
   if (scope === 'all') {
     await prisma.task.delete({ where: { id } });
@@ -165,7 +166,7 @@ export async function deleteTask(
   }
 
   if (scope === 'one') {
-    if (!date) throw new Error('Data obrigatória para apagar só um dia');
+    if (!date) throw Object.assign(new Error('Data obrigatória para apagar só um dia'), { statusCode: 400 });
     await prisma.completion.upsert({
       where: { userId_taskId_date: { userId, taskId: id, date } },
       create: { userId, taskId: id, date, done: false, skipped: true },
@@ -199,7 +200,7 @@ export async function deletePastEvents(userId: string) {
 
 export async function addExtraOccurrence(userId: string, taskId: string, date: string) {
   const existing = await prisma.task.findFirst({ where: { id: taskId, userId } });
-  if (!existing) throw new Error('Tarefa não encontrada');
+  if (!existing) throw notFound('Tarefa não encontrada');
 
   // B8: `upsert` pelo índice único que o schema já declara, no lugar do
   // `INSERT … ON CONFLICT` cru. O SQL à mão passava por fora do client — nome de

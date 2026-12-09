@@ -20,6 +20,7 @@ import { goalsRoutes } from './modules/goals/goals.routes.js';
 import { studyTimerRoutes } from './modules/study-timer/study-timer.routes.js';
 import { integrationsRoutes, publicIntegrationRoutes } from './modules/integrations/integrations.routes.js';
 import { resolveToken } from './modules/integrations/integrations.service.js';
+import { asZodError, zodMessage } from './lib/zodError.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
@@ -118,6 +119,40 @@ export async function buildApp() {
     };
   });
 
+  /*
+   * O handler de erro precisa ser registrado ANTES das rotas.
+   *
+   * Cada `app.register` cria um contexto encapsulado que captura o handler
+   * vigente naquele instante. Registrado depois, ele ficava só na raiz e NENHUMA
+   * rota o usava — e foi assim que o `ZodError` continuou vazando em JSON para a
+   * tela mesmo depois do B2. Um teste pegou; a olho nu, não dava.
+   */
+  /**
+   * B2: um único lugar que transforma erro de validação em 400 legível.
+   *
+   * Antes, um `ZodError` que escapasse de um `try/catch` virava **500** com o
+   * JSON do erro inteiro no corpo — `code`, `expected`, `received`, `path` — e
+   * era isso que chegava à tela. Agora toda rota que declara `schema` (ou que
+   * deixa o Zod lançar) devolve a mesma coisa: 400 e uma frase.
+   *
+   * O formato `{statusCode, message}` é o mesmo de sempre: o cliente não muda.
+   */
+  app.setErrorHandler((error, request, reply) => {
+    const zod = asZodError(error);
+    if (zod) {
+      // Validação falhando é vida normal, não incidente: fica em `warn`, senão o
+      // log de produção vira uma parede de "erro" para cada campo mal digitado.
+      app.log.warn({ issues: zod.issues }, 'corpo inválido');
+      return reply.code(400).send({ statusCode: 400, message: zodMessage(zod) });
+    }
+
+    app.log.error(error);
+    return reply.code(error.statusCode ?? 500).send({
+      statusCode: error.statusCode ?? 500,
+      message: error.message ?? 'Erro inesperado',
+    });
+  });
+
   await app.register(authRoutes, { prefix: '/auth' });
   await app.register(categoriesRoutes, { prefix: '/categories' });
   await app.register(tasksRoutes, { prefix: '/tasks' });
@@ -134,13 +169,6 @@ export async function buildApp() {
   // script de widget, que não têm sessão nenhuma.
   await app.register(publicIntegrationRoutes);
 
-  app.setErrorHandler((error, request, reply) => {
-    app.log.error(error);
-    reply.code(error.statusCode ?? 500).send({
-      statusCode: error.statusCode ?? 500,
-      message: error.message ?? 'Erro inesperado',
-    });
-  });
 
   app.get('/health', async () => {
     const result = (await prisma.$queryRawUnsafe('SELECT 1 as ok')) as Array<{ ok: number }>;

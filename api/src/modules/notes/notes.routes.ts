@@ -1,20 +1,31 @@
-import { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { getNote, upsertNote } from './notes.service.js';
+import { isoDate, requireUser } from '../../lib/routes.js';
 import { todayISO } from '../../../../shared/src/dates.js';
 
-export const notesRoutes: FastifyPluginAsync = async (app) => {
-  app.get('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-    const date = (request.query as { date?: string }).date ?? todayISO();
-    return getNote(userId, date);
+export const notesRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get('/', {
+    schema: { querystring: z.object({ date: isoDate.optional() }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return getNote(userId, request.query.date ?? todayISO());
   });
 
-  app.put('/', async (request, reply) => {
-    const userId = request.user?.sub;
-    if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
-    const { date, content } = z.object({ date: z.string(), content: z.string() }).parse(request.body);
+  app.put('/', {
+    schema: {
+      body: z.object({
+        date: isoDate,
+        // Sem limite, uma nota colada de um documento inteiro ia para o banco e
+        // voltava em toda carga da semana.
+        content: z.string().max(10_000, 'A anotação ficou grande demais'),
+      }),
+    },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    const { date, content } = request.body;
     return upsertNote(userId, date, content);
   });
 };
