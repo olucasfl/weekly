@@ -221,13 +221,21 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
       <main className="shell__main">
         <header className="screen-head">
           <div className="screen-head__text">
+            {/*
+              A sobrancelha dá o contexto; o h1 diz onde você está.
+              Na visão de mês isso dizia "DEZEMBRO DE 2026" / "Mês", e logo abaixo
+              o navegador do mês repetia "Dezembro de 2026" — o mesmo texto duas
+              vezes em 200px, e um h1 que não informava nada.
+            */}
             <div className="screen-head__eyebrow">
               {mode === 'month'
-                ? formatMonthLong(params.ym ?? selectedDate.slice(0, 7))
+                ? (params.ym ?? selectedDate.slice(0, 7)).slice(0, 4)
                 : `Semana ${isoWeekNumber(weekStart)} · ${formatWeekRange(weekStart)}`}
             </div>
             <h1 className="screen-head__title">
-              {mode === 'month' ? 'Mês' : capitalizeFirst(formatDayLong(selectedDate).split(',')[0])}
+              {mode === 'month'
+                ? capitalizeFirst(formatMonthLong(params.ym ?? selectedDate.slice(0, 7)).split(' de ')[0])
+                : capitalizeFirst(formatDayLong(selectedDate).split(',')[0])}
             </h1>
           </div>
 
