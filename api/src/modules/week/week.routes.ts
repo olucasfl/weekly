@@ -1,15 +1,12 @@
 import { FastifyPluginAsync } from 'fastify';
 import { getWeekOccurrences } from './week.service.js';
 import { getExtraOccurrencesForUser, listTasks } from '../tasks/tasks.service.js';
+import { mondayOfISO, todayISO, weekEndISO } from '../../../../shared/src/dates.js';
 
-// Monday of the current week (UTC-based), used only when the caller omits `start` —
-// falling back to "today" instead would shift the whole 7-day window whenever today
-// isn't a Monday, producing a week that doesn't match what the app shows.
+// Segunda da semana atual, usada só quando o cliente omite `start` — cair em "hoje"
+// deslocaria a janela de 7 dias sempre que hoje não fosse segunda.
 function currentWeekStartISO(): string {
-  const d = new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00Z');
-  const diff = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - diff);
-  return d.toISOString().slice(0, 10);
+  return mondayOfISO(todayISO());
 }
 
 export const weekRoutes: FastifyPluginAsync = async (app) => {
@@ -18,9 +15,7 @@ export const weekRoutes: FastifyPluginAsync = async (app) => {
     if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
 
     const start = (request.query as { start?: string }).start ?? currentWeekStartISO();
-    const weekEnd = new Date(start + 'T12:00:00Z');
-    weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
-    const end = weekEnd.toISOString().slice(0, 10);
+    const end = weekEndISO(start);
 
     const [tasks, extraOccurrences] = await Promise.all([
       listTasks(userId, undefined, true),

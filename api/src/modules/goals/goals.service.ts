@@ -1,15 +1,23 @@
 import { prisma } from '../../lib/prisma.js';
+import { storageWeekOfWeekStart } from '../../../../shared/src/dates.js';
 
 export async function listGoals(userId: string, weekStart: string) {
-  // Recurring goals (weekStart IS NULL) + one-time goals for this specific week
+  // O progresso é gravado por semana-segunda (ver storageWeekOfWeekStart). Quem usa a
+  // semana começando no domingo manda um domingo aqui, e sem normalizar a contagem era
+  // lida de uma chave que ninguém escreve — a barra da meta ficava parada em zero.
+  const storageWeek = storageWeekOfWeekStart(weekStart);
+
+  // Metas recorrentes (weekStart IS NULL) + metas de uma semana só. O `in` com as duas
+  // chaves é compatibilidade: metas criadas antes desta correção podem ter sido gravadas
+  // com o domingo que o front mandou.
   const goals = await prisma.goal.findMany({
     where: {
       userId,
-      OR: [{ weekStart: null }, { weekStart }],
+      OR: [{ weekStart: null }, { weekStart: { in: [weekStart, storageWeek] } }],
     },
     include: {
       category: { select: { id: true, name: true, color: true } },
-      progresses: { where: { userId, weekStart } },
+      progresses: { where: { userId, weekStart: storageWeek } },
     },
     orderBy: [{ weekStart: 'asc' }, { id: 'asc' }],
   });
@@ -36,7 +44,7 @@ export async function createGoal(
       userId,
       title:      input.title,
       target:     input.target,
-      weekStart:  input.weekStart ?? null,
+      weekStart:  input.weekStart ? storageWeekOfWeekStart(input.weekStart) : null,
       categoryId: input.categoryId ?? null,
     },
     include: { category: { select: { id: true, name: true, color: true } } },
@@ -71,12 +79,15 @@ export async function deleteGoal(userId: string, id: string) {
 export async function updateGoalProgress(
   userId: string,
   goalId: string,
-  weekStart: string,
+  displayWeekStart: string,
   count: number,
 ) {
   const goal = await prisma.goal.findFirst({ where: { id: goalId, userId } });
   if (!goal) throw new Error('Meta não encontrada');
 
+  // Mesma normalização da leitura: o contador manual e o contador automático do
+  // `syncGoalProgress` precisam cair na mesma linha.
+  const weekStart = storageWeekOfWeekStart(displayWeekStart);
   const clamped = Math.max(0, Math.min(count, goal.target));
 
   await prisma.$executeRaw`

@@ -1,16 +1,18 @@
 import { buildWeekOccurrences, type TaskLike, type OccurrenceItem } from '../../../../shared/src/recurrence.js';
 import { getCompletionsForRange, getStepCompletionsForRange } from '../completions/completions.service.js';
 import { getStepsForTaskIds } from '../tasks/tasks.service.js';
+import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
-function offsetDate(dateStr: string, days: number): string {
-  const d = new Date(dateStr + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-export async function getWeekOccurrences(userId: string, tasks: TaskLike[], weekStart: string) {
-  const weekEnd = offsetDate(weekStart, 6);
-  const todayISO = new Date().toISOString().slice(0, 10);
+// `today` entra sempre explícito (T2). O default é a data LOCAL do processo, nunca
+// `toISOString()`: UTC no Brasil vira amanhã depois das 21h, e aí o filtro de soft-delete
+// lá embaixo soltava a ocorrência de hoje três horas antes da virada.
+export async function getWeekOccurrences(
+  userId: string,
+  tasks: TaskLike[],
+  weekStart: string,
+  today: string = todayISO(),
+) {
+  const weekEnd = addDaysISO(weekStart, 6);
   const [completions, stepDefs, stepCompletions] = await Promise.all([
     getCompletionsForRange(userId, weekStart, weekEnd),
     getStepsForTaskIds(tasks.map((t) => t.id)),
@@ -26,7 +28,7 @@ export async function getWeekOccurrences(userId: string, tasks: TaskLike[], week
   }
   const stepDoneMap = new Map(stepCompletions.map((sc) => [`${sc.taskStepId}:${sc.date}`, sc.done]));
 
-  const regular = buildWeekOccurrences(tasks, weekStart, todayISO);
+  const regular = buildWeekOccurrences(tasks, weekStart, today);
 
   // Extra occurrences handled here so tsx watch picks it up (shared/ may not be watched)
   const extraItems: OccurrenceItem[] = [];
@@ -35,7 +37,7 @@ export async function getWeekOccurrences(userId: string, tasks: TaskLike[], week
     for (const extraDay of task.extraDays ?? []) {
       if (extraDay < weekStart || extraDay > weekEnd) continue;
       if (task.deletedAt && extraDay > task.deletedAt) continue;
-      if (task.pausedUntil && extraDay >= todayISO && extraDay <= task.pausedUntil) continue;
+      if (task.pausedUntil && extraDay >= today && extraDay <= task.pausedUntil) continue;
       if (!regular.some((o) => o.task.id === task.id && o.date === extraDay)) {
         extraItems.push({ task, date: extraDay });
       }
@@ -51,7 +53,7 @@ export async function getWeekOccurrences(userId: string, tasks: TaskLike[], week
       // Apagar corta de hoje em diante; o que já passou é histórico e continua no dia,
       // tenha sido marcado como feito ou não (antes só sobrevivia se estivesse feito,
       // então apagar um evento passado o sumia do dia dele também).
-      if (item.date < todayISO) return true;
+      if (item.date < today) return true;
       return completionMap.get(`${item.task.id}:${item.date}`)?.done === true;
     })
     .map((item) => {

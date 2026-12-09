@@ -1,11 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-
-function mondayOfDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00Z');
-  const day = d.getUTCDay();
-  d.setUTCDate(d.getUTCDate() - (day + 6) % 7);
-  return d.toISOString().slice(0, 10);
-}
+import { storageWeekOfDate } from '../../../../shared/src/dates.js';
 
 // Advances (or reverts) the progress of any goal linked to the completed task's category,
 // for the week the occurrence falls in — so finishing a routine in a category with an active
@@ -14,7 +8,11 @@ async function syncGoalProgress(userId: string, taskId: string, date: string, de
   const task = await prisma.task.findUnique({ where: { id: taskId }, select: { categoryId: true } });
   if (!task?.categoryId) return;
 
-  const weekStart = mondayOfDate(date);
+  // A chave de armazenamento de GoalProgress é SEMPRE a segunda-feira, mesmo para quem
+  // usa a semana começando no domingo. Quem lê (`/goals?weekStart=`) normaliza igual —
+  // era o bug nº 2 da §1.5: com "semana começa no domingo" ligado, concluir a rotina
+  // gravava o progresso numa chave que a tela nunca pedia e a barra não andava.
+  const weekStart = storageWeekOfDate(date);
   const goals = await prisma.goal.findMany({
     where: { userId, categoryId: task.categoryId, OR: [{ weekStart: null }, { weekStart }] },
     include: { progresses: { where: { userId, weekStart } } },

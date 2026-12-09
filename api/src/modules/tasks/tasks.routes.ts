@@ -53,12 +53,9 @@ export const tasksRoutes: FastifyPluginAsync = async (app) => {
 
     try {
       const input = taskInputSchema.parse(request.body);
-      if (input.type === 'SCHEDULED' && input.date) {
-        const today = new Date().toISOString().slice(0, 10);
-        if (input.date < today) {
-          return reply.code(400).send({ statusCode: 400, message: 'Não é possível criar um evento em uma data passada' });
-        }
-      }
+      // F4: data passada é permitida de propósito. Registrar depois ("fiz ontem",
+      // "a consulta foi na terça") é caso de uso real; o que não acontece é agendar
+      // lembrete para o passado, e isso o job de notificações já filtra sozinho.
       const task = await createTask(userId, input);
       return reply.code(201).send(task);
     } catch (error) {

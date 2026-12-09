@@ -1,14 +1,10 @@
 import { FastifyPluginAsync } from 'fastify';
 import { getDashboard } from './dashboard.service.js';
+import { mondayOfISO, todayISO } from '../../../../shared/src/dates.js';
 
-// Monday of the current week (UTC-based), used only when the caller omits `start` —
-// falling back to "today" instead would shift the whole 7-day window whenever today
-// isn't a Monday, producing a week that doesn't match what the app shows.
+// Segunda da semana atual, usada só quando o cliente omite `start`.
 function currentWeekStartISO(): string {
-  const d = new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00Z');
-  const diff = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - diff);
-  return d.toISOString().slice(0, 10);
+  return mondayOfISO(todayISO());
 }
 
 export const dashboardRoutes: FastifyPluginAsync = async (app) => {

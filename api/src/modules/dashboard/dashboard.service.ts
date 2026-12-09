@@ -2,13 +2,14 @@ import { prisma } from '../../lib/prisma.js';
 import { buildWeekOccurrences } from '../../../../shared/src/recurrence.js';
 import { getGoalsSummary } from '../goals/goals.service.js';
 import { getExtraOccurrencesForUser } from '../tasks/tasks.service.js';
+import { addDaysISO, mondayOfISO, todayISO } from '../../../../shared/src/dates.js';
 
 // In-memory streak cache: userId → { value, expiry }
 const streakCache = new Map<string, { value: number; expiry: number }>();
 const STREAK_TTL = 5 * 60 * 1000; // 5 minutes
 
-export async function getDashboard(userId: string, weekStart: string) {
-  const weekEnd = offsetDate(weekStart, 6);
+export async function getDashboard(userId: string, weekStart: string, today: string = todayISO()) {
+  const weekEnd = addDaysISO(weekStart, 6);
 
   const [tasks, completions, extraOccurrences] = await Promise.all([
     prisma.task.findMany({ where: { userId, active: true }, include: { category: true } }),
@@ -57,6 +58,7 @@ export async function getDashboard(userId: string, weekStart: string) {
       extraDays: extraByTaskId.get(t.id) ?? [],
     })),
     weekStart,
+    today,
   );
 
   const completionMap = new Map(completions.map((c) => [`${c.taskId}:${c.date}`, c]));
@@ -97,7 +99,7 @@ export async function getDashboard(userId: string, weekStart: string) {
   }
 
   const [streak, goals] = await Promise.all([
-    computeStreak(userId, weekStart),
+    computeStreak(userId, today),
     getGoalsSummary(userId, weekStart),
   ]);
 
@@ -113,7 +115,7 @@ export async function getDashboard(userId: string, weekStart: string) {
   };
 }
 
-async function computeStreak(userId: string, _weekStart: string): Promise<number> {
+async function computeStreak(userId: string, today: string): Promise<number> {
   const cached = streakCache.get(userId);
   if (cached && cached.expiry > Date.now()) return cached.value;
 
@@ -144,8 +146,7 @@ async function computeStreak(userId: string, _weekStart: string): Promise<number
     yearlyMonth: t.yearlyMonth ?? undefined,
   }));
 
-  const today = new Date().toISOString().slice(0, 10);
-  const since = offsetDate(today, -365);
+  const since = addDaysISO(today, -365);
 
   // Single query for all completions in the window
   const allCompletions = await prisma.completion.findMany({
@@ -161,13 +162,13 @@ async function computeStreak(userId: string, _weekStart: string): Promise<number
 
   let streak = 0;
   for (let i = 1; i <= 365; i++) {
-    const dateStr = offsetDate(today, -i);
-    const weekMonday = mondayOfDate(dateStr);
+    const dateStr = addDaysISO(today, -i);
+    const weekMonday = mondayOfISO(dateStr);
     const dayMap = byDate.get(dateStr) ?? new Map<string, boolean>();
     // Same "hide pending occurrences of deleted tasks" rule as getDashboard above —
     // otherwise a ghost pending occurrence the user can't see keeps breaking the streak
     // on some day far in the past, every single day, forever.
-    const occsForDay = buildWeekOccurrences(taskLikes, weekMonday)
+    const occsForDay = buildWeekOccurrences(taskLikes, weekMonday, today)
       .filter((o) => o.date === dateStr)
       .filter((o) => !o.task.deletedAt || dayMap.get(o.task.id) === true);
 
@@ -183,16 +184,4 @@ async function computeStreak(userId: string, _weekStart: string): Promise<number
   return streak;
 }
 
-function mondayOfDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T12:00:00Z');
-  const day = d.getUTCDay();
-  const diff = (day + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - diff);
-  return d.toISOString().slice(0, 10);
-}
 
-function offsetDate(dateStr: string, days: number): string {
-  const d = new Date(dateStr + 'T12:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}

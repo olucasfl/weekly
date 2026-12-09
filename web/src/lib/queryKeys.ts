@@ -1,0 +1,108 @@
+/**
+ * Fábrica única de query keys (ideia E1 do plano).
+ *
+ * Antes cada tela inventava a sua: `/tasks?type=recurring` vivia como `['tasks']` na aba
+ * Rotinas e como `['tasks','recurring']` na Semana — duas entradas de cache, dois
+ * requests, e invalidar uma não mexia na outra. Era a origem do bug "editar evento em
+ * /eventos não atualiza a Semana".
+ *
+ * Regra: **nenhum `queryKey` literal no app.** Toda chave sai daqui.
+ *
+ * Hierarquia: a chave de um recurso sempre começa pelo nome dele, então
+ * `invalidateQueries({ queryKey: qk.tasks.all })` alcança todas as variações de `/tasks`
+ * sem precisar listar cada uma.
+ */
+
+export type TaskScope = 'all' | 'recurring' | 'scheduled';
+
+export const qk = {
+  /** Ocorrências da semana — `GET /week?start=` e `GET /week?from=&to=`. */
+  week: {
+    all: ['week'] as const,
+    /** Uma semana de 7 dias. */
+    one: (weekStart: string) => ['week', 'week', weekStart] as const,
+    /** Uma faixa arbitrária de dias (o mês do MonthView em 1 request — ideia B1). */
+    range: (from: string, to: string) => ['week', 'range', from, to] as const,
+  },
+
+  /** Rotinas e eventos — `GET /tasks?type=`. */
+  tasks: {
+    all: ['tasks'] as const,
+    list: (scope: TaskScope = 'all', includeDeleted = false) =>
+      ['tasks', 'list', scope, includeDeleted] as const,
+    one: (id: string) => ['tasks', 'one', id] as const,
+  },
+
+  categories: {
+    all: ['categories'] as const,
+    list: () => ['categories', 'list'] as const,
+  },
+
+  goals: {
+    all: ['goals'] as const,
+    list: (weekStart: string) => ['goals', 'list', weekStart] as const,
+    summary: (weekStart: string) => ['goals', 'summary', weekStart] as const,
+  },
+
+  dashboard: {
+    all: ['dashboard'] as const,
+    one: (weekStart: string) => ['dashboard', 'one', weekStart] as const,
+  },
+
+  notes: {
+    all: ['notes'] as const,
+    one: (date: string) => ['notes', 'one', date] as const,
+  },
+
+  profile: {
+    all: ['profile'] as const,
+    me: () => ['profile', 'me'] as const,
+  },
+
+  push: {
+    all: ['push'] as const,
+    publicKey: () => ['push', 'public-key'] as const,
+  },
+
+  studyTimer: {
+    all: ['study-timer'] as const,
+    session: () => ['study-timer', 'session'] as const,
+    history: (page: number) => ['study-timer', 'history', page] as const,
+  },
+} as const;
+
+/**
+ * Os conjuntos que mudam juntos.
+ *
+ * Marcar uma ocorrência como feita move a semana, o progresso e as metas daquela semana —
+ * invalidar os três à mão em cada tela foi como os bugs de cache nasceram. Aqui a relação
+ * fica escrita num lugar só.
+ */
+export const invalidationGroups = {
+  /** Uma ocorrência mudou de estado (feito / pulado / etapa de checklist). */
+  occurrenceChanged: (weekStart: string) => [
+    qk.week.all,
+    qk.dashboard.one(weekStart),
+    qk.goals.list(weekStart),
+  ],
+  /** Uma rotina ou evento foi criado, editado ou apagado. */
+  itemChanged: () => [
+    qk.tasks.all,
+    qk.week.all,
+    qk.dashboard.all,
+  ],
+  /** Uma categoria foi criada, editada ou apagada (a cor aparece em item e meta). */
+  categoryChanged: () => [
+    qk.categories.all,
+    qk.tasks.all,
+    qk.week.all,
+    qk.goals.all,
+    qk.dashboard.all,
+  ],
+  /** Uma meta mudou. */
+  goalChanged: (weekStart: string) => [
+    qk.goals.list(weekStart),
+    qk.goals.summary(weekStart),
+    qk.dashboard.one(weekStart),
+  ],
+} as const;

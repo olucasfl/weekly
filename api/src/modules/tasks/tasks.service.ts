@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { todayISO } from '../../../../shared/src/dates.js';
 
 export type TaskStepInput = { id?: string; title: string };
 
@@ -133,7 +134,7 @@ export async function updateTask(userId: string, id: string, input: Partial<Task
 export async function deleteTask(userId: string, id: string) {
   const existing = await prisma.task.findFirst({ where: { id, userId } });
   if (!existing) throw new Error('Tarefa não encontrada');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   await prisma.task.update({ where: { id }, data: { deletedAt: today } });
   return { success: true };
 }
@@ -142,7 +143,7 @@ export async function deleteTask(userId: string, id: string) {
 // deleteTask (deletedAt = hoje), então as ocorrências já passadas continuam no dia
 // delas na Semana — só o evento sai da listagem.
 export async function deletePastEvents(userId: string) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const events = await prisma.task.findMany({
     where: { userId, type: 'SCHEDULED', deletedAt: null },
     select: { id: true, date: true, endDate: true },
