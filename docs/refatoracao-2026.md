@@ -652,7 +652,7 @@ Pré-requisito de todas as outras. Nada visual muda.
 **Risco:** baixo. ⚠️ **T2** passa perto do motor: a regra é *só* passar `today` de fora, nunca editar `recurrence.ts`.
 **Feito quando:** ~20 testes verdes, uma só query key por recurso, os 3 bugs com teste que falha antes e passa depois.
 
-### 5.3 Etapa 1 — Fluxo de criação · 3-5 dias
+### 5.3 Etapa 1 — Fluxo de criação · 4-6 dias
 
 A reclamação principal. Depende da Etapa 0 (**E1**).
 
@@ -666,9 +666,10 @@ A reclamação principal. Depende da Etapa 0 (**E1**).
 | 6 | F | **F4** Permitir criar/registrar em data passada: remover as validações de `EventsScreen.tsx:130-135` e `tasks.routes.ts:56-61`, mantendo só "não agendar lembrete para o passado" |
 | 7 | F | **F5** Avisar alteração não salva ao fechar o formulário |
 | 8 | F | **F12** Corrigir `date = hoje` fixo ao criar rotina (`TasksScreen.tsx:356-364`) e a âncora quinzenal em UTC (`:340`) — este usa o `shared/src/dates.ts` da Etapa 0 |
+| 9 | F | **F11** Diálogo de escopo ao editar, apagar ou mover uma ocorrência: *só este dia · deste dia em diante · todas*. Hoje apagar é **sempre** "de hoje em diante" (`tasks.service.ts:137`) e editar só oferece "só esse dia / rotina toda" (`WeekScreen.tsx:458-468`). **Obrigatório desde a Direção B** (guia §6.12) e **pré-requisito do F9** (Etapa 5) |
 
 **Risco:** médio-baixo, concentrado em **F1** (parser de data em português erra silenciosamente). Mitigação: nunca salvar direto + testes unitários.
-**Feito quando:** "academia terça 7h toda semana" cria a rotina certa em ≤2 toques, evento aceita categoria, e `EventModal` não existe mais.
+**Feito quando:** "academia terça 7h toda semana" cria a rotina certa em ≤2 toques, evento aceita categoria, apagar uma ocorrência pergunta o escopo, e `EventModal` não existe mais.
 
 ### 5.4 Etapa 2 — Navegação e a tela Agenda · 3-5 dias
 
@@ -719,6 +720,8 @@ O **3A** é consenso das três variantes e entra de qualquer forma. O que está 
 | 2 | F | **M2** Alvos ≥44px: `.task-check` (hoje 22px), `.btn-skip` (~25), `.btn-bulk` (28), `.btn-icon` (34), `.view-mode-btn` |
 | 3 | F | **M6** `env(safe-area-inset-top)` no `.screen-header` sticky (hoje encosta no notch) + `left/right` em paisagem |
 | 4 | F | **M7** Inputs em 16px e liberar pinch-zoom (remove `maximum-scale=1.0, user-scalable=no` de `web/index.html:5`) |
+| 5 | F | **M9** `overscroll-behavior: contain` nas listas e sheets — hoje rolar até o fim dispara o `PullToRefresh` e recarrega o app (`App.tsx:68` envolve tudo). **Obrigatório desde a Direção B** (guia §8.4) |
+| 6 | F | **M12b** `navigator.vibrate` respeitando "reduzir movimento" (`WeekScreen.tsx:259`, `278`). **Obrigatório desde a Direção B** (guia §8.8) |
 
 **3B — Mobile completo (+2-3 dias).**
 
@@ -926,6 +929,46 @@ certo aqui.
 | 6 | R | **B2** Tipar as rotas com `fastify-type-provider-zod` de verdade (schema por rota) |
 | 7 | R | **D1** Atualizar `CLAUDE.md`, `api/CLAUDE.md`, `web/CLAUDE.md`: nav de 5 itens, `/agenda`, `ItemForm`, `.ics`, MCP + registrar a restrição de deploy `TZ` ≤ UTC |
 
+### 5.7a Etapa 6 — Dívidas pequenas e rede de proteção · 3-4 dias
+
+Os 13 itens da §9 acatados em 09/12/2026. Nenhum depende de outro, nenhum toca `recurrence.ts`, e
+**todos cabem em qualquer janela livre** — não esperam etapa nenhuma. (**T** = teste.)
+
+**Primeiro, porque reduzem risco:**
+
+| | Tipo | Ideia |
+|---|---|---|
+| 1 | T | **T4** ⭐ Testes do job de notificações com fuso fixo. Hoje zero; é a segunda peça mais frágil do projeto, depois do motor. **Só mexe em arquivo de teste** — é o único item do plano inteiro que *protege* o push em vez de adicionar superfície |
+| 2 | R | **B7** Validar formato e coerência no `taskInputSchema` (`date`/`startTime` com regex; `monthly_date` exigindo `monthlyDay`) — `tasks.routes.ts:6-29`. Hoje dá para gravar uma rotina mensal **sem dia**, que depois simplesmente nunca aparece |
+| 3 | R | **P5** Limpar o cache de API do service worker no logout — hoje respostas autenticadas ficam até 24h no Cache Storage (`main.tsx:36` vs `sw.ts:21`) |
+
+**Depois, o que você sente usando:**
+
+| | Tipo | Ideia |
+|---|---|---|
+| 4 | F | **P6** Troca de service worker sem `reload()` duro: avisar "nova versão disponível" e recarregar quando não houver formulário aberto (`main.tsx:14-18`). Hoje você perde o que estava digitando |
+| 5 | R | **E5** `/tasks?recurring` e `/tasks?scheduled` da Semana viram `enabled` sob demanda: 3 requests no primeiro paint viram 1 (`WeekScreen.tsx:74-82`) |
+| 6 | F | **E4** `WeekGoalsCard` com esqueleto em vez de `return null`, para a tela não pular (`GoalsCard.tsx:484`). Usa o componente de esqueleto da Etapa 2.5 |
+| 7 | F | **M12a** Não envolver `/auth` e `/foco` no `PullToRefresh` (`App.tsx:68`) |
+
+**Por fim, a limpeza de backend e cache:**
+
+| | Tipo | Ideia |
+|---|---|---|
+| 8 | R | **B3** Tirar o `findUserById` do `preHandler` global — hoje é uma query ao Postgres por request (`app.ts:67`) |
+| 9 | R | **B6** `PATCH /tasks/:id` devolvendo **400** em erro de validação em vez de 404 (`tasks.routes.ts:78-80`) |
+| 10 | R | **B4** Índice em `Task.deletedAt` (ou composto `userId, type, deletedAt`) — `schema.prisma:81` |
+| 11 | R | **B5** `@@unique([userId, name])` em `Category` (`schema.prisma:38-48`) |
+| 12 | R | **B8** Trocar os `$executeRaw`/`$queryRaw` de `ExtraOccurrence` pelo client Prisma (`upsert`) — `tasks.service.ts:164-176`, `187-195` |
+| 13 | R | **E6** Invalidar `['week', weekStartISO]` em vez de `['week']` onde der (`TasksScreen.tsx:322`, `WeekScreen.tsx:731`) |
+
+**Risco:** baixo, com três ressalvas concretas. **B4** e **B5** pedem migration, e a do **B5** falha se
+já existirem categorias de mesmo nome — conferir os dados antes de escrevê-la. **B8** mexe em
+`ExtraOccurrence`, que alimenta o motor pela *entrada*: o `week.service.test.ts` tem de passar antes
+e depois, sem exceção.
+**Feito quando:** o job de notificações tem teste com fuso fixo, a API recusa rotina mensal sem dia,
+o logout não deixa resposta autenticada em cache, e a Semana abre com 1 request.
+
 ### 5.8 O que saiu do plano
 
 | Item | Status |
@@ -944,22 +987,29 @@ Etapa 0 ──► Etapa 1 ──► Etapa 2 ────────────
    │                               │          I3 · I5 · I7 · W1 · W2
    ├──► Etapa 2.5 (fundação visual, em paralelo) ──┐
    │                                               ▼
-   └──────────────────────────────────► Etapa 3 (3A a qualquer momento; 3B/3C depois da 2 e da 2.5)
+   ├──────────────────────────────────► Etapa 3 (3A a qualquer momento; 3B/3C depois da 2 e da 2.5)
+   │
+   └──► Etapa 6 (solta: cabe em qualquer janela livre)
 ```
 
 - **Etapa 0 → todas:** `queryKeys` e `dates.ts` são usados por todo o resto.
 - **F2 (Etapa 1) → I5 (Etapa 4):** feriado precisa de categoria no formulário.
 - **U1 (Etapa 1) → N5 (Etapa 2):** a tela Agenda usa o formulário único.
 - **N1 (Etapa 2) → W2 (Etapa 4):** o widget precisa de `/dia/:date` para o toque abrir o dia certo.
+- **F11 (Etapa 1) → F9 (Etapa 5):** arrastar no grid precisa do diálogo de escopo.
 - **Etapa 2.5 → Etapa 3:** as telas da Etapa 3 são montadas com os tokens e componentes da 2.5.
   Fazer a 3 antes significa desenhar duas vezes e depois retrabalhar nos dois temas.
 - **3A é independente** e pode entrar a qualquer momento, inclusive antes da Etapa 1 — é quase todo CSS.
 - **Nada da Etapa 4 é pré-requisito de nada.** É a etapa mais fácil de postergar ou fatiar: cada
   item liga sozinho e, desligado, não existe para o app (§5.6.4).
+- **Etapa 6 não depende de nada e nada depende dela** — mas **T4** e **B7** valem cedo: um cobre o
+  job de push com teste, o outro fecha a porta para rotina mensal sem dia. São os dois únicos itens
+  do plano que *reduzem* risco em vez de adicionar superfície.
 
-**Total:** 18-25 dias sem a Etapa 5, já com os 5 dias da Etapa 2.5, dependendo da variante da
-Etapa 3 (3A: ~18 · 3A+3B: ~21 · 3A+3B+3C: ~25). Rodando a 2.5 em paralelo com as Etapas 0/1, e
-contando que ela encurta a Etapa 3, o total realista cai 2-3 dias.
+**Total:** 22-30 dias sem a Etapa 5 — já com os 5 dias da Etapa 2.5, os 3-4 da Etapa 6 e o dia do
+**F11** na Etapa 1 —, dependendo da variante da Etapa 3 (3A: ~22 · 3A+3B: ~25 · 3A+3B+3C: ~30).
+Rodando a 2.5 em paralelo com as Etapas 0/1, e contando que ela encurta a Etapa 3, o total realista
+cai 2-3 dias.
 
 ---
 
@@ -1036,112 +1086,52 @@ Nenhuma das 20 melhores ideias exige editar `shared/src/recurrence.ts`. Isso é 
 
 ## 9. Anexo — o que sobrou, em linguagem simples
 
-As 20 melhores ideias já entraram nas etapas da §5. Aqui ficam as outras, sem jargão, para você
-acatar ou descartar **uma por uma**. Cada uma diz o que acontece hoje, o que muda para você, e o
-tamanho: **P** = algumas horas · **M** = um dia · **G** = vários dias.
+**Decidido em 09/12/2026.** Das ideias que restavam aqui: **13 foram acatadas** e viraram a
+[Etapa 6](#57a-etapa-6--dívidas-pequenas-e-rede-de-proteção--3-4-dias), **3 já eram obrigatórias**
+por causa do guia visual e foram para as Etapas 1 e 3A, **2 foram descartadas** com motivo, e **3
+integrações** ficaram de fora.
 
-### 9.1 Não precisa decidir: já estão resolvidas
+### 9.1 Acatadas — são a Etapa 6
+
+**P6 · E5 · E4 · M12a · T4 · B7 · P5 · B3 · B6 · B4 · B5 · B8 · E6**
+
+Cada uma está descrita na §5.7a com o arquivo e a linha. Resumo do que entrou: teste do job de push,
+validação de entrada na API, limpeza de cache no logout, atualização do app sem perder formulário,
+Semana abrindo com 1 request em vez de 3, esqueleto nas metas, gesto de recarregar só onde faz
+sentido, uma query a menos por request, erro 400 em vez de 404, dois índices, SQL cru virando Prisma,
+e invalidação de cache por semana.
+
+### 9.2 Já eram obrigatórias: foram para as etapas
+
+| Código | Por quê | Onde foi |
+|---|---|---|
+| **F11** | O guia desenhou o diálogo de escopo como componente obrigatório (§6.12), e o **F9** depende dele | **Etapa 1** |
+| **M9** | Guia §8.4: rolar até o fim da lista não pode recarregar o app | **Etapa 3A** |
+| **M12b** | Guia §8.8: a vibração respeita "reduzir movimento" | **Etapa 3A** |
+
+### 9.3 Já estavam resolvidas
 
 | Código | O que era | O que aconteceu |
 |---|---|---|
-| **F12** (deste anexo) | Tirar a gestão de categorias da aba Rotinas, avisando quantos itens perdem a cor | É o **N8** da Etapa 2. ⚠️ E o código `F12` já estava em uso por **outro** item, na Etapa 1 (corrigir `date = hoje` e a âncora quinzenal em UTC). Eram dois itens diferentes com o mesmo código — este aqui sai, o da Etapa 1 fica |
+| **F12** (deste anexo) | Tirar a gestão de categorias da aba Rotinas | É o **N8** da Etapa 2. ⚠️ E o código `F12` já estava em uso por **outro** item, na Etapa 1 (corrigir `date = hoje` e a âncora quinzenal em UTC) |
 | **E3** | Deixar o mês na URL em vez de guardar no estado da tela | Sai de graça com o **N1** da Etapa 2 |
 
-### 9.2 Deixaram de ser opcionais: a decisão de design as promoveu
+### 9.4 Descartadas, com motivo
 
-Ao escolher a Direção B, o [`guia-visual.md`](guia-visual.md) passou a **exigir** estas três. Não são
-mais "ideias a considerar" — são requisito de aceite.
-
-| Código | Em palavras | Tamanho |
-|---|---|---|
-| **F11** | Ao editar, apagar ou mover uma ocorrência, perguntar o escopo: *só este dia · deste dia em diante · todas*. Hoje apagar é **sempre** "de hoje em diante", sem escolha, e editar só oferece "só esse dia / rotina toda". O guia já desenhou esse diálogo como componente obrigatório (§6.12), e o **F9** da Etapa 5 depende dele | **M** |
-| **M9** | Rolar até o fim de uma lista não pode disparar o "puxar para atualizar" e recarregar o app. Virou regra no guia §8.4 | **P** |
-| **M12b** | A vibração ao marcar feito respeita "reduzir movimento" do sistema. Virou regra no guia §8.8 | **P** |
-
-### 9.3 Você percebe usando o app
-
-- **F13 — Criar e editar com resposta instantânea.**
-  *Hoje:* você salva e o botão fica em "Salvando…" até o servidor responder.
-  *Depois:* o item aparece na lista na hora; se der erro, ele volta com um aviso.
-  **P.** ⚠️ Mas o guia escolheu o caminho oposto de propósito (botão de carregando com largura
-  travada, §6.1), porque criar pode falhar por conflito de horário e um item que aparece e desaparece
-  é pior que uma espera de meio segundo. **São alternativas, não complementos** — vale escolher uma.
-
-- **F14 — Modelos de rotina prontos.**
-  *Hoje:* formulário vazio.
-  *Depois:* "Academia 3×/semana", "Remédio todo dia" com um toque.
-  **P.** ⚠️ Com o parser de linguagem natural (**F1**, Etapa 1) isso perde quase todo o valor: digitar
-  *"academia seg qua sex 7h"* é mais rápido que procurar um modelo numa lista.
-
-- **M12a — Não puxar para atualizar onde não faz sentido.**
-  *Hoje:* o gesto de recarregar está por cima de **todas** as telas, inclusive login e foco.
-  *Depois:* só onde existe lista para recarregar.
-  **P.**
-
-- **E4 — As metas da semana não fazem a tela pular.**
-  *Hoje:* o cartão simplesmente não existe enquanto carrega, e o resto da tela salta quando ele chega.
-  *Depois:* ele reserva o espaço com um esqueleto.
-  **P**, e o guia §6.10 já exige esqueleto na altura do conteúdo real — então o componente vai existir
-  de qualquer forma.
-
-- **E5 — A tela da Semana abre mais rápido.**
-  *Hoje:* ela faz **3 pedidos** ao servidor no primeiro carregamento, e dois deles existem só para o
-  lápis de editar funcionar.
-  *Depois:* 1 pedido; os outros dois só quando você toca no lápis.
-  **P.** Aparece na hora em rede ruim.
-
-- **P6 — Atualização do app sem recarregar na sua cara.**
-  *Hoje:* quando sai versão nova, a página recarrega sozinha. Se você estava preenchendo um
-  formulário, perdeu o que digitou.
-  *Depois:* aviso de "nova versão disponível" e recarrega quando não há formulário aberto.
-  **P.** É a que mais incomoda sem ninguém perceber que é um bug.
-
-### 9.4 Ninguém vê, mas evita dor depois
-
-- **T4 — Testes do job de notificação com fuso fixo.**
-  *Hoje:* **zero** testes nele. É a segunda peça mais frágil do projeto, depois do motor de recorrência.
-  **M**, e **só mexe em arquivo de teste, nunca em código de produção.**
-  É a única coisa desta lista que protege o push — a parte que você disse que não quer perder.
-
-- **B7 — Validar formato e coerência na entrada da API.**
-  *Hoje:* dá para gravar uma rotina "mensal" **sem o dia do mês**, e ela simplesmente nunca aparece.
-  Data e hora também entram sem conferência de formato.
-  *Depois:* a API recusa na porta, com mensagem.
-  **P.** Esse é exatamente o tipo de bug que já apareceu três vezes neste projeto (ver git log).
-
-- **P5 — Apagar o cache da API ao sair da conta.**
-  *Hoje:* o logout limpa a memória do app, mas as respostas autenticadas continuam guardadas no
-  armazenamento do navegador por até 24h.
-  *Depois:* saem junto.
-  **P.** É o único item da lista com cara de privacidade.
-
-- **B3 — Uma consulta ao banco a menos em toda requisição.**
-  *Hoje:* cada requisição busca o usuário no Postgres só para confirmar quem é, mesmo o token já
-  dizendo.
-  **P.** No plano gratuito do Render, isso é lentidão de graça.
-
-- **B6 — Mensagem de erro que não mente.**
-  *Hoje:* erro de validação no `PATCH /tasks/:id` volta como "404 não existe" em vez de "400 dados
-  inválidos".
-  **P.**
-
-- **B4 — Índice no campo de "apagado".** Toda listagem filtra por ele e não existe índice. Com poucos
-  itens não dói; com anos de histórico, dói. **P.**
-
-- **B5 — Impedir duas categorias com o mesmo nome.** **P.**
-
-- **B8 — Trocar duas consultas SQL escritas à mão pelo cliente do Prisma.** O model já existe; SQL
-  cru é onde erro de digitação passa pelo compilador sem reclamar. **P.**
-
-- **E6 — Recarregar só a semana que mudou,** não todas as semanas guardadas em cache. **P.**
+- **F13 — criar/editar com resposta instantânea.** O guia escolheu o oposto **de propósito** (botão
+  de carregando com largura travada, §6.1): criar pode falhar por conflito de horário, e um item que
+  aparece e some é pior que meio segundo de espera. Reentra se o conflito de horário deixar de ser
+  um erro possível.
+- **F14 — modelos de rotina prontos.** Com o parser (**F1**, Etapa 1), digitar *"academia seg qua
+  sex 7h"* é mais rápido que achar um modelo numa lista.
 
 ### 9.5 Integrações que ficaram de fora
 
 | Código | Em palavras | Veredito |
 |---|---|---|
-| **I2** | Importar um `.ics` uma vez, para trazer o que já está no Google/Apple | **P.** Faz sentido **uma vez**, no começo, e depois nunca mais |
+| **I2** | Importar um `.ics` uma vez, para trazer o que já está no Google/Apple | **P.** Faz sentido **uma vez**, no começo. Não acatado agora |
 | **I4** | Servidor CalDAV próprio (ou um Radicale ao lado) | **G. Não recomendo** — §7 explica |
-| **I8** | Usar MCPs de calendário de terceiros como ferramenta sua, fora do repositório | **~0.** Não toca o app; valor fora dele |
+| **I8** | Usar MCPs de calendário de terceiros como ferramenta sua, fora do repositório | **~0.** Não toca o app; o valor fica fora dele |
 
 ---
 
