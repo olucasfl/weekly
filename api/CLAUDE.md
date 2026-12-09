@@ -16,7 +16,13 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
 | `npm test` | vitest — **145 testes** (ver §8) |
-| `npm run lint` | eslint |
+| `npm run lint` | ⚠️ **não funciona** — ver abaixo |
+
+O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
+declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
+TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
+funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 145 testes.
 
 ## 2. Estrutura
 

@@ -20,7 +20,10 @@ CSS é **puro, sem framework**. Cinco folhas em `src/styles/`, importadas em `in
 | `npm run dev` | dev server, :5173 |
 | `npm run build` | `tsc -b && vite build` → `dist/` |
 | `npm run preview` | serve o build local |
-| `npm run lint` | eslint |
+| `npm run lint` | ⚠️ **não funciona** — falta config do eslint (ver api/CLAUDE.md §1) |
+
+`npm run build` roda `check:contrast` antes do `tsc`: se um par de cores dos tokens cair abaixo
+do mínimo de contraste, o build falha ali, não na revisão.
 
 Sem testes automatizados aqui — a rede de proteção do projeto está no `api/` (145 testes, cobrindo
 datas, motor de recorrência, job de push, `.ics` e contrato das rotas).
