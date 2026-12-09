@@ -101,7 +101,7 @@
   box-shadow: var(--shadow-1);
 }
 
-[data-theme='dark'] .auth-tab.active { background: var(--surface-3, var(--surface)); }
+[data-theme='dark'] .auth-tab.active { background: var(--surface-sunk, var(--surface)); }
 
 .auth-form { display: flex; flex-direction: column; gap: var(--sp-4); }
 
@@ -137,7 +137,7 @@
 
 .screen-title {
   font-family: var(--font-display);
-  font-size: var(--fs-h1);
+  font-size: var(--fs-display-m);
   font-weight: 600;
   letter-spacing: -.02em;
 }
@@ -298,7 +298,7 @@
   border-radius: 50%;
   background: #FFF;
   box-shadow: var(--shadow-1);
-  transition: transform var(--dur-base) var(--ease-spring);
+  transition: transform var(--dur-base) var(--ease-out);
 }
 
 .toggle > input:checked + .toggle-track { background: var(--accent); }
@@ -364,7 +364,7 @@
 
 .modal-title {
   font-family: var(--font-display);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -441,7 +441,7 @@
   height: 100%;
   border-radius: var(--r-pill);
   background: var(--accent);
-  transition: width var(--dur-slow) var(--ease-out);
+  transition: width var(--dur-base) var(--ease-out);
 }
 
 .timer-hero-hidden-msg { color: var(--text-faint); font-size: var(--fs-meta); }
@@ -466,7 +466,7 @@
 
 .timer-stat-value {
   font-family: var(--font-display);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

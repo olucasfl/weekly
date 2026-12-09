@@ -13,14 +13,12 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  CalendarDays, CheckCheck, ChevronLeft, ChevronRight, LayoutGrid, List, Plus,
-  RotateCcw,
-} from 'lucide-react';
+import { CalendarDays, CheckCheck, ChevronLeft, ChevronRight, LayoutGrid, List, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { Sheet } from '../../components/Sheet';
 import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
+import { DayRitual, ritualModeFor, type RitualMode } from './DayRitual';
 import {
   Button, Chip, Empty, IconButton, Kbd, ListSkeleton, Segmented,
 } from '../../components/ui';
@@ -50,6 +48,11 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
   const navigate = useNavigate();
   const toast = useToast();
   const today = todayISO();
+  // F10: de manhã o ritual oferecido é o de planejar; da tarde em diante, o de
+  // encerrar. Calculado uma vez por render, não num estado — a pessoa não fica
+  // com a tela aberta das 11h59 às 12h01 esperando o botão mudar.
+  const ritualMode = ritualModeFor(new Date());
+  const [ritual, setRitual] = useState<RitualMode | null>(null);
 
   // ─── estado que vem da URL (N1) ───────────────────────────────────────────
   const selectedDate = params.date
@@ -88,6 +91,28 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
   const skip = useSkip(weekStart, onError);
   const del = useDeleteItem(onError);
   const addExtra = useAddExtraDay(onError);
+
+  /**
+   * F9: move UMA ocorrência de dia (arrastar no grid).
+   *
+   * Pula onde estava e põe um dia extra onde caiu — duas chamadas que a API já
+   * tem, sem conceito novo no banco. Para um evento pontual isso dá no mesmo que
+   * mudar a data, e para uma rotina preserva a regra: "faltei terça, fiz quarta"
+   * é um fato daquela semana, não uma mudança de rotina.
+   *
+   * Sempre com desfazer: um arrasto acidental num celular é fácil demais.
+   */
+  function moveOccurrence(item: Occurrence, toDate: string) {
+    skip.mutate({ taskId: item.taskId, date: item.date, skipped: true });
+    addExtra.mutate({ id: item.taskId, date: toDate }, {
+      onSuccess: () => {
+        toast.undo(`"${item.title}" foi para ${formatDayLong(toDate)}.`, () => {
+          skip.mutate({ taskId: item.taskId, date: item.date, skipped: false });
+          addExtra.mutate({ id: item.taskId, date: item.date });
+        });
+      },
+    });
+  }
 
   // ─── navegação ────────────────────────────────────────────────────────────
   const goDay = (iso: string) => navigate(`/dia/${iso}`);
@@ -360,9 +385,17 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
                           onEdit={() => openEdit(item)}
                           onDuplicate={() => duplicate(item)}
                           onDelete={() => setScopeFor({ item, action: 'delete' })}
+                          onSkip={(skipped) => {
+                            skip.mutate({ taskId: item.taskId, date: item.date, skipped });
+                            if (skipped) {
+                              toast.undo(`"${item.title}": pulei hoje.`, () => {
+                                skip.mutate({ taskId: item.taskId, date: item.date, skipped: false });
+                              });
+                            }
+                          }}
                           onSwipeAway={() => {
                             skip.mutate({ taskId: item.taskId, date: item.date, skipped: true });
-                            toast.undo(`"${item.title}" saiu deste dia.`, () => {
+                            toast.undo(`"${item.title}": pulei hoje.`, () => {
                               skip.mutate({ taskId: item.taskId, date: item.date, skipped: false });
                             });
                           }}
@@ -383,6 +416,18 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
                       <Button variant="ghost" onClick={() => setAddExisting(true)}>
                         Usar algo que já existe
                       </Button>
+                      {/* F10: o ritual só aparece no dia de hoje, e só como
+                          botão — nada abre sozinho na cara de quem queria só
+                          olhar a quinta-feira. */}
+                      {selectedDate === today && (
+                        <Button
+                          variant="ghost"
+                          icon={ritualMode === 'plan' ? <Sun size={17} /> : <Moon size={17} />}
+                          onClick={() => setRitual(ritualMode)}
+                        >
+                          {ritualMode === 'plan' ? 'Planejar o dia' : 'Encerrar o dia'}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </section>
@@ -412,6 +457,8 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
             isLoading={isLoading}
             onSelectDay={goDay}
             onToggle={(taskId, date, done) => toggle.mutate({ taskId, date, done })}
+            onCreate={(date) => setForm({ draft: emptyDraft(date) })}
+            onMove={(item, toDate) => moveOccurrence(item, toDate)}
           />
         )}
 
@@ -464,6 +511,25 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
           });
         }}
       />
+
+      {/* F10: o ritual do dia. "Passar para amanhã" é pular hoje e pôr um dia
+          extra amanhã — duas chamadas que a API já tem, sem conceito novo. */}
+      {ritual && (
+        <DayRitual
+          date={selectedDate}
+          items={dayItems}
+          mode={ritual}
+          onClose={() => setRitual(null)}
+          onMoveToTomorrow={(item) => {
+            const tomorrow = addDaysISO(item.date, 1);
+            skip.mutate({ taskId: item.taskId, date: item.date, skipped: true });
+            addExtra.mutate({ id: item.taskId, date: tomorrow }, {
+              onSuccess: () => toast.show(`"${item.title}" vai para amanhã.`),
+            });
+          }}
+          onSkip={(item) => skip.mutate({ taskId: item.taskId, date: item.date, skipped: true })}
+        />
+      )}
     </>
   );
 }

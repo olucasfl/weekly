@@ -69,7 +69,12 @@ export async function getWeekOccurrences(
   const all = [...regular, ...extraItems].sort((a, b) => a.date.localeCompare(b.date));
 
   return all
-    .filter((item) => !completionMap.get(`${item.task.id}:${item.date}`)?.skipped)
+    // F8: ocorrência pulada NÃO sai mais da lista.
+    //
+    // Antes ela sumia — e sumir é indistinguível de nunca ter existido. A pessoa
+    // olhava a quinta-feira vazia sem saber se tinha pulado a academia ou se a
+    // rotina simplesmente não caía ali. Agora ela fica, com `skipped: true`, e o
+    // cartão mostra o chip "pulei". Quem não quer ver desmarca.
     .filter((item) => {
       if (!item.task.deletedAt) return true;
       // Apagar corta de hoje em diante; o que já passou é histórico e continua no dia,
@@ -89,6 +94,9 @@ export async function getWeekOccurrences(
         endTime: item.task.endTime,
         reminder: item.task.reminder,
         done: c?.done ?? false,
+        // F8: "pulei" é diferente de "não fiz". Pulado não conta contra o
+        // progresso; não feito conta.
+        skipped: c?.skipped ?? false,
         type: item.task.type,
         categoryId: item.task.categoryId,
         category: item.task.category ?? null,

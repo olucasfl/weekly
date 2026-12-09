@@ -52,6 +52,8 @@ export const qk = {
   dashboard: {
     all: ['dashboard'] as const,
     one: (weekStart: string) => ['dashboard', 'one', weekStart] as const,
+    /** F7: o ano de uma rotina. Sob `dashboard` para marcar feito invalidar junto. */
+    item: (taskId: string) => ['dashboard', 'item', taskId] as const,
   },
 
   notes: {

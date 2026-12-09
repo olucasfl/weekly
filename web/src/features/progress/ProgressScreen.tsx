@@ -8,12 +8,15 @@
  * tem `staleTime` de 5 minutos e eles são independentes, então o gráfico aparece aos
  * poucos em vez de travar a tela. Não vale um endpoint novo no backend por isso.
  */
+import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Flame, Target, TrendingUp } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { Meter, Skeleton } from '../../components/ui';
 import { GoalsCard } from '../goals/GoalsCard';
+import { ItemStatsSheet } from './ItemStatsSheet';
+import { useItems } from '../../lib/hooks';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/queryKeys';
 import { addDaysISO, formatDayMonth, formatWeekRange, isoWeekNumber, todayISO, weekStartOf } from '../../lib/date';
@@ -23,6 +26,11 @@ const HISTORY_WEEKS = 8;
 
 export function ProgressScreen() {
   const weekStart = weekStartOf(todayISO());
+  const [statsFor, setStatsFor] = useState<{ id: string; title: string } | null>(null);
+
+  // Só rotinas: um evento de data única não tem sequência para contar.
+  const { data: items } = useItems('recurring');
+  const routines = items ?? [];
 
   const { data: dashboard, isLoading } = useQuery<Dashboard>({
     queryKey: qk.dashboard.one(weekStart),
@@ -140,8 +148,40 @@ export function ProgressScreen() {
           </section>
         )}
 
+        {/* F7: cada rotina, com a sequência dela. É a pergunta "fui constante
+            NISTO?", que o streak global não responde. */}
+        {routines.length > 0 && (
+          <section className="card">
+            <div className="section-head">
+              <h2 className="section-head__title">Suas rotinas</h2>
+            </div>
+            <ul className="stack">
+              {routines.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className="routine-row"
+                    onClick={() => setStatsFor({ id: r.id, title: r.title })}
+                  >
+                    <span className="routine-row__name">{r.title}</span>
+                    <span className="routine-row__go" aria-hidden>ver o ano →</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <GoalsCard weekStart={weekStart} />
       </main>
+
+      {statsFor && (
+        <ItemStatsSheet
+          taskId={statsFor.id}
+          title={statsFor.title}
+          onClose={() => setStatsFor(null)}
+        />
+      )}
     </>
   );
 }

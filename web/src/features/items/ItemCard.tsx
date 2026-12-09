@@ -10,7 +10,7 @@
  * celular, 170px numa coluna do PC e 274px no painel de detalhe (§10.2).
  */
 import { useState } from 'react';
-import { Check, ChevronDown, Copy, Pencil, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Copy, Pencil, SkipForward, Trash2, Undo2, X } from 'lucide-react';
 import { IconButton } from '../../components/ui';
 import { formatTimeRange, formatDayMonth } from '../../lib/date';
 import { tap } from '../../lib/motion';
@@ -24,6 +24,8 @@ export type ItemCardProps = {
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** F8: marcar/desmarcar "pulei". Sem isto, o botão não aparece. */
+  onSkip?: (skipped: boolean) => void;
   /** M3: arrastar para a esquerda. Na Semana é "tirar deste dia". */
   onSwipeAway?: () => void;
   /** Na Agenda o dia não é óbvio pelo contexto, então ele entra no meta. */
@@ -31,7 +33,7 @@ export type ItemCardProps = {
 };
 
 export function ItemCard({
-  item, onToggle, onToggleStep, onEdit, onDuplicate, onDelete, onSwipeAway, showDate,
+  item, onToggle, onToggleStep, onEdit, onDuplicate, onDelete, onSkip, onSwipeAway, showDate,
 }: ItemCardProps) {
   const [open, setOpen] = useState(false);
 
@@ -42,6 +44,16 @@ export function ItemCard({
    * próximo sync desfazia.
    */
   const locked = item.readOnly === true;
+
+  /*
+   * F8: pulado é um terceiro estado, não "meio feito".
+   *
+   * Antes a ocorrência pulada sumia da lista, e sumir é indistinguível de nunca
+   * ter caído naquele dia. Agora ela fica, com chip e sem risco — o risco é de
+   * feito. Mesma opacidade dos dois de propósito: opacidade sozinha não informa
+   * nada para quem não enxerga bem a diferença (§6.6).
+   */
+  const skipped = item.skipped === true && !item.done;
 
   // M3: → marca feito, ← tira do dia. O gesto convive com os botões: quem usa mouse
   // nem sabe que ele existe, e quem usa o dedo não precisa acertar a caixa de 24px.
@@ -63,7 +75,7 @@ export function ItemCard({
 
   return (
     <div
-      className={`item${item.done ? ' is-done' : ''}${swipe.swiping ? ' is-swiping' : ''}${locked ? ' is-locked' : ''}`}
+      className={`item${item.done ? ' is-done' : ''}${skipped ? ' is-skipped' : ''}${swipe.swiping ? ' is-swiping' : ''}${locked ? ' is-locked' : ''}`}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
       {...swipe.bind}
     >
@@ -100,6 +112,8 @@ export function ItemCard({
         <div className="item__title">{item.title}</div>
 
         <div className="item__meta">
+          {/* O chip vem primeiro: é o que explica por que o item está apagado. */}
+          {skipped && <span className="chip chip--skip">pulei</span>}
           {showDate && <span>{formatDayMonth(item.date)}</span>}
           {time && <span className="tnum">{time}</span>}
           {item.category && <span className="item__meta--full">{item.category.name}</span>}
@@ -143,6 +157,16 @@ export function ItemCard({
       </div>
 
       <div className="item__actions">
+        {/* F8: pular é o terceiro caminho, ao lado de feito e de não feito. Só
+            aparece em item ainda não marcado, ou já pulado (para desfazer). */}
+        {!locked && onSkip && !item.done && (
+          <IconButton
+            label={skipped ? `Não pulei ${item.title}` : `Pulei ${item.title}`}
+            onClick={() => { tap(); onSkip(!skipped); }}
+          >
+            {skipped ? <Undo2 size={17} /> : <SkipForward size={17} />}
+          </IconButton>
+        )}
         {!locked && onEdit && (
           <IconButton label={`Editar ${item.title}`} onClick={onEdit}>
             <Pencil size={17} />

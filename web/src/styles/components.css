@@ -1281,7 +1281,7 @@
 
 .month__title {
   font-family: var(--font-display);
-  font-size: var(--fs-h2);
+  font-size: var(--fs-title);
   font-weight: 600;
   /* só a primeira letra: `capitalize` em CSS transformaria "Dezembro de 2026" em
      "Dezembro De 2026", e em português a preposição é minúscula */
@@ -1405,7 +1405,7 @@
 
 .grid-col__num {
   font-family: var(--font-display);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -1504,7 +1504,7 @@
 
 .goal-card__count {
   font-family: var(--font-display);
-  font-size: var(--fs-h2);
+  font-size: var(--fs-title);
   font-weight: 600;
   min-width: 4ch;
   text-align: center;
@@ -1549,7 +1549,7 @@
 
 .stat__value {
   font-family: var(--font-display);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -1580,7 +1580,7 @@
   width: 100%;
   border-radius: var(--r-sm);
   background: var(--accent);
-  transition: height var(--dur-slow) var(--ease-out);
+  transition: height var(--dur-base) var(--ease-out);
 }
 
 .bars__col.is-current .bars__fill { background: var(--coral); }
@@ -1740,7 +1740,7 @@
  * levemente diferente, para a diferença não depender só da ausência dos botões.
  */
 .item.is-locked {
-  background: color-mix(in oklab, var(--surface) 92%, var(--ink) 8%);
+  background: color-mix(in oklab, var(--surface) 92%, var(--text) 8%);
 }
 
 .item__dot {
@@ -1756,7 +1756,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ink-3);
+  background: var(--text-faint);
 }
 
 /* ─── integrações (Etapa 4) ──────────────────────────────────────────────────
@@ -1783,13 +1783,13 @@
 }
 
 .integration__head h3 {
-  font: var(--t-title);
+  font-size: var(--fs-title); font-weight: 600;
   margin: 0 0 2px;
 }
 
 .integration__text {
-  font: var(--t-small);
-  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
   margin: 0;
   max-width: 62ch;
 }
@@ -1799,7 +1799,7 @@
   font-size: 0.92em;
   background: var(--surface-2);
   padding: 1px 5px;
-  border-radius: var(--r-1);
+  border-radius: var(--r-sm);
 }
 
 .integration__body {
@@ -1815,13 +1815,13 @@
 .integration__warn {
   display: flex;
   gap: var(--sp-3);
-  font: var(--t-small);
-  color: var(--ink-2);
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
   margin: 0;
   padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
   border-left: 3px solid var(--warn, #B07A07);
   background: color-mix(in oklab, var(--warn, #B07A07) 7%, transparent);
-  border-radius: 0 var(--r-2) var(--r-2) 0;
+  border-radius: 0 var(--r-md) var(--r-md) 0;
 }
 
 .integration__warn svg {
@@ -1830,7 +1830,7 @@
   color: var(--warn, #B07A07);
 }
 
-.integration__warn strong { color: var(--ink); }
+.integration__warn strong { color: var(--text); }
 
 /* A URL. `readOnly` com select-on-focus, porque o gesto natural de quem não acha o
  * botão é clicar no texto e arrastar. */
@@ -1847,16 +1847,16 @@
   font-size: 0.8rem;
   padding: var(--sp-3);
   border: 1px solid var(--line);
-  border-radius: var(--r-2);
+  border-radius: var(--r-md);
   background: var(--surface-2);
-  color: var(--ink-2);
+  color: var(--text-dim);
 }
 
 .copy-field .btn { flex: 0 0 auto; }
 
 .field-label {
-  font: var(--t-label);
-  color: var(--ink-2);
+  font-size: var(--fs-label); font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-dim);
   display: block;
 }
 
@@ -1875,4 +1875,255 @@
   /* Botão embaixo do campo: lado a lado, a URL fica num buraco de 90px. */
   .copy-field { flex-wrap: wrap; }
   .copy-field input { flex-basis: 100%; }
+}
+
+/* ─── chip "pulei" (F8) ──────────────────────────────────────────────────────
+ * Pulado é um terceiro estado, não "meio feito": o chip carrega a informação,
+ * e não a opacidade. Quem não distingue bem os cinzas lê a palavra.
+ */
+.chip--skip {
+  background: color-mix(in oklab, var(--text-faint) 18%, transparent);
+  color: var(--text-dim);
+  border-radius: var(--r-sm);
+  padding: 1px 6px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Pulado não risca: o risco é de feito, e dois riscos diferentes não existem. */
+.item.is-skipped .item__title { text-decoration: none; }
+
+/* ─── mapa do ano de uma rotina (F7) ─────────────────────────────────────────
+ * Um quadradinho por OCORRÊNCIA, não por dia do calendário: uma rotina de
+ * segunda e quarta tem ~104 no ano, não 365. Mostrar 365 com 261 vazios diria
+ * que a pessoa falhou 261 vezes, que é o oposto da verdade.
+ */
+.heatmap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: var(--sp-3) 0 var(--sp-4);
+}
+
+.heatmap__cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+
+/* Todas as células têm contorno. Sem ele, "pulei" e "não fiz" ficavam quase
+ * invisíveis contra a folha clara — e um mapa onde só os dias bons aparecem
+ * mente sobre o ano inteiro: parece que você fez tudo o que caiu. */
+.heatmap__cell { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 16%, transparent); }
+
+.heatmap__cell--done {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 70%, black);
+}
+
+.heatmap__cell--skip {
+  /* Listrado: a diferença entre pulei e não fiz não pode ser só a intensidade do
+   * cinza — é a distinção que o F8 existe para tornar visível. */
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--text-faint) 55%, transparent) 0 2px,
+    transparent 2px 4px
+  );
+}
+
+.heatmap__cell--miss { background: color-mix(in oklab, var(--text-faint) 22%, transparent); }
+
+.heatmap__legend {
+  display: flex;
+  gap: var(--sp-4);
+  font-size: var(--fs-meta);
+  color: var(--text-dim);
+}
+
+.heatmap__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.heatmap__legend i { display: inline-block; }
+
+.stat-row {
+  display: flex;
+  gap: var(--sp-5);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--sp-4);
+}
+
+.stat-row .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.stat-row .stat svg { color: var(--accent); }
+.stat-row .stat strong { font-size: 1.4rem; font-weight: 700; font-family: var(--font-display); }
+.stat-row .stat span { font-size: var(--fs-meta); color: var(--text-dim); }
+
+@media (prefers-contrast: more) {
+  .heatmap__cell--skip { background: var(--text-faint); }
+  .heatmap__cell--miss { box-shadow: inset 0 0 0 1px var(--text-faint); }
+}
+
+/* linha de rotina na tela de progresso (F7) */
+.routine-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: var(--r-md);
+}
+
+.routine-row:hover .routine-row__go,
+.routine-row:focus-visible .routine-row__go { opacity: 1; }
+
+.routine-row__name { flex: 1 1 auto; min-width: 0; }
+
+.routine-row__go {
+  flex: 0 0 auto;
+  font-size: var(--fs-meta);
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-fast, 140ms) ease;
+}
+
+/* Sem hover (dedo), o afiche fica sempre visível: lá não há como descobrir que
+ * a linha é clicável passando o mouse. */
+@media (hover: none) {
+  .routine-row__go { opacity: 1; }
+}
+
+/* ─── aviso de rede (P4) ─────────────────────────────────────────────────────
+ * Nos tokens, não em hex cravado: o aviso antigo ficava verde-berrante por cima
+ * do tema escuro. E ele agora conta quantas marcações estão na fila — "conexão
+ * restaurada" sozinho não diz se a academia marcada no subsolo chegou.
+ */
+.net-banner {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--shadow-2, 0 2px 12px rgb(0 0 0 / 0.25));
+  transition: background var(--dur-base, 200ms) ease;
+}
+
+.net-banner.is-online {
+  background: var(--ok, #1E7F4F);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .net-banner { transition: none; }
+}
+
+/* ─── ritual do dia (F10) ────────────────────────────────────────────────────
+ * O que ficou pendente é RE-OFERECIDO, não cobrado: cada linha tem "amanhã" e
+ * "pulei", e nada conta falhas. Um app que faz você se sentir mal é um app que
+ * você para de abrir.
+ */
+.ritual-list { margin-top: var(--sp-3); }
+
+.ritual-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ritual-row:last-child { border-bottom: 0; }
+
+.ritual-row__name { flex: 1 1 140px; min-width: 0; }
+
+.ritual-row__actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex: 0 0 auto;
+}
+
+.ritual-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--text-dim);
+  font-size: var(--fs-body);
+  padding: var(--sp-4) 0;
+}
+
+.ritual-clear svg { color: var(--accent); flex: 0 0 auto; }
+
+.ritual-foot:empty { display: none; }
+
+/* ─── arrastar no grid (F9) ──────────────────────────────────────────────────
+ * O cartão arrastado fica translúcido no lugar de origem e a coluna de destino
+ * se acende. Sem fantasma seguindo o dedo: no celular o dedo cobre o fantasma,
+ * e a coluna acesa diz a mesma coisa sem nada por baixo da mão.
+ */
+.grid-item { touch-action: pan-y; }
+
+.grid-item.is-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.grid-col.is-drop {
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
+  outline: 2px dashed color-mix(in oklab, var(--accent) 55%, transparent);
+  outline-offset: -2px;
+  border-radius: var(--r-md);
+}
+
+.grid-item.is-skipped { opacity: 0.55; }
+.grid-item.is-skipped .grid-item__title { text-decoration: none; }
+.grid-item.is-locked { opacity: 0.7; cursor: default; }
+
+/* Tocar no vazio cria ali. Antes "livre" era texto morto. */
+.grid-col__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 34px;
+  padding: var(--sp-2);
+  margin-top: 2px;
+  background: none;
+  border: 1px dashed transparent;
+  border-radius: var(--r-md);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.grid-col__add:hover,
+.grid-col__add:focus-visible {
+  border-color: var(--line-strong, var(--line));
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid-item.is-dragging { opacity: 0.55; }
 }

@@ -1,3 +1,5 @@
+import { enqueue, flush, queueSize, type Pending } from './outbox';
+
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3333';
 
 let _getToken: (() => string | null) | null = null;
@@ -67,9 +69,40 @@ function buildHeaders(token: string | null, init?: RequestInit) {
   };
 }
 
+/**
+ * Enfileira a chamada se ela for uma marcação; devolve o que a UI espera de volta.
+ *
+ * Devolver um objeto em vez de lançar é o que faz o React Query tratar como
+ * sucesso — e é verdade: a marcação **vai** acontecer. A tela já mostra o estado
+ * novo (optimistic update), e a fila garante o resto.
+ */
+function queueIfCompletion(path: string, method: string, body: BodyInit | null | undefined): unknown | null {
+  const base = path.split('?')[0];
+  if (base !== '/completions' || typeof body !== 'string') return null;
+
+  let parsed: { taskId?: string; date?: string };
+  try { parsed = JSON.parse(body) as typeof parsed; } catch { return null; }
+  if (!parsed.taskId || !parsed.date) return null;
+
+  enqueue({ key: `${base}:${parsed.taskId}:${parsed.date}`, path, method, body });
+  return { queued: true, ...parsed };
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase();
+
   if (!navigator.onLine && method !== 'GET') {
+    /*
+     * P4: marcar feito offline entra numa fila em vez de ser recusado.
+     *
+     * O caso é concreto: academia no subsolo, sem sinal. Antes a marcação se
+     * perdia, e com ela a sequência. Só marcações entram na fila — marcar é
+     * idempotente, criar não é, e uma fila de criações rodando depois duplicaria
+     * itens que a pessoa já recriou à mão.
+     */
+    const queued = queueIfCompletion(path, method, init?.body);
+    if (queued) return queued as T;
+
     throw new Error('Você está offline. Conecte-se à internet para fazer alterações.');
   }
 
@@ -111,3 +144,23 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+/**
+ * Sobe a fila de marcações feitas offline (P4).
+ *
+ * Chamado quando a rede volta. Usa `fetch` direto, e não `api()`, para não entrar
+ * de novo no caminho que enfileira — um item que falhasse voltaria para a fila
+ * duas vezes.
+ */
+export async function flushOutbox(): Promise<{ sent: number; failed: number }> {
+  if (queueSize() === 0) return { sent: 0, failed: 0 };
+
+  const token = _getToken?.() ?? null;
+  return flush((p: Pending) => fetch(`${API_URL}${p.path}`, {
+    method: p.method,
+    headers: buildHeaders(token),
+    body: p.body,
+  }));
+}
+
+export { queueSize as pendingCount };

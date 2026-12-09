@@ -385,3 +385,21 @@ export function useSetIntegration() {
     },
   });
 }
+
+/**
+ * F7: streak e mapa do ano de uma rotina.
+ *
+ * `enabled` pelo id porque o hook vive numa folha que só abre sob demanda — sem
+ * isto, cada render da lista dispararia uma expansão de um ano no servidor.
+ */
+export function useItemStats(taskId: string | null) {
+  return useQuery({
+    queryKey: qk.dashboard.item(taskId ?? ''),
+    queryFn: () => api<{
+      taskId: string; streak: number; best: number; total: number; done: number;
+      days: { date: string; state: 'done' | 'skip' | 'miss' }[];
+    }>(`/dashboard/item/${taskId}`),
+    enabled: !!taskId,
+    staleTime: 60_000,
+  });
+}

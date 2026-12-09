@@ -56,6 +56,8 @@ export type Occurrence = {
   endDate?: string | null;
   notes?: string | null;
   steps?: { id: string; title: string; done: boolean }[];
+  /** F8: "pulei" — diferente de "não fiz". Não conta contra o progresso. */
+  skipped?: boolean;
   /** I6: feriado e afins — sem lápis, sem lixeira, fora do progresso. */
   readOnly?: boolean;
   externalSource?: string;
