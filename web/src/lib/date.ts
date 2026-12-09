@@ -72,6 +72,18 @@ export function weekStartWeekday(): 0 | 1 {
   return weekStartsSunday() ? 0 : 1;
 }
 
+/**
+ * Os índices de dia da semana (0=dom … 6=sáb) na ordem da preferência.
+ *
+ * Par de `orderedDayNames()`: o item `i` de um é o nome do item `i` do outro. Sem
+ * isto, cada tela refazia a conta de offset à mão e uma delas sempre errava.
+ */
+export function orderedWeekdays(): number[] {
+  return weekStartsSunday()
+    ? [0, 1, 2, 3, 4, 5, 6]
+    : [1, 2, 3, 4, 5, 6, 0];
+}
+
 // ─── formatação ────────────────────────────────────────────────────────────────
 
 /** `10/06` */
@@ -102,6 +114,11 @@ export function formatMonthLong(ym: string): string {
   return `${MONTH_NAMES_FULL[m - 1]} de ${y}`;
 }
 
+/** `terça` → `Terça`, sem tocar no resto da frase (`de` continua minúsculo). */
+export function capitalizeFirst(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** `8 – 14 de jun` ou `29 de jun – 5 de jul` quando a semana atravessa o mês. */
 export function formatWeekRange(weekStart: string): string {
   const a = parseISODate(weekStart);
@@ -123,10 +140,14 @@ export function formatWeekRange(weekStart: string): string {
  * ela está, e a contagem sai da segunda da semana do dia 4 desse ano.
  */
 export function isoWeekNumber(iso: string): number {
-  const thursdayISO = addDaysISO(mondayOfISO(iso), 3);
-  const isoYear = Number(thursdayISO.slice(0, 4));
+  const monday = mondayOfISO(iso);
+  // A quinta-feira decide a que ano a semana pertence (regra ISO-8601): é por isso
+  // que 31/12 pode cair na semana 1 do ano seguinte.
+  const isoYear = Number(addDaysISO(monday, 3).slice(0, 4));
   const week1Monday = mondayOfISO(`${isoYear}-01-04`);
-  return 1 + diffDays(week1Monday, thursdayISO) / 7;
+  // Segunda contra segunda. Comparar a segunda da semana 1 com a QUINTA desta semana
+  // deixava um resto de 3 dias e a divisão por 7 devolvia 50,428…
+  return 1 + diffDays(week1Monday, monday) / 7;
 }
 
 /** `hoje`, `amanhã`, `ontem`, ou `em 3 dias` / `há 3 dias`. */

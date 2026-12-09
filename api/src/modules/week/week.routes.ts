@@ -1,7 +1,7 @@
 import { FastifyPluginAsync } from 'fastify';
 import { getWeekOccurrences } from './week.service.js';
 import { getExtraOccurrencesForUser, listTasks } from '../tasks/tasks.service.js';
-import { mondayOfISO, todayISO, weekEndISO } from '../../../../shared/src/dates.js';
+import { diffDays, mondayOfISO, todayISO, weekEndISO } from '../../../../shared/src/dates.js';
 
 // Segunda da semana atual, usada só quando o cliente omite `start` — cair em "hoje"
 // deslocaria a janela de 7 dias sempre que hoje não fosse segunda.
@@ -14,8 +14,18 @@ export const weekRoutes: FastifyPluginAsync = async (app) => {
     const userId = request.user?.sub;
     if (!userId) return reply.code(401).send({ statusCode: 401, message: 'Não autenticado' });
 
-    const start = (request.query as { start?: string }).start ?? currentWeekStartISO();
-    const end = weekEndISO(start);
+    // B1: `from`/`to` servem qualquer faixa de dias num request só. O MonthView
+    // disparava 5 a 6 chamadas de `/week` por mês navegado e o mês inteiro brilhava
+    // até a última responder. `start` continua existindo e vale uma semana.
+    const q = request.query as { start?: string; from?: string; to?: string };
+    const start = q.from ?? q.start ?? currentWeekStartISO();
+    const end = q.to ?? weekEndISO(start);
+    if (end < start) {
+      return reply.code(400).send({ statusCode: 400, message: '`to` é anterior a `from`' });
+    }
+    if (diffDays(start, end) > 400) {
+      return reply.code(400).send({ statusCode: 400, message: 'Faixa maior que 400 dias' });
+    }
 
     const [tasks, extraOccurrences] = await Promise.all([
       listTasks(userId, undefined, true),
@@ -58,6 +68,8 @@ export const weekRoutes: FastifyPluginAsync = async (app) => {
         extraDays: extraByTaskId.get(task.id) ?? [],
       })),
       start,
+      undefined,
+      end,
     );
   });
 };

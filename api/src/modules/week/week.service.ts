@@ -11,8 +11,17 @@ export async function getWeekOccurrences(
   tasks: TaskLike[],
   weekStart: string,
   today: string = todayISO(),
+  /**
+   * Último dia da faixa, inclusive (B1). Sem ele, a faixa é a semana de 7 dias de
+   * sempre. Com ele, o motor é chamado em blocos de 7 dias até cobrir tudo — o
+   * `MonthView` passa a fazer 1 request em vez de 5 ou 6, e o mês deixa de brilhar
+   * inteiro até a última semana responder.
+   */
+  rangeEnd?: string,
 ) {
-  const weekEnd = addDaysISO(weekStart, 6);
+  const weekEnd = rangeEnd && rangeEnd > addDaysISO(weekStart, 6)
+    ? rangeEnd
+    : addDaysISO(weekStart, 6);
   const [completions, stepDefs, stepCompletions] = await Promise.all([
     getCompletionsForRange(userId, weekStart, weekEnd),
     getStepsForTaskIds(tasks.map((t) => t.id)),
@@ -28,7 +37,20 @@ export async function getWeekOccurrences(
   }
   const stepDoneMap = new Map(stepCompletions.map((sc) => [`${sc.taskStepId}:${sc.date}`, sc.done]));
 
-  const regular = buildWeekOccurrences(tasks, weekStart, today);
+  // O motor expande exatamente 7 dias por chamada e essa assinatura não muda (é a
+  // restrição absoluta do plano). Para uma faixa maior, chamamos em blocos e cortamos
+  // o que sobrar das pontas — a dedupe por `taskId:date` cobre a borda entre blocos.
+  const seen = new Set<string>();
+  const regular: OccurrenceItem[] = [];
+  for (let block = weekStart; block <= weekEnd; block = addDaysISO(block, 7)) {
+    for (const occ of buildWeekOccurrences(tasks, block, today)) {
+      if (occ.date < weekStart || occ.date > weekEnd) continue;
+      const key = `${occ.task.id}:${occ.date}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      regular.push(occ);
+    }
+  }
 
   // Extra occurrences handled here so tsx watch picks it up (shared/ may not be watched)
   const extraItems: OccurrenceItem[] = [];

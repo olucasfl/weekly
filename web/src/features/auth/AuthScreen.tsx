@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Mail } from 'lucide-react';
-import { LogoWordmark } from '../../components/Logo';
+import { WeekRingLockup } from '../../components/WeekRing';
 import { api } from '../../lib/api';
 import { useAuthStore, type User } from '../../store/auth';
 
@@ -47,6 +47,11 @@ function PasswordInput({
 
 export function AuthScreen() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // N3: o `ProtectedRoute` guardou aqui para onde a pessoa ia antes de cair no login.
+  // Sem isto, abrir o link de um dia específico sem sessão sempre terminava na semana
+  // atual, e a notificação do celular perdia justamente o dia que queria mostrar.
+  const from = (location.state as { from?: string } | null)?.from;
   const setSession = useAuthStore((s) => s.setSession);
 
   const [mode, setMode] = useState<Mode>('login');
@@ -88,7 +93,7 @@ export function AuthScreen() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       setSession(result.user, result.accessToken, result.refreshToken);
-      navigate('/');
+      navigate(from && from !== '/auth' ? from : '/', { replace: true });
     } catch (err) {
       const e = err as Error & { code?: string };
       if (e.code === 'EMAIL_NOT_VERIFIED') {
@@ -130,7 +135,7 @@ export function AuthScreen() {
             <div className="auth-icon-wrap">
               <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
             </div>
-            <LogoWordmark size="lg" />
+            <WeekRingLockup size={36} />
           </div>
           <div className="auth-card" style={{ textAlign: 'center' }}>
             <Mail size={48} strokeWidth={1.5} color="var(--brand)" style={{ margin: '0 auto 16px' }} />
@@ -162,7 +167,7 @@ export function AuthScreen() {
           <div className="auth-icon-wrap">
             <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
           </div>
-          <LogoWordmark size="lg" />
+          <WeekRingLockup size={36} />
           <p className="auth-tagline">Organize sua semana com calma</p>
         </div>
 
@@ -206,7 +211,7 @@ export function AuthScreen() {
           <form onSubmit={handleSubmit} className="auth-form">
             {mode === 'register' && (
               <div className="field">
-                <label className="label">Nome</label>
+                <label className="form-label">Nome</label>
                 <input
                   className="input"
                   value={name}
@@ -219,7 +224,7 @@ export function AuthScreen() {
             )}
 
             <div className="field">
-              <label className="label">E-mail</label>
+              <label className="form-label">E-mail</label>
               <input
                 className="input"
                 type="email"
@@ -232,7 +237,7 @@ export function AuthScreen() {
             </div>
 
             <div className="field">
-              <label className="label">Senha</label>
+              <label className="form-label">Senha</label>
               <PasswordInput
                 value={password}
                 onChange={setPassword}
@@ -244,7 +249,7 @@ export function AuthScreen() {
 
             {mode === 'register' && (
               <div className="field">
-                <label className="label">Confirmar senha</label>
+                <label className="form-label">Confirmar senha</label>
                 <PasswordInput
                   value={confirm}
                   onChange={setConfirm}

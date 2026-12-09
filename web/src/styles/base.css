@@ -281,3 +281,19 @@ button,
 ::view-transition-new(root) {
   animation-duration: var(--dur-theme);
 }
+
+/*
+ * M9: a rolagem de uma lista interna para nela.
+ *
+ * Sem isto, chegar ao fim de uma folha ou de um painel passa a rolagem para a página
+ * atrás — no celular a tela de trás anda sozinha enquanto você mexe na de cima, e o
+ * "puxar para atualizar" dispara no meio de um formulário.
+ */
+.scroller,
+.sheet__body,
+.month__grid,
+.grid-week,
+.filter-row,
+.modal {
+  overscroll-behavior: contain;
+}

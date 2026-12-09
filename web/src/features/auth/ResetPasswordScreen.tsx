@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle } from 'lucide-react';
-import { LogoWordmark } from '../../components/Logo';
+import { WeekRingLockup } from '../../components/WeekRing';
 import { api } from '../../lib/api';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -75,7 +75,7 @@ export function ResetPasswordScreen() {
           <div className="auth-icon-wrap">
             <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
           </div>
-          <LogoWordmark size="lg" />
+          <WeekRingLockup size={36} />
         </div>
 
         <div className="auth-card">
@@ -94,11 +94,11 @@ export function ResetPasswordScreen() {
               </div>
               <form onSubmit={handleSubmit} className="auth-form">
                 <div className="field">
-                  <label className="label">Nova senha</label>
+                  <label className="form-label">Nova senha</label>
                   <PasswordInput value={password} onChange={setPassword} placeholder="Mínimo 6 caracteres" />
                 </div>
                 <div className="field">
-                  <label className="label">Confirmar senha</label>
+                  <label className="form-label">Confirmar senha</label>
                   <PasswordInput value={confirm} onChange={setConfirm} placeholder="Repita a senha" />
                 </div>
                 {error && <div className="error-msg">{error}</div>}

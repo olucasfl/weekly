@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { User, Bell, BellOff, LogOut, Smartphone, Info, Moon, Sun, Pencil, Key, Trash2, X, Check, ChevronRight, Clock, AlertCircle, Timer } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
-import { LogoMark } from '../../components/Logo';
+import { WeekRing } from '../../components/WeekRing';
 import { useAuthStore } from '../../store/auth';
 import { useThemeStore } from '../../store/theme';
+import { Segmented } from '../../components/ui';
+import { setWeekStartsSunday, weekStartsSunday } from '../../lib/date';
 import { api } from '../../lib/api';
 
 type ProfileData = { id: string; name: string; email: string; pendingEmail: string | null; studyTimerEnabled: boolean };
@@ -82,11 +84,11 @@ function EditProfileModal({ profile, onClose, onSaved }: { profile: ProfileData;
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field">
-            <label className="label">Nome</label>
+            <label className="form-label">Nome</label>
             <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" />
           </div>
           <div className="field">
-            <label className="label">Email</label>
+            <label className="form-label">Email</label>
             <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="seu@email.com" />
             {emailChanged && (
               <div style={{ fontSize: '0.75rem', color: 'var(--warning)', marginTop: 4, display: 'flex', gap: 5, alignItems: 'center' }}>
@@ -175,15 +177,15 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="field">
-              <label className="label">Senha atual</label>
+              <label className="form-label">Senha atual</label>
               <input className="input" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="••••••" />
             </div>
             <div className="field">
-              <label className="label">Nova senha</label>
+              <label className="form-label">Nova senha</label>
               <input className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Mínimo 6 caracteres" />
             </div>
             <div className="field">
-              <label className="label">Confirmar nova senha</label>
+              <label className="form-label">Confirmar nova senha</label>
               <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repita a nova senha" />
             </div>
             <button
@@ -244,7 +246,7 @@ function DeleteAccountModal({ onClose, onDeleted }: { onClose: () => void; onDel
             <strong>Atenção:</strong> esta ação é irreversível. Todos os seus dados (tarefas, eventos, histórico, categorias) serão excluídos permanentemente.
           </div>
           <div className="field">
-            <label className="label">Para confirmar, digite seu email: <strong>{confirmPhrase}</strong></label>
+            <label className="form-label">Para confirmar, digite seu email: <strong>{confirmPhrase}</strong></label>
             <input
               className="input"
               value={typed}
@@ -271,7 +273,11 @@ export function ProfileScreen() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
-  const { dark, toggle: toggleTheme } = useThemeStore();
+  // V2: o tema agora tem três estados, não dois. "Automático" é o padrão e segue o
+  // sistema — era o que faltava: quem usa o celular no escuro à noite não quer
+  // escolher, quer que acompanhe.
+  const pref = useThemeStore((s) => s.pref);
+  const setPref = useThemeStore((s) => s.setPref);
   const qc = useQueryClient();
 
   const [modal, setModal] = useState<'edit' | 'password' | 'delete' | null>(null);
@@ -291,9 +297,7 @@ export function ProfileScreen() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
 
-  const [weekStartsSunday, setWeekStartsSunday] = useState(
-    () => localStorage.getItem('weekStartsSunday') === '1'
-  );
+  const [sundayFirst, setSundayFirst] = useState(() => weekStartsSunday());
 
   useEffect(() => {
     if ('serviceWorker' in navigator && 'PushManager' in window) {
@@ -305,8 +309,11 @@ export function ProfileScreen() {
   }, []);
 
   function toggleWeekStart(val: boolean) {
+    setSundayFirst(val);
     setWeekStartsSunday(val);
-    localStorage.setItem('weekStartsSunday', val ? '1' : '0');
+    // A preferência atravessa o app inteiro (grade da semana, nomes dos dias, âncora
+    // da quinzenal), e nada disso é reativo. Recarregar é honesto e instantâneo.
+    window.location.reload();
   }
 
   async function togglePush() {
@@ -353,12 +360,17 @@ export function ProfileScreen() {
 
   return (
     <>
-      <div className="screen-header">
-        <div className="screen-title">Perfil</div>
-        <div className="screen-subtitle">Conta e configurações</div>
-      </div>
+      <AppNav />
 
-      <div className="screen-body">
+      <main className="shell__main">
+      <header className="screen-head">
+        <div className="screen-head__text">
+          <div className="screen-head__eyebrow">Conta e preferências</div>
+          <h1 className="screen-head__title">Perfil</h1>
+        </div>
+      </header>
+
+      <div className="stack-lg">
         {/* Avatar + user info + edit */}
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'linear-gradient(135deg, #7c5cfc, #a78bfa)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -428,21 +440,29 @@ export function ProfileScreen() {
           )}
         </div>
 
-        {/* Dark mode */}
+        {/* Tema (V2) */}
         <div className="card">
-          <div className="toggle-row">
-            <div>
-              <div className="row" style={{ gap: 8, marginBottom: 2 }}>
-                {dark ? <Moon size={15} strokeWidth={2} color="var(--brand)" /> : <Sun size={15} strokeWidth={2} color="var(--brand)" />}
-                <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>Modo escuro</span>
-              </div>
-              <div className="toggle-desc">{dark ? 'Tema escuro ativo' : 'Tema claro ativo'}</div>
-            </div>
-            <label className="toggle">
-              <input type="checkbox" checked={dark} onChange={toggleTheme} />
-              <div className="toggle-track" />
-            </label>
+          <div className="section-head">
+            <h2 className="section-head__title">
+              {pref === 'dark' ? <Moon size={15} strokeWidth={2} /> : <Sun size={15} strokeWidth={2} />}
+              {' '}Tema
+            </h2>
           </div>
+          <Segmented
+            ariaLabel="Tema"
+            value={pref}
+            onChange={setPref}
+            items={[
+              { value: 'light', label: 'Claro' },
+              { value: 'dark', label: 'Escuro' },
+              { value: 'auto', label: 'Automático' },
+            ]}
+          />
+          <p className="meta dim" style={{ marginTop: 'var(--sp-3)' }}>
+            {pref === 'auto'
+              ? 'Segue o tema do seu celular ou computador.'
+              : pref === 'dark' ? 'Escuro sempre.' : 'Claro sempre.'}
+          </p>
         </div>
 
         {/* Calendar preferences */}
@@ -451,10 +471,10 @@ export function ProfileScreen() {
           <div className="toggle-row">
             <div>
               <div className="toggle-label">Semana começa no domingo</div>
-              <div className="toggle-desc">{weekStartsSunday ? 'Dom → Sáb' : 'Seg → Dom'}</div>
+              <div className="toggle-desc">{sundayFirst ? 'Dom → Sáb' : 'Seg → Dom'}</div>
             </div>
             <label className="toggle">
-              <input type="checkbox" checked={weekStartsSunday} onChange={(e) => toggleWeekStart(e.target.checked)} />
+              <input type="checkbox" checked={sundayFirst} onChange={(e) => toggleWeekStart(e.target.checked)} />
               <div className="toggle-track" />
             </label>
           </div>
@@ -502,7 +522,7 @@ export function ProfileScreen() {
         <div className="card-ghost">
           <div className="row" style={{ gap: 10, marginBottom: 14 }}>
             <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--brand-grad)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <LogoMark size={22} />
+              <WeekRing size={24} variant="brand" label="Weekly" />
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-primary)' }}>Weekly</div>
@@ -541,6 +561,8 @@ export function ProfileScreen() {
         </button>
       </div>
 
+      </main>
+
       {modal === 'edit' && profile && (
         <EditProfileModal
           profile={profile}
@@ -550,8 +572,6 @@ export function ProfileScreen() {
       )}
       {modal === 'password' && <ChangePasswordModal onClose={() => setModal(null)} />}
       {modal === 'delete' && <DeleteAccountModal onClose={() => setModal(null)} onDeleted={handleDeleted} />}
-
-      <AppNav />
     </>
   );
 }

@@ -106,8 +106,8 @@ export function StudyTimerScreen() {
   // hides it, release that space (but keep the safe-area inset for the
   // home-indicator area on notched devices).
   useEffect(() => {
-    document.querySelector('.app-shell')?.classList.toggle('app-shell--focus', focusMode);
-    return () => { document.querySelector('.app-shell')?.classList.remove('app-shell--focus'); };
+    document.querySelector('.shell')?.classList.toggle('shell--focus', focusMode);
+    return () => { document.querySelector('.shell')?.classList.remove('shell--focus'); };
   }, [focusMode]);
 
   async function toggleFocusMode() {

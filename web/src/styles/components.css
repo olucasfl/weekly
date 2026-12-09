@@ -176,7 +176,11 @@
   gap: var(--sp-2);
 }
 
-.field > label {
+/* O rótulo de campo é frase normal. `.label` (caixa alta, espaçado) é a sobrancelha
+   de seção do guia e não serve aqui: os dois lado a lado num formulário fazem o
+   mesmo campo parecer dois tipos de coisa. */
+.field > label,
+.form-label {
   font-size: var(--fs-body-s);
   font-weight: 500;
   color: var(--text-dim);
@@ -457,7 +461,14 @@
 
 .item {
   container-type: inline-size;
+  /* a faixa de categoria é absoluta dentro do cartão */
+  position: relative;
   display: flex;
+  /* Sempre `wrap`, mesmo largo: é o que deixa a container query lá embaixo empurrar
+     as ações para a linha de baixo. Uma `@container` só alcança DESCENDENTES do
+     elemento que declara o container — `flex-wrap` escrito lá dentro, em `.item`,
+     nunca se aplicaria ao próprio `.item`. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sp-4);
   padding: 17px 16px;
@@ -566,7 +577,6 @@
 
 /* media query decide o layout da página, container query decide o componente — §10.2 */
 @container (max-width: 200px) {
-  .item { padding: var(--sp-4) var(--sp-4); }
   .item__meta--full { display: none; }
 }
 
@@ -577,6 +587,21 @@
 /* no celular as ações ficam sempre visíveis: hover não existe lá (M1) */
 @media (hover: none) {
   .item__actions { display: flex; }
+}
+
+/*
+ * Cartão estreito: as ações descem para a própria linha, encostadas à direita.
+ *
+ * Em 375px, caixa + título + três botões de 44px deixavam uns 140px para o nome, e
+ * "Viagem a Curitiba" quebrava em duas linhas ao lado dos ícones. Encolher os botões
+ * resolveria a aparência e estragaria o toque — 44px é piso, não sugestão (M2).
+ */
+@container (max-width: 360px) {
+  .item__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin: var(--sp-1) -6px -8px 0;
+  }
 }
 
 /* ─── cartão e painel genéricos ───────────────────────────────────────────── */
@@ -1042,3 +1067,625 @@
 @keyframes arc-in {
   from { opacity: 0; transform: scale(.6); transform-origin: center; }
 }
+
+/* ─── formulário ──────────────────────────────────────────────────────────── */
+
+/* F1: a linha de linguagem natural. Fica acima do formulário e preenche os campos
+   visíveis — nunca salva direto. */
+.nl-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3) 0 var(--sp-5);
+  min-height: var(--field-h);
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.nl-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-field);
+}
+
+.nl-input::placeholder { color: var(--accent-ink); opacity: .62; }
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-4);
+}
+
+@media (max-width: 400px) {
+  .field-pair { grid-template-columns: 1fr; }
+}
+
+.day-choice {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.day-choice .chip {
+  padding: 0;
+  justify-content: center;
+  min-height: var(--control-h);
+  font-size: 12px;
+}
+
+/* "Mais opções" (U2). Mostra um resumo do que está escondido, para a gaveta não
+   virar cega: quem recolheu precisa saber que tem lembrete ligado ali dentro. */
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-align: left;
+}
+
+.disclosure::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform var(--dur-base) var(--ease-inout);
+}
+
+.disclosure[aria-expanded='true']::after {
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.step-row .input { min-height: var(--control-h); }
+
+/* ─── checklist dentro do cartão ──────────────────────────────────────────── */
+
+.item__steps-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  padding: 0 var(--sp-2);
+  margin: -2px 0;
+  border-radius: var(--r-sm);
+  color: var(--accent-ink);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  background: var(--accent-soft);
+}
+
+.item__steps-toggle > svg {
+  transition: transform var(--dur-base) var(--ease-inout);
+}
+
+.item__steps-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
+}
+
+.step-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0 var(--sp-2);
+  margin-left: calc(var(--sp-2) * -1);
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.step-check__box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  color: var(--text-faint);
+  box-shadow: inset 0 0 0 2px currentColor;
+  transition: background var(--dur-base) var(--ease-out),
+              color var(--dur-base) var(--ease-out);
+}
+
+.step-check[aria-pressed='true'] .step-check__box {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.step-check__text { font-size: var(--fs-body-s); }
+.step-check__text.is-done { text-decoration: line-through; color: var(--text-faint); }
+
+@media (hover: hover) and (pointer: fine) {
+  .step-check:hover { background: var(--surface-2); }
+}
+
+/* ─── busca ───────────────────────────────────────────────────────────────── */
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search > svg {
+  position: absolute;
+  left: var(--sp-4);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.search__input {
+  width: 100%;
+  /* 16px exatos: abaixo disso o Safari do iPhone dá zoom no foco e a tela salta (M7) */
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4) 0 var(--sp-10);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.search > .kbd {
+  position: absolute;
+  right: var(--sp-3);
+  color: var(--text-faint);
+}
+
+/* ─── barra de modos + faixa de dias (Semana) ─────────────────────────────── */
+
+.week-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}
+
+/* ─── mês (§6.9) ──────────────────────────────────────────────────────────── */
+
+.month__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.month__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  /* só a primeira letra: `capitalize` em CSS transformaria "Dezembro de 2026" em
+     "Dezembro De 2026", e em português a preposição é minúscula */
+}
+
+.month__dows,
+.month__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-1);
+}
+
+.month__dows {
+  margin-bottom: var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-align: center;
+}
+
+.month__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: var(--sp-2) 2px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  transition: background var(--dur-base) var(--ease-inout);
+}
+
+.month__day.is-outside { background: none; color: var(--text-faint); }
+
+/* O dia de hoje é anel coral, não preenchimento: preenchido confunde com selecionado
+   e com "tudo feito", e a cor sozinha não informa quem não a distingue (§11.2). */
+.month__day.is-today {
+  box-shadow: inset 0 0 0 2px var(--ring-today);
+  font-weight: 700;
+}
+
+.month__day.is-complete { background: var(--accent-soft); }
+
+.month__num { font-size: var(--fs-body-s); font-weight: 600; }
+
+.month__dots {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 7px;
+}
+
+.month__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.month__more { font-size: 10px; color: var(--text-faint); font-weight: 600; }
+
+@media (hover: hover) and (pointer: fine) {
+  .month__day:hover { background: var(--surface-2); }
+}
+
+/* ─── semana por horários ─────────────────────────────────────────────────── */
+
+.grid-week {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 78%;
+  gap: var(--sp-3);
+  overflow-x: auto;
+  /* um dia por vez, encaixando: rolagem livre em sete colunas estreitas não para
+     em lugar nenhum e você nunca sabe que dia está vendo */
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-bottom: var(--sp-4);
+  scrollbar-width: none;
+}
+
+.grid-week::-webkit-scrollbar { display: none; }
+
+@media (min-width: 900px) {
+  .grid-week {
+    grid-auto-columns: minmax(0, 1fr);
+    overflow-x: visible;
+  }
+}
+
+.grid-col {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.grid-col.is-today { box-shadow: inset 0 0 0 2px var(--ring-today); }
+.grid-col.is-selected { background: var(--accent-soft); }
+
+.grid-col__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-height: var(--touch);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.grid-col__abbr {
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.grid-col__num {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+.grid-col__body { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+.grid-col__empty {
+  padding: var(--sp-3) var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+.grid-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: var(--touch);
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  text-align: left;
+}
+
+.grid-item.is-done { opacity: .56; }
+.grid-item.is-done .grid-item__title { text-decoration: line-through; }
+
+.grid-item__time { color: var(--text-dim); font-size: var(--fs-meta); font-weight: 600; }
+
+.grid-item__title {
+  font-size: var(--fs-body-s);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── metas ───────────────────────────────────────────────────────────────── */
+
+.goal-list { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+.goal__top,
+.goal-card__top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.goal__title,
+.goal-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+}
+
+.goal.is-done .goal__title,
+.goal-card.is-done .goal-card__title { color: var(--text-dim); }
+
+.goal__count { color: var(--text-dim); font-size: var(--fs-meta); font-weight: 600; }
+
+.goal__bump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.goal__bump:disabled { background: var(--ok-soft); color: var(--ok-ink); opacity: 1; }
+
+.goal-card {
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .goal-card { background: var(--surface-2); }
+
+.goal-card__actions { display: flex; gap: 2px; }
+
+.goal-card__counter {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.goal-card__count {
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  min-width: 4ch;
+  text-align: center;
+}
+
+/* ─── progresso ───────────────────────────────────────────────────────────── */
+
+.progress-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-7);
+}
+
+.progress-hero__text { display: flex; flex-direction: column; gap: 2px; }
+
+.progress-hero__pct {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 11vw, 3.4rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-6);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.stat__icon { color: var(--accent-ink); }
+
+.stat__value {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+.stat__unit { font-family: var(--font-body); font-size: var(--fs-meta); font-weight: 500; color: var(--text-dim); }
+.stat__label { color: var(--text-dim); font-size: var(--fs-meta); }
+
+/* histórico em barras — sem biblioteca de gráfico para oito números */
+.bars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: end;
+}
+
+.bars__col { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+
+.bars__track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 92px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.bars__fill {
+  width: 100%;
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  transition: height var(--dur-slow) var(--ease-out);
+}
+
+.bars__col.is-current .bars__fill { background: var(--coral); }
+
+.bars__label {
+  color: var(--text-faint);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cat-stat { display: flex; flex-direction: column; gap: var(--sp-2); }
+
+.cat-stat__top { display: flex; align-items: center; gap: var(--sp-2); }
+.cat-stat__name { flex: 1; min-width: 0; font-size: var(--fs-body-s); font-weight: 500; }
+
+/* ─── categorias e escolhas ───────────────────────────────────────────────── */
+
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--touch);
+}
+
+.cat-row__name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 500; }
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dot--lg { width: 14px; height: 14px; }
+
+.color-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
+.swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+/* O anel de seleção é branco por dentro e escuro por fora: a cor da amostra pode ser
+   clara ou escura e um anel de cor única desaparece em metade da paleta. */
+.swatch.is-on {
+  box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 2px var(--text);
+  transform: scale(1.06);
+}
+
+.pick-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 54px;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.pick-row__title { font-size: var(--fs-body); font-weight: 600; }
+.pick-row__meta { color: var(--text-dim); font-size: var(--fs-meta); }
+
+@media (hover: hover) and (pointer: fine) {
+  .pick-row:hover { background: var(--accent-soft); }
+}
+
+/* ─── anotação do dia ─────────────────────────────────────────────────────── */
+
+.note { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+/* ─── utilidades que as telas usam ────────────────────────────────────────── */
+
+.link {
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover { text-decoration: underline; }
+
+.centered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+}
+
+.centered .stack-lg { align-items: center; }
+
+.item.is-off { opacity: .6; }
+
+/* Meta batida: o traço fica cheio e ganha um selo. Só esmaecer não diz que está
+   pronta — diz que está desligada, que é outra coisa (§11.2). */
+.goal.is-done .meter__fill,
+.goal-card.is-done .meter__fill { background: var(--ok); }
+
+.goal-card.is-done { box-shadow: var(--shadow-1), inset 0 0 0 1px var(--ok-soft); }
+
+.goal-card.is-done .goal-card__count { color: var(--ok-ink); }
+
+/* Dia de fora do mês nunca se pinta de "tudo feito": ele pertence a outro mês e o
+   preenchimento só confundiria a leitura da grade. */
+.month__day.is-outside.is-complete { background: none; }

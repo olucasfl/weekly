@@ -1,0 +1,490 @@
+/*
+ * Telas que ainda não passaram pela reconstrução: login e as telas de e-mail/senha,
+ * Perfil e o cronômetro de estudos.
+ *
+ * Elas continuam com o HTML e a lógica que já funcionavam — a de push, em especial,
+ * não se mexe — mas o visual antigo morava todo no `index.css` que foi substituído.
+ * Em vez de deixá-las sem estilo nenhum, aqui as mesmas classes são redesenhadas com
+ * os tokens novos, para ficarem coerentes com o resto do app.
+ *
+ * Este arquivo existe para encolher: cada tela migrada tira um bloco daqui.
+ */
+
+/* ─── login e telas de e-mail/senha ───────────────────────────────────────── */
+
+.auth-root {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--sp-7) var(--sp-6);
+  padding-top: max(env(safe-area-inset-top), var(--sp-7));
+  padding-bottom: max(env(safe-area-inset-bottom), var(--sp-7));
+  overflow: hidden;
+}
+
+/* As manchas de fundo são decoração pura: `pointer-events: none` para nunca roubarem
+   um toque do formulário, e nada de animação sob redução de movimento. */
+.auth-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: .5;
+  pointer-events: none;
+}
+
+.auth-blob-1 { width: 320px; height: 320px; top: -90px;  left: -110px; background: var(--accent); opacity: .22; }
+.auth-blob-2 { width: 260px; height: 260px; bottom: -80px; right: -90px; background: var(--coral); opacity: .16; }
+.auth-blob-3 { width: 220px; height: 220px; top: 42%; right: -120px; background: var(--accent); opacity: .12; }
+
+.auth-content {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-7);
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-3);
+  text-align: center;
+}
+
+/* O ícone grande sai: o lockup do anel logo abaixo já é a marca, e dois logotipos
+   empilhados é só ruído. */
+.auth-icon-wrap { display: none; }
+
+.auth-tagline { color: var(--text-dim); font-size: var(--fs-body-s); }
+
+.auth-card {
+  padding: var(--sp-6);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+[data-theme='dark'] .auth-card {
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: var(--sp-6);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+
+[data-theme='dark'] .auth-tabs { background: var(--bg); }
+
+.auth-tab {
+  min-height: 40px;
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+  transition: background var(--dur-base) var(--ease-inout),
+              color var(--dur-base) var(--ease-inout);
+}
+
+.auth-tab.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .auth-tab.active { background: var(--surface-3, var(--surface)); }
+
+.auth-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+
+.auth-pw-wrap { position: relative; display: flex; align-items: center; }
+.auth-pw-input { width: 100%; padding-right: var(--sp-10); }
+
+.auth-pw-eye {
+  position: absolute;
+  right: var(--sp-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: var(--r-sm);
+  color: var(--text-faint);
+}
+
+.auth-submit { width: 100%; margin-top: var(--sp-2); }
+
+.auth-footer {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+/* ─── cartões e cabeçalhos das telas ainda não migradas ───────────────────── */
+
+.screen-header {
+  padding: var(--sp-7) var(--sp-6) var(--sp-4);
+  padding-top: max(env(safe-area-inset-top), var(--sp-7));
+}
+
+.screen-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.screen-subtitle { color: var(--text-dim); font-size: var(--fs-body-s); }
+
+.screen-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: 0 var(--sp-6);
+  padding-bottom: calc(max(env(safe-area-inset-bottom), 30px) + 84px);
+}
+
+.card-sm { padding: var(--sp-4); border-radius: var(--r-md); background: var(--surface); }
+
+.card-ghost {
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.profile-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 54px;
+  padding: 0 var(--sp-5);
+  color: var(--text);
+  text-align: left;
+}
+
+.profile-action-row + .profile-action-row { border-top: 1px solid var(--line); }
+
+@media (hover: hover) and (pointer: fine) {
+  .profile-action-row:hover { background: var(--surface-2); }
+}
+
+/* ─── pílulas e avisos ────────────────────────────────────────────────────── */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.pill-sm { padding: 2px var(--sp-2); font-size: 11px; }
+.pill-neutral { background: var(--surface-2); color: var(--text-dim); }
+
+.error-msg {
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--err-soft);
+  color: var(--err-ink);
+  font-size: var(--fs-body-s);
+  font-weight: 500;
+}
+
+.danger { color: var(--err-ink); }
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-9) var(--sp-6);
+  text-align: center;
+}
+
+.empty-label { font-size: var(--fs-body); font-weight: 600; }
+.empty-hint { color: var(--text-dim); font-size: var(--fs-body-s); max-width: 34ch; }
+
+/* ─── botões antigos, com a aparência dos novos ───────────────────────────── */
+
+.btn-primary,
+.btn-ghost,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border: 0;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-ghost { background: none; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.btn-danger { background: var(--err-soft); color: var(--err-ink); }
+
+.btn-primary:active,
+.btn-ghost:active,
+.btn-danger:active { transform: scale(.98); }
+
+.btn-primary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* ─── interruptor antigo ──────────────────────────────────────────────────── */
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  min-height: var(--touch);
+}
+
+.toggle-label { font-size: var(--fs-body-s); font-weight: 600; }
+.toggle-desc { color: var(--text-dim); font-size: var(--fs-meta); }
+
+.toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.toggle > input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.toggle-track {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  transition: background var(--dur-base) var(--ease-inout);
+}
+
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #FFF;
+  box-shadow: var(--shadow-1);
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.toggle > input:checked + .toggle-track { background: var(--accent); }
+.toggle > input:checked + .toggle-track::after { transform: translateX(20px); }
+
+/* O foco por teclado tem de aparecer no trilho: o checkbox real é invisível. */
+.toggle > input:focus-visible + .toggle-track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ─── modais antigos (perfil) ─────────────────────────────────────────────── */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+  padding: 0;
+}
+
+@media (min-width: 700px) {
+  .modal-overlay { align-items: center; padding: var(--sp-6); }
+}
+
+.modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-6);
+  padding-bottom: max(env(safe-area-inset-bottom), var(--sp-6));
+  border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+}
+
+@media (min-width: 700px) {
+  .modal { border-radius: var(--r-xl); }
+}
+
+[data-theme='dark'] .modal { background: var(--surface-2); }
+
+.modal-handle {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto var(--sp-4);
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+.modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  margin: calc(var(--sp-2) * -1);
+  border-radius: var(--r-sm);
+  color: var(--text-dim);
+}
+
+.modal-actions {
+  display: flex;
+  gap: var(--sp-3);
+  margin-top: var(--sp-6);
+}
+
+.modal-actions > * { flex: 1; }
+
+/* ─── cronômetro de estudos ───────────────────────────────────────────────── */
+
+.timer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-6);
+  padding-bottom: calc(max(env(safe-area-inset-bottom), 30px) + 84px);
+}
+
+.timer-hero-label {
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+.timer-hero-value {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 18vw, 5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-hero-sub { color: var(--text-dim); font-size: var(--fs-body-s); }
+
+.timer-hero-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-4); }
+
+.timer-hero-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.timer-hero-progress {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.timer-hero-progress-fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+.timer-hero-hidden-msg { color: var(--text-faint); font-size: var(--fs-meta); }
+
+.timer-grid,
+.timer-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--sp-3);
+}
+
+.timer-stat-tile,
+.timer-template-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+}
+
+.timer-stat-value {
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-stat-label,
+.timer-template-hint { color: var(--text-dim); font-size: var(--fs-meta); }
+.timer-template-label { font-size: var(--fs-body-s); font-weight: 600; }
+
+.timer-tile-index { color: var(--text-faint); font-size: var(--fs-meta); font-weight: 700; }
+.timer-tile-time { font-variant-numeric: tabular-nums; font-size: var(--fs-body-s); }
+.timer-tile-check { color: var(--ok-ink); }
+
+/* `icon-spin` roda enquanto algo carrega — e para de rodar sob redução de movimento,
+   porque giro infinito é exatamente o que essa preferência pede para não existir. */
+.icon-spin { animation: spin 1s linear infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-spin { animation: none; }
+}

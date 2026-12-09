@@ -292,6 +292,11 @@ function cutSpans(text: string, spans: Span[]): string {
 export function describeParsed(p: ParsedInput, dayNames: string[]): string {
   const parts: string[] = [];
 
+  // O título vem primeiro: é o que a pessoa mais precisa conferir. Sem ele o resumo
+  // dizia "10/12 · 14:30 · importante" e não dava para ver o que o parser tinha
+  // deixado como nome — justamente onde ele mais erra.
+  if (p.title) parts.push(p.title);
+
   if (p.type === 'SCHEDULED') {
     parts.push(p.date ? `${p.date.slice(8, 10)}/${p.date.slice(5, 7)}` : 'Não repete');
   } else {

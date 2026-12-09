@@ -1,0 +1,336 @@
+/**
+ * Agenda (N5 + N8).
+ *
+ * *Rotinas* e *Eventos* eram duas abas mostrando **a mesma tabela `Task`** com um
+ * filtro diferente, e cada uma tinha seu próprio modal de 400 e 250 linhas. Viraram
+ * uma lista com um segmento em cima. `/rotinas` e `/eventos` redirecionam para cá.
+ *
+ * N8: gerenciar categorias morava dentro da aba Rotinas, que deixou de existir. O
+ * lugar certo é aqui, onde as categorias são usadas — não no Perfil, que é conta.
+ */
+import { useMemo, useState } from 'react';
+import { Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react';
+import { AppNav } from '../../components/AppNav';
+import { Sheet } from '../../components/Sheet';
+import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
+import {
+  Badge, Button, Chip, Empty, IconButton, Input, ListSkeleton, Segmented,
+} from '../../components/ui';
+import { useToast } from '../../components/Toast';
+import { ItemForm, draftFromItem, emptyDraft } from '../items/ItemForm';
+import {
+  useCategories, useDeleteCategory, useDeleteItem, useItems, useSaveCategory,
+} from '../../lib/hooks';
+import { formatDayMonth, formatTimeRange, todayISO } from '../../lib/date';
+import { CATEGORY_COLORS, DAY_NAMES, MONTH_NAMES_FULL } from '../../lib/constants';
+import type { Category, Item, ItemDraft } from '../../lib/types';
+
+type Tab = 'all' | 'recurring' | 'scheduled';
+
+export function AgendaScreen() {
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>('all');
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<string | null>(null);
+  const [form, setForm] = useState<{ id?: string; draft: ItemDraft } | null>(null);
+  const [delFor, setDelFor] = useState<Item | null>(null);
+  const [manageCats, setManageCats] = useState(false);
+
+  const { data: items = [], isLoading } = useItems('all');
+  const { data: categories = [] } = useCategories();
+  const onError = (m: string) => toast.error(m);
+  const del = useDeleteItem(onError);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return items
+      .filter((i) => (tab === 'all' ? true
+        : tab === 'recurring' ? i.type === 'RECURRING' : i.type === 'SCHEDULED'))
+      .filter((i) => (cat ? i.categoryId === cat : true))
+      .filter((i) => (needle ? i.title.toLowerCase().includes(needle) : true))
+      .sort((a, b) => {
+        // Evento ordena por data (o próximo primeiro); rotina, por hora do dia.
+        if (a.type === 'SCHEDULED' && b.type === 'SCHEDULED') {
+          return (a.date ?? '').localeCompare(b.date ?? '');
+        }
+        if (a.type !== b.type) return a.type === 'SCHEDULED' ? -1 : 1;
+        return a.startTime.localeCompare(b.startTime);
+      });
+  }, [items, tab, cat, q]);
+
+  const counts = {
+    all: items.length,
+    recurring: items.filter((i) => i.type === 'RECURRING').length,
+    scheduled: items.filter((i) => i.type === 'SCHEDULED').length,
+  };
+
+  function onPickScope(scope: Scope) {
+    const item = delFor;
+    if (!item) return;
+    setDelFor(null);
+    del.mutate({ id: item.id, scope, date: todayISO() }, {
+      onSuccess: () => toast.show(`“${item.title}” foi apagada.`),
+    });
+  }
+
+  return (
+    <>
+      <AppNav onCreate={() => setForm({ draft: emptyDraft() })} />
+
+      <main className="shell__main">
+        <header className="screen-head">
+          <div className="screen-head__text">
+            <div className="screen-head__eyebrow">Tudo o que existe</div>
+            <h1 className="screen-head__title">Agenda</h1>
+          </div>
+          <div className="screen-head__actions">
+            <Button size="sm" variant="ghost" icon={<Tag size={16} />}
+                    onClick={() => setManageCats(true)}>
+              Categorias
+            </Button>
+          </div>
+        </header>
+
+        <div className="stack" style={{ marginBottom: 'var(--sp-6)' }}>
+          <Segmented
+            ariaLabel="Filtrar por tipo"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'all', label: 'Tudo', count: counts.all },
+              { value: 'recurring', label: 'Rotinas', count: counts.recurring },
+              { value: 'scheduled', label: 'Eventos', count: counts.scheduled },
+            ]}
+          />
+
+          <div className="search">
+            <Search size={18} className="faint" aria-hidden />
+            <input
+              className="search__input"
+              value={q}
+              placeholder="Buscar"
+              aria-label="Buscar na agenda"
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+
+          {categories.length > 0 && (
+            <div className="filter-row">
+              <Chip on={cat === null} onClick={() => setCat(null)}>Tudo</Chip>
+              {categories.map((c) => (
+                <Chip key={c.id} dot={c.color} on={cat === c.id}
+                      onClick={() => setCat(cat === c.id ? null : c.id)}>
+                  {c.name}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {isLoading && <ListSkeleton rows={6} />}
+
+        {!isLoading && filtered.length === 0 && (
+          <Empty
+            title={q.trim() ? `Nada com “${q.trim()}”` : 'Agenda vazia'}
+            text={q.trim()
+              ? 'Tenta outra palavra, ou limpa o filtro de categoria.'
+              : 'Rotina é o que repete; evento é o que tem data. Os dois se criam no mesmo lugar.'}
+            action={!q.trim() ? (
+              <Button variant="primary" icon={<Plus size={18} />}
+                      onClick={() => setForm({ draft: emptyDraft() })}>
+                Criar
+              </Button>
+            ) : undefined}
+          />
+        )}
+
+        {!isLoading && filtered.length > 0 && (
+          <div className="stack">
+            {filtered.map((item) => (
+              <article key={item.id} className={`item${item.active ? '' : ' is-off'}`}>
+                {item.category && (
+                  <span className="item__bar" style={{ background: item.category.color }} aria-hidden />
+                )}
+                <div className="item__body">
+                  <div className="item__title">
+                    {item.title}
+                    {item.important && <Badge tone="info">importante</Badge>}
+                    {!item.active && <Badge>desligada</Badge>}
+                    {item.pausedUntil && <Badge>pausada</Badge>}
+                  </div>
+                  <div className="item__meta">
+                    <span>{describeItem(item)}</span>
+                    <span className="tnum">{formatTimeRange(item.startTime, item.endTime) || item.startTime}</span>
+                    {item.category && <span className="item__meta--full">{item.category.name}</span>}
+                    {item.steps && item.steps.length > 0 && (
+                      <span className="item__meta--full">{item.steps.length} etapas</span>
+                    )}
+                  </div>
+                </div>
+                <div className="item__actions">
+                  <IconButton label={`Editar ${item.title}`}
+                              onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
+                    <Pencil size={17} />
+                  </IconButton>
+                  <IconButton label={`Apagar ${item.title}`} danger onClick={() => setDelFor(item)}>
+                    <Trash2 size={17} />
+                  </IconButton>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {form && (
+        <ItemForm
+          open
+          id={form.id}
+          initial={form.draft}
+          onClose={() => setForm(null)}
+          onError={onError}
+          onSaved={() => toast.show(form.id ? 'Salvo.' : 'Criado.')}
+        />
+      )}
+
+      {delFor && (
+        <ScopeDialog
+          open
+          action="delete"
+          date={todayISO()}
+          title={delFor.title}
+          /* Aqui a lista é de ITENS, não de dias: "só terça" não quer dizer nada
+             partindo daqui. Sempre a coisa inteira — quem quer tirar um dia tira na
+             Semana, onde a ocorrência existe. */
+          single
+          onClose={() => setDelFor(null)}
+          onPick={onPickScope}
+        />
+      )}
+
+      <CategorySheet open={manageCats} onClose={() => setManageCats(false)}
+                     categories={categories} onError={onError}
+                     onDone={(m) => toast.show(m)} />
+    </>
+  );
+}
+
+/** `['Seg','Qua','Sex']` → `Seg, Qua e Sex`. Em português a última vem com "e". */
+function listPt(parts: string[]): string {
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
+}
+
+/** "Toda semana · Ter e Qui", "3ª segunda do mês", "9/12" — em português. */
+function describeItem(item: Item): string {
+  if (item.type === 'SCHEDULED') {
+    if (!item.date) return 'evento';
+    return item.endDate && item.endDate !== item.date
+      ? `${formatDayMonth(item.date)} → ${formatDayMonth(item.endDate)}`
+      : formatDayMonth(item.date);
+  }
+
+  // `DAY_NAMES` é indexado por dia da semana (0=dom), que é como a API guarda
+  // `weekdays`. `orderedDayNames()` é a ORDEM de exibição da grade e não serve aqui:
+  // indexar um pelo outro era o bug que mostrava "toda Seg" para uma rotina de domingo.
+  const days = [...item.weekdays].sort((a, b) => a - b).map((d) => DAY_NAMES[d] ?? String(d));
+
+  switch (item.recurrenceType) {
+    case 'weekly':
+      return item.weekdays.length === 7 ? 'todos os dias' : `toda semana · ${listPt(days)}`;
+    case 'biweekly':
+      return `a cada 2 semanas · ${listPt(days)}`;
+    case 'monthly_date':
+      return `dia ${item.monthlyDay} de cada mês`;
+    case 'monthly_weekday': {
+      const which = item.monthlyWeek === -1 ? 'última' : `${item.monthlyWeek}ª`;
+      return `${which} ${DAY_NAMES[item.monthlyWeekday ?? 0]} do mês`;
+    }
+    case 'yearly':
+      return `${item.monthlyDay} de ${MONTH_NAMES_FULL[(item.yearlyMonth ?? 1) - 1]}`;
+    default:
+      return 'rotina';
+  }
+}
+
+/** N8: criar, renomear e apagar categoria, no lugar onde elas são usadas. */
+function CategorySheet({ open, onClose, categories, onError, onDone }: {
+  open: boolean;
+  onClose: () => void;
+  categories: Category[];
+  onError: (m: string) => void;
+  onDone: (m: string) => void;
+}) {
+  const save = useSaveCategory(onError);
+  const del = useDeleteCategory(onError);
+  const [draft, setDraft] = useState<{ id?: string; name: string; color: string } | null>(null);
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Categorias">
+      <div className="stack">
+        {categories.length === 0 && (
+          <p className="field-hint">
+            Categoria é o que dá cor aos itens e liga uma meta ao que você risca.
+          </p>
+        )}
+
+        {categories.map((c) => (
+          <div key={c.id} className="cat-row">
+            <span className="dot dot--lg" style={{ background: c.color }} aria-hidden />
+            <span className="cat-row__name">{c.name}</span>
+            <IconButton label={`Editar ${c.name}`}
+                        onClick={() => setDraft({ id: c.id, name: c.name, color: c.color })}>
+              <Pencil size={16} />
+            </IconButton>
+            <IconButton label={`Apagar ${c.name}`} danger
+                        onClick={() => del.mutate(c.id, {
+                          onSuccess: () => onDone(`“${c.name}” foi apagada.`),
+                        })}>
+              <Trash2 size={16} />
+            </IconButton>
+          </div>
+        ))}
+
+        {draft ? (
+          <div className="stack" style={{ paddingTop: 'var(--sp-4)' }}>
+            <Input value={draft.name} autoFocus placeholder="Nome"
+                   aria-label="Nome da categoria"
+                   onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <div className="color-row" role="radiogroup" aria-label="Cor">
+              {CATEGORY_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.color === color}
+                  aria-label={color}
+                  className={`swatch${draft.color === color ? ' is-on' : ''}`}
+                  style={{ background: color }}
+                  onClick={() => setDraft({ ...draft, color })}
+                />
+              ))}
+            </div>
+            <div className="row" style={{ gap: 'var(--sp-3)' }}>
+              <Button variant="ghost" onClick={() => setDraft(null)}>Cancelar</Button>
+              <Button variant="primary" className="grow" loading={save.isPending}
+                      onClick={() => {
+                        const name = draft.name.trim();
+                        if (!name) { onError('Dá um nome para a categoria.'); return; }
+                        save.mutate({ id: draft.id, name, color: draft.color }, {
+                          onSuccess: () => { onDone('Categoria salva.'); setDraft(null); },
+                        });
+                      }}>
+                Salvar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button size="sm" variant="ghost" icon={<Plus size={16} />}
+                  onClick={() => setDraft({ name: '', color: CATEGORY_COLORS[0] })}>
+            Nova categoria
+          </Button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

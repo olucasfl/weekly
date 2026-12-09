@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail } from 'lucide-react';
-import { LogoWordmark } from '../../components/Logo';
+import { WeekRingLockup } from '../../components/WeekRing';
 import { api } from '../../lib/api';
 
 export function ForgotPasswordScreen() {
@@ -35,7 +35,7 @@ export function ForgotPasswordScreen() {
           <div className="auth-icon-wrap">
             <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
           </div>
-          <LogoWordmark size="lg" />
+          <WeekRingLockup size={36} />
         </div>
 
         <div className="auth-card">
@@ -66,7 +66,7 @@ export function ForgotPasswordScreen() {
               </div>
               <form onSubmit={handleSubmit} className="auth-form">
                 <div className="field">
-                  <label className="label">E-mail</label>
+                  <label className="form-label">E-mail</label>
                   <input
                     className="input"
                     type="email"

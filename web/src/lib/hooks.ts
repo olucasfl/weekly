@@ -1,0 +1,351 @@
+/**
+ * Os acessos a dados, num lugar só.
+ *
+ * Toda chave sai de `queryKeys.ts` (E1) e toda invalidação sai dos grupos de lá — era
+ * exatamente a invalidação feita à mão em cada tela que produzia os bugs de cache da
+ * §1.5 ("editar evento em /eventos não atualiza a Semana").
+ */
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { api } from './api';
+import { invalidationGroups, qk } from './queryKeys';
+import type { Category, Dashboard, Goal, Item, Occurrence, Profile } from './types';
+import { weekEndISO } from './date';
+
+/* ─── leitura ─────────────────────────────────────────────────────────────── */
+
+export function useWeek(weekStart: string) {
+  return useQuery<Occurrence[]>({
+    queryKey: qk.week.one(weekStart),
+    queryFn: () => api(`/week?start=${weekStart}`),
+  });
+}
+
+/** B1: o mês inteiro num request só, em vez de um por semana. */
+export function useRange(from: string, to: string, enabled = true) {
+  return useQuery<Occurrence[]>({
+    queryKey: qk.week.range(from, to),
+    queryFn: () => api(`/week?from=${from}&to=${to}`),
+    enabled,
+  });
+}
+
+export function useItems(scope: 'all' | 'recurring' | 'scheduled' = 'all', enabled = true) {
+  return useQuery<Item[]>({
+    queryKey: qk.tasks.list(scope),
+    queryFn: () => api(scope === 'all' ? '/tasks' : `/tasks?type=${scope}`),
+    enabled,
+  });
+}
+
+export function useCategories(enabled = true) {
+  return useQuery<Category[]>({
+    queryKey: qk.categories.list(),
+    queryFn: () => api('/categories'),
+    enabled,
+  });
+}
+
+export function useGoals(weekStart: string) {
+  return useQuery<Goal[]>({
+    queryKey: qk.goals.list(weekStart),
+    queryFn: () => api(`/goals?weekStart=${weekStart}`),
+  });
+}
+
+export function useDashboard(weekStart: string) {
+  return useQuery<Dashboard>({
+    queryKey: qk.dashboard.one(weekStart),
+    queryFn: () => api(`/dashboard?start=${weekStart}`),
+  });
+}
+
+export function useProfile() {
+  return useQuery<Profile>({
+    queryKey: qk.profile.me(),
+    queryFn: () => api('/auth/me'),
+    staleTime: 60_000,
+  });
+}
+
+export function useNote(date: string, enabled = true) {
+  return useQuery<{ date: string; content: string }>({
+    queryKey: qk.notes.one(date),
+    queryFn: () => api(`/notes?date=${date}`),
+    enabled,
+  });
+}
+
+/* ─── invalidação ─────────────────────────────────────────────────────────── */
+
+export function useInvalidate() {
+  const qc = useQueryClient();
+  return (keys: readonly QueryKey[]) => {
+    for (const key of keys) qc.invalidateQueries({ queryKey: key });
+  };
+}
+
+/* ─── escrita ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Marcar feito, com atualização otimista.
+ *
+ * Regra 5 do §7.3: a interface responde em menos de 100ms e o servidor confirma
+ * depois. Se der erro, o estado volta e um toast conta — nunca um check que fica
+ * "pensando".
+ */
+export function useToggleDone(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  const key = qk.week.one(weekStart);
+
+  return useMutation({
+    mutationFn: (v: { taskId: string; date: string; done: boolean }) =>
+      api('/completions', { method: 'PUT', body: JSON.stringify(v) }),
+    onMutate: async ({ taskId, date, done }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<Occurrence[]>(key);
+      qc.setQueryData<Occurrence[]>(key, (old) =>
+        old?.map((o) => (o.taskId === taskId && o.date === date
+          ? { ...o, done, steps: o.steps?.map((s) => ({ ...s, done })) }
+          : o)) ?? []);
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      onError(err instanceof Error ? err.message : 'Não deu para salvar. O check voltou.');
+    },
+    onSettled: () => {
+      for (const k of invalidationGroups.occurrenceChanged(weekStart)) {
+        qc.invalidateQueries({ queryKey: k });
+      }
+    },
+  });
+}
+
+export function useToggleStep(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  const key = qk.week.one(weekStart);
+
+  return useMutation({
+    mutationFn: (v: { taskId: string; stepId: string; date: string; done: boolean }) =>
+      api(`/tasks/${v.taskId}/steps/${v.stepId}/completion`, {
+        method: 'PUT',
+        body: JSON.stringify({ date: v.date, done: v.done }),
+      }),
+    onMutate: async ({ taskId, stepId, date, done }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<Occurrence[]>(key);
+      qc.setQueryData<Occurrence[]>(key, (old) => old?.map((o) => {
+        if (o.taskId !== taskId || o.date !== date || !o.steps) return o;
+        const steps = o.steps.map((s) => (s.id === stepId ? { ...s, done } : s));
+        return { ...o, steps, done: steps.every((s) => s.done) };
+      }) ?? []);
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      onError(err instanceof Error ? err.message : 'Não deu para marcar a etapa.');
+    },
+    onSettled: () => {
+      for (const k of invalidationGroups.occurrenceChanged(weekStart)) {
+        qc.invalidateQueries({ queryKey: k });
+      }
+    },
+  });
+}
+
+/**
+ * Marcar ou desmarcar o dia inteiro.
+ *
+ * Item com checklist não passa por `PUT /completions` direto — o backend exige as
+ * etapas concluídas antes. Então para marcar, marca cada etapa.
+ */
+export function useBulkDone(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  const key = qk.week.one(weekStart);
+
+  return useMutation({
+    mutationFn: ({ items, date, done }: { items: Occurrence[]; date: string; done: boolean }) =>
+      Promise.all(items.map((item) => (
+        done && item.steps && item.steps.length > 0
+          ? Promise.all(item.steps.map((s) => api(
+            `/tasks/${item.taskId}/steps/${s.id}/completion`,
+            { method: 'PUT', body: JSON.stringify({ date, done: true }) },
+          )))
+          : api('/completions', {
+            method: 'PUT',
+            body: JSON.stringify({ taskId: item.taskId, date, done }),
+          })
+      ))),
+    onMutate: async ({ items, date, done }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<Occurrence[]>(key);
+      const ids = new Set(items.map((i) => i.taskId));
+      qc.setQueryData<Occurrence[]>(key, (old) => old?.map((o) => (
+        ids.has(o.taskId) && o.date === date
+          ? { ...o, done, steps: o.steps?.map((s) => ({ ...s, done })) }
+          : o
+      )) ?? []);
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      onError(err instanceof Error ? err.message : 'Não deu para salvar. Tudo voltou.');
+    },
+    onSettled: () => {
+      for (const k of invalidationGroups.occurrenceChanged(weekStart)) {
+        qc.invalidateQueries({ queryKey: k });
+      }
+    },
+  });
+}
+
+/** Pular (ou despular) uma ocorrência. É também o "só este dia" do diálogo de escopo. */
+export function useSkip(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  const key = qk.week.one(weekStart);
+
+  return useMutation({
+    mutationFn: (v: { taskId: string; date: string; skipped: boolean }) =>
+      api('/completions', { method: 'PATCH', body: JSON.stringify(v) }),
+    onMutate: async ({ taskId, date, skipped }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const prev = qc.getQueryData<Occurrence[]>(key);
+      if (skipped) {
+        qc.setQueryData<Occurrence[]>(key, (old) =>
+          old?.filter((o) => !(o.taskId === taskId && o.date === date)) ?? []);
+      }
+      return { prev };
+    },
+    onError: (err, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      onError(err instanceof Error ? err.message : 'Não deu para remover.');
+    },
+    onSettled: () => {
+      for (const k of invalidationGroups.occurrenceChanged(weekStart)) {
+        qc.invalidateQueries({ queryKey: k });
+      }
+    },
+  });
+}
+
+export function useSaveItem(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: unknown }) => api(
+      id ? `/tasks/${id}` : '/tasks',
+      { method: id ? 'PATCH' : 'POST', body: JSON.stringify(body) },
+    ),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para salvar.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.itemChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+/** F11: apagar com escopo. `date` é a ocorrência em que a pessoa clicou. */
+export function useDeleteItem(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, scope, date }: { id: string; scope: 'one' | 'forward' | 'all'; date?: string }) =>
+      api(`/tasks/${id}?scope=${scope}${date ? `&date=${date}` : ''}`, { method: 'DELETE' }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para apagar.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.itemChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+/** Põe uma rotina existente num dia avulso. */
+export function useAddExtraDay(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, date }: { id: string; date: string }) =>
+      api(`/tasks/${id}/extra-days`, { method: 'POST', body: JSON.stringify({ date }) }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para adicionar.'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.week.all });
+      qc.invalidateQueries({ queryKey: qk.dashboard.all });
+    },
+  });
+}
+
+export function useSaveNote(date: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string) =>
+      api('/notes', { method: 'PUT', body: JSON.stringify({ date, content }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.notes.one(date) }),
+  });
+}
+
+/* ─── categorias ──────────────────────────────────────────────────────────── */
+
+export function useSaveCategory(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name, color }: { id?: string; name: string; color: string }) => api(
+      id ? `/categories/${id}` : '/categories',
+      { method: id ? 'PATCH' : 'POST', body: JSON.stringify({ name, color }) },
+    ),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para salvar.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.categoryChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useDeleteCategory(onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/categories/${id}`, { method: 'DELETE' }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para apagar.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.categoryChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+/* ─── metas ───────────────────────────────────────────────────────────────── */
+
+export function useSaveGoal(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: {
+      id?: string; title: string; target: number;
+      weekStart?: string | null; categoryId?: string | null;
+    }) => api(id ? `/goals/${id}` : '/goals', {
+      method: id ? 'PATCH' : 'POST',
+      body: JSON.stringify(body),
+    }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para salvar a meta.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.goalChanged(weekStart)) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useDeleteGoal(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/goals/${id}`, { method: 'DELETE' }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para apagar a meta.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.goalChanged(weekStart)) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+export function useGoalProgress(weekStart: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, count }: { id: string; count: number }) =>
+      api(`/goals/${id}/progress`, { method: 'PUT', body: JSON.stringify({ weekStart, count }) }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para contar.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.goalChanged(weekStart)) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}
+
+/** Fim da semana exibida, para quem precisa da faixa inteira. */
+export { weekEndISO };

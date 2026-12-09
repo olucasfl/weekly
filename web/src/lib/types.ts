@@ -1,0 +1,117 @@
+/** Os tipos que a API devolve. Espelham `api/src/modules/*`. */
+
+export type Category = { id: string; name: string; color: string };
+
+export type TaskStep = { id: string; title: string };
+
+export type Recurrence =
+  | 'weekly' | 'biweekly' | 'monthly_date' | 'monthly_weekday' | 'yearly';
+
+/**
+ * Uma linha de `Task` cobre **rotina recorrente OU evento pontual** — é o campo `type`
+ * que decide. A unificação feita na Etapa 1 é de interface: o banco não muda.
+ */
+export type Item = {
+  id: string;
+  title: string;
+  type: 'RECURRING' | 'SCHEDULED';
+  weekdays: number[];
+  date?: string | null;
+  endDate?: string | null;
+  startTime: string;
+  endTime?: string | null;
+  reminder: boolean;
+  reminderMin: number;
+  active: boolean;
+  deletedAt?: string | null;
+  pausedUntil?: string | null;
+  notes?: string | null;
+  categoryId?: string | null;
+  category?: Category | null;
+  recurrenceType: Recurrence;
+  biweeklyAnchor?: string | null;
+  monthlyDay?: number | null;
+  monthlyWeekday?: number | null;
+  monthlyWeek?: number | null;
+  yearlyMonth?: number | null;
+  important: boolean;
+  countdownDays?: number | null;
+  steps?: TaskStep[];
+};
+
+/** O que `GET /week` devolve: a ocorrência já cruzada com o estado do dia. */
+export type Occurrence = {
+  taskId: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime?: string | null;
+  reminder?: boolean;
+  done: boolean;
+  type?: 'RECURRING' | 'SCHEDULED';
+  categoryId?: string | null;
+  category?: Category | null;
+  isMultiDay?: boolean;
+  multiDayPos?: 'start' | 'middle' | 'end' | null;
+  endDate?: string | null;
+  notes?: string | null;
+  steps?: { id: string; title: string; done: boolean }[];
+};
+
+export type Goal = {
+  id: string;
+  title: string;
+  target: number;
+  weekStart: string | null;
+  recurring: boolean;
+  categoryId: string | null;
+  category: Category | null;
+  count: number;
+  done: boolean;
+};
+
+export type Dashboard = {
+  weekStart: string;
+  completed: number;
+  pending: number;
+  total: number;
+  percent: number;
+  streak: number;
+  byCategory: { name: string; color: string; completed: number; total: number }[];
+  goals: { total: number; completed: number; percent: number };
+};
+
+export type Profile = {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified?: boolean;
+  studyTimerEnabled?: boolean;
+  pendingEmail?: string | null;
+};
+
+/** O rascunho que o formulário manipula — o que vai no corpo de POST/PATCH /tasks. */
+export type ItemDraft = {
+  title: string;
+  type: 'RECURRING' | 'SCHEDULED';
+  recurrenceType: Recurrence;
+  weekdays: number[];
+  date: string;
+  endDate: string | null;
+  startTime: string;
+  endTime: string;
+  categoryId: string | null;
+  notes: string;
+  steps: { id?: string; title: string }[];
+  reminder: boolean;
+  reminderMin: number;
+  important: boolean;
+  countdownDays: number | null;
+  active: boolean;
+  pausedUntil: string | null;
+  biweeklyAnchor: string | null;
+  monthlyDay: number | null;
+  monthlyWeekday: number | null;
+  monthlyWeek: number | null;
+  yearlyMonth: number | null;
+};

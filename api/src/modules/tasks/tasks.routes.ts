@@ -98,7 +98,11 @@ export const tasksRoutes: FastifyPluginAsync = async (app) => {
     }
 
     try {
-      const result = await deleteTask(userId, (request.params as { id: string }).id);
+      // F11: o escopo vem do diálogo de três opções. Sem `scope`, continua o
+      // comportamento antigo ("de hoje em diante"), para nenhum cliente velho quebrar.
+      const { scope, date } = request.query as { scope?: string; date?: string };
+      const parsed = scope === 'one' || scope === 'all' || scope === 'forward' ? scope : 'forward';
+      const result = await deleteTask(userId, (request.params as { id: string }).id, parsed, date);
       return reply.send(result);
     } catch (error) {
       return reply.code(404).send({ statusCode: 404, message: error instanceof Error ? error.message : 'Erro ao apagar tarefa' });

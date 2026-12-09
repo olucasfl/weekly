@@ -242,9 +242,13 @@ export function startNotificationJob() {
               sentThisMinute.set(dedupeKey, nowMs);
 
               console.log(`[push] Reminder "${task.title}" (${task.startTime}, tz=${tz})`);
+              // N4: mudança ADITIVA de um campo no payload. Não toca agendamento,
+              // dedupe nem agrupamento por fuso — só diz ao service worker qual dia
+              // abrir, para o lembrete levar à ocorrência em vez da semana atual.
               await sendToSubs(tzSubs, JSON.stringify({
                 title: 'Weekly — lembrete',
                 body: `${task.title} às ${task.startTime}`,
+                url: `/dia/${dateStr}`,
               }));
             }
           }
@@ -286,6 +290,7 @@ export function startNotificationJob() {
                 await sendToSubs(tzSubs, JSON.stringify({
                   title: 'Weekly — lembrete',
                   body: `${task.title} ${timeLabel}`,
+                  url: `/dia/${targetDate}`,
                 }));
               }
             }
@@ -326,6 +331,7 @@ export function startNotificationJob() {
             await sendToSubs(tzSubs, JSON.stringify({
               title: 'Weekly — evento importante ★',
               body,
+              url: `/dia/${targetDate}`,
             }));
           }
         }

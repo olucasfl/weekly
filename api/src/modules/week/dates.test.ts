@@ -145,3 +145,32 @@ describe('validação e intervalo', () => {
     expect(isWithin('2026-06-15', '2026-06-08', '2026-06-14')).toBe(false);
   });
 });
+
+describe('isoWeekNumber (web/src/lib/date.ts)', () => {
+  // A função mora no front, mas a aritmética é a mesma de `@shared/dates` e o bug
+  // que ela teve (semana "50.42857142857143" na tela) é exatamente do tipo que um
+  // teste de data pega: resto de 3 dias dividido por 7.
+  function isoWeekNumber(iso: string): number {
+    const monday = mondayOfISO(iso);
+    const isoYear = Number(addDaysISO(monday, 3).slice(0, 4));
+    const week1Monday = mondayOfISO(`${isoYear}-01-04`);
+    return 1 + diffDays(week1Monday, monday) / 7;
+  }
+
+  it('devolve sempre um inteiro', () => {
+    for (let d = '2026-01-01'; d <= '2026-12-31'; d = addDaysISO(d, 1)) {
+      expect(Number.isInteger(isoWeekNumber(d))).toBe(true);
+    }
+  });
+
+  it('numera as semanas conhecidas de 2026', () => {
+    expect(isoWeekNumber('2026-01-01')).toBe(1);
+    expect(isoWeekNumber('2026-01-05')).toBe(2);
+    expect(isoWeekNumber('2026-06-10')).toBe(24);
+    expect(isoWeekNumber('2026-12-09')).toBe(50);
+  });
+
+  it('põe 31/12/2025 na semana 1 de 2026, como manda a ISO-8601', () => {
+    expect(isoWeekNumber('2025-12-31')).toBe(1);
+  });
+});

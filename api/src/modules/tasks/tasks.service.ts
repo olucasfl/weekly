@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-import { todayISO } from '../../../../shared/src/dates.js';
+import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
 export type TaskStepInput = { id?: string; title: string };
 
@@ -131,12 +131,52 @@ export async function updateTask(userId: string, id: string, input: Partial<Task
   });
 }
 
-export async function deleteTask(userId: string, id: string) {
+/** O que a remoção alcança — ver `ScopeDialog` no front e o §6.12 do guia visual. */
+export type DeleteScope = 'one' | 'forward' | 'all';
+
+/**
+ * Apaga com escopo (F11).
+ *
+ * Antes era sempre "de hoje em diante", sem pergunta: quem quisesse tirar a academia
+ * de UMA terça não tinha como — ou perdia o histórico, ou perdia a rotina daí para a
+ * frente.
+ *
+ *  - `one`      a ocorrência daquele dia vira `skipped`. O motor não muda: o filtro de
+ *               pulados já existe em `week.service`, e pular é exatamente "esse dia
+ *               não aconteceu". Zero migration.
+ *  - `forward`  `deletedAt = véspera`, porque `notDeleted` mantém a data igual e só
+ *               esconde o que vem **depois** dela. Com a véspera, o corte cai no dia
+ *               pedido, que é o que "deste dia em diante" quer dizer.
+ *  - `all`      remoção de verdade. Completion, ExtraOccurrence e TaskStep saem junto
+ *               por cascade no schema. É a única opção para evento de data única.
+ */
+export async function deleteTask(
+  userId: string,
+  id: string,
+  scope: DeleteScope = 'forward',
+  date?: string,
+) {
   const existing = await prisma.task.findFirst({ where: { id, userId } });
   if (!existing) throw new Error('Tarefa não encontrada');
-  const today = todayISO();
-  await prisma.task.update({ where: { id }, data: { deletedAt: today } });
-  return { success: true };
+
+  if (scope === 'all') {
+    await prisma.task.delete({ where: { id } });
+    return { success: true, scope };
+  }
+
+  if (scope === 'one') {
+    if (!date) throw new Error('Data obrigatória para apagar só um dia');
+    await prisma.completion.upsert({
+      where: { userId_taskId_date: { userId, taskId: id, date } },
+      create: { userId, taskId: id, date, done: false, skipped: true },
+      update: { skipped: true, done: false },
+    });
+    return { success: true, scope };
+  }
+
+  const from = date ?? todayISO();
+  await prisma.task.update({ where: { id }, data: { deletedAt: addDaysISO(from, -1) } });
+  return { success: true, scope };
 }
 
 // Limpa de uma vez a lista de "Passados" da aba Eventos. É o mesmo soft-delete do

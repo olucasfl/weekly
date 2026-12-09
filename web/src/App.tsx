@@ -1,18 +1,22 @@
 import type { ReactNode } from 'react';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ToastHost } from './components/Toast';
+import { NotFoundScreen } from './components/NotFoundScreen';
 import { useAuthStore } from './store/auth';
 import { api } from './lib/api';
-import { AuthScreen }          from './features/auth/AuthScreen';
-import { VerifyEmailScreen }       from './features/auth/VerifyEmailScreen';
+import { qk } from './lib/queryKeys';
+import { todayISO } from './lib/date';
+import { AuthScreen } from './features/auth/AuthScreen';
+import { VerifyEmailScreen } from './features/auth/VerifyEmailScreen';
 import { VerifyEmailChangeScreen } from './features/auth/VerifyEmailChangeScreen';
-import { ForgotPasswordScreen }    from './features/auth/ForgotPasswordScreen';
-import { ResetPasswordScreen }     from './features/auth/ResetPasswordScreen';
-import { WeekScreen }    from './features/week/WeekScreen';
-import { TasksScreen }   from './features/tasks/TasksScreen';
-import { EventsScreen }  from './features/events/EventsScreen';
+import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
+import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
+import { WeekScreen } from './features/week/WeekScreen';
+import { AgendaScreen } from './features/agenda/AgendaScreen';
+import { GoalsScreen } from './features/goals/GoalsScreen';
 import { ProgressScreen } from './features/progress/ProgressScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
 import { StudyTimerScreen } from './features/study-timer/StudyTimerScreen';
@@ -23,6 +27,7 @@ import { PullToRefresh } from './components/PullToRefresh';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user);
+  const location = useLocation();
 
   useEffect(() => {
     if (!user) return;
@@ -33,16 +38,22 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
         if (!sub) return;
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
         api('/push/timezone', { method: 'PATCH', body: JSON.stringify({ timezone }) }).catch(() => {});
-      })
+      }),
     ).catch(() => {});
   }, [user?.id]);
 
-  return user ? <>{children}</> : <Navigate to="/auth" replace />;
+  // N3: guarda para onde a pessoa ia. Sem isto, abrir o link de um dia sem sessão
+  // levava ao login e de lá sempre à semana atual — a notificação do celular perdia
+  // o dia que ela estava tentando abrir.
+  if (!user) {
+    return <Navigate to="/auth" replace state={{ from: location.pathname + location.search }} />;
+  }
+  return <>{children}</>;
 }
 
 function StudyTimerRoute({ children }: { children: ReactNode }) {
   const { data: profile, isLoading } = useQuery<{ studyTimerEnabled: boolean }>({
-    queryKey: ['profile'],
+    queryKey: qk.profile.me(),
     queryFn: () => api('/auth/me'),
     staleTime: 30_000,
   });
@@ -51,37 +62,74 @@ function StudyTimerRoute({ children }: { children: ReactNode }) {
   return profile?.studyTimerEnabled ? <>{children}</> : <Navigate to="/perfil" replace />;
 }
 
+/** Telas sem navegação: a casca fica estreita e centrada, sem espaço para a barra. */
+const BARE_PATHS = new Set([
+  '/auth', '/verificar-email', '/verificar-troca-email', '/esqueci-senha', '/redefinir-senha',
+]);
+
 const WIDE_SCREEN_PATHS = new Set(['/foco', '/foco/historico']);
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(() =>
-    isPWA() && !sessionStorage.getItem('splashShown')
-  );
+    isPWA() && !sessionStorage.getItem('splashShown'));
   const location = useLocation();
   const isWideScreen = WIDE_SCREEN_PATHS.has(location.pathname);
+  const isBare = BARE_PATHS.has(location.pathname);
 
   return (
     <ErrorBoundary>
-    <div className={`app-shell${isWideScreen ? ' app-shell--wide' : ''}`}>
-      <OfflineBanner />
-      {showSplash && <SplashScreen onDone={() => { sessionStorage.setItem('splashShown', '1'); setShowSplash(false); }} />}
-      <PullToRefresh>
-      <Routes>
-        <Route path="/auth"            element={<AuthScreen />} />
-        <Route path="/verificar-email"        element={<VerifyEmailScreen />} />
-        <Route path="/verificar-troca-email"  element={<VerifyEmailChangeScreen />} />
-        <Route path="/esqueci-senha"          element={<ForgotPasswordScreen />} />
-        <Route path="/redefinir-senha" element={<ResetPasswordScreen />} />
-        <Route path="/"          element={<ProtectedRoute><WeekScreen /></ProtectedRoute>} />
-        <Route path="/rotinas"   element={<ProtectedRoute><TasksScreen /></ProtectedRoute>} />
-        <Route path="/eventos"   element={<ProtectedRoute><EventsScreen /></ProtectedRoute>} />
-        <Route path="/progresso" element={<ProtectedRoute><ProgressScreen /></ProtectedRoute>} />
-        <Route path="/perfil"    element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
-        <Route path="/foco"      element={<ProtectedRoute><StudyTimerRoute><StudyTimerScreen /></StudyTimerRoute></ProtectedRoute>} />
-        <Route path="/foco/historico" element={<ProtectedRoute><StudyTimerRoute><HistoryScreen /></StudyTimerRoute></ProtectedRoute>} />
-      </Routes>
-      </PullToRefresh>
-    </div>
+      <ToastHost>
+        <div className={[
+          'shell',
+          isBare ? 'shell--bare' : '',
+          isWideScreen ? 'shell--wide' : '',
+        ].filter(Boolean).join(' ')}>
+          <OfflineBanner />
+          {showSplash && (
+            <SplashScreen onDone={() => {
+              sessionStorage.setItem('splashShown', '1');
+              setShowSplash(false);
+            }} />
+          )}
+          <PullToRefresh>
+            <Routes>
+              {/* sem login */}
+              <Route path="/auth" element={<AuthScreen />} />
+              <Route path="/verificar-email" element={<VerifyEmailScreen />} />
+              <Route path="/verificar-troca-email" element={<VerifyEmailChangeScreen />} />
+              <Route path="/esqueci-senha" element={<ForgotPasswordScreen />} />
+              <Route path="/redefinir-senha" element={<ResetPasswordScreen />} />
+
+              {/* N1: dia, semana e mês na URL. `/` continua existindo porque é o
+                  `start_url` do manifest e o destino das notificações antigas. */}
+              <Route path="/" element={<ProtectedRoute><WeekScreen /></ProtectedRoute>} />
+              <Route path="/dia/:date" element={<ProtectedRoute><WeekScreen view="list" /></ProtectedRoute>} />
+              <Route path="/semana/:weekStart" element={<ProtectedRoute><WeekScreen view="list" /></ProtectedRoute>} />
+              <Route path="/mes/:ym" element={<ProtectedRoute><WeekScreen view="month" /></ProtectedRoute>} />
+              <Route path="/mes" element={<Navigate to={`/mes/${todayISO().slice(0, 7)}`} replace />} />
+
+              <Route path="/agenda" element={<ProtectedRoute><AgendaScreen /></ProtectedRoute>} />
+              {/* N5: as duas abas que mostravam a mesma tabela. Link antigo, favorito
+                  e atalho do manifest continuam funcionando. */}
+              <Route path="/rotinas" element={<Navigate to="/agenda" replace />} />
+              <Route path="/eventos" element={<Navigate to="/agenda" replace />} />
+
+              <Route path="/metas" element={<ProtectedRoute><GoalsScreen /></ProtectedRoute>} />
+              <Route path="/progresso" element={<ProtectedRoute><ProgressScreen /></ProtectedRoute>} />
+              <Route path="/perfil" element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
+              {/* atalho do manifest ("Nova rotina"): abre a Semana com o formulário
+                  já aberto, em vez de largar a pessoa numa lista para procurar o botão */}
+              <Route path="/novo" element={<ProtectedRoute><WeekScreen view="list" openForm /></ProtectedRoute>} />
+
+              <Route path="/foco" element={<ProtectedRoute><StudyTimerRoute><StudyTimerScreen /></StudyTimerRoute></ProtectedRoute>} />
+              <Route path="/foco/historico" element={<ProtectedRoute><StudyTimerRoute><HistoryScreen /></StudyTimerRoute></ProtectedRoute>} />
+
+              {/* N2: antes, uma URL errada dava tela branca sem nada no console. */}
+              <Route path="*" element={<NotFoundScreen />} />
+            </Routes>
+          </PullToRefresh>
+        </div>
+      </ToastHost>
     </ErrorBoundary>
   );
 }

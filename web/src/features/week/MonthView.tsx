@@ -1,137 +1,120 @@
-import { useQueries } from '@tanstack/react-query';
+/**
+ * O mês (§6.9).
+ *
+ * B1: **um request só** para o mês inteiro (`/week?from=&to=`). Antes era um `/week`
+ * por semana — cinco ou seis chamadas por mês navegado, cada uma com seu próprio
+ * estado de carregamento, e o mês piscava inteiro até a última responder.
+ *
+ * Cada dia mostra até três pontos por categoria e um "+N" quando passa disso: a
+ * contagem exata de um dia é coisa do dia, não da visão do mês.
+ */
+import { useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
-import { api } from '../../lib/api';
-import { addDays, localISO, mondayOf } from '../../lib/date';
-import { EVENT_COLOR, MONTH_NAMES_FULL } from '../../lib/constants';
+import { IconButton, Skeleton } from '../../components/ui';
+import { useRange } from '../../lib/hooks';
+import {
+  addDaysISO, addMonths, formatMonthLong, monthEndISO, monthStartISO, orderedDayNames,
+  weekStartOf,
+} from '../../lib/date';
 
-const DAY_ABBR = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+export function MonthView({ month, today, filterCat, onSelectDay, onChangeMonth }: {
+  /** `YYYY-MM` */
+  month: string;
+  today: string;
+  filterCat: string | null;
+  onSelectDay: (iso: string) => void;
+  onChangeMonth: (ym: string) => void;
+}) {
+  const first = monthStartISO(month);
+  const last = monthEndISO(month);
 
-type Occurrence = {
-  taskId: string;
-  title: string;
-  date: string;
-  startTime: string;
-  done: boolean;
-  type?: string;
-  category?: { id: string; name: string; color: string } | null;
-};
+  // A grade começa no primeiro dia da semana ANTES do dia 1 e termina no último dia
+  // da semana que contém o fim do mês — é essa faixa que o request pede, não o mês
+  // cru. `weekStartOf` já respeita a preferência de domingo ou segunda, então não há
+  // dois caminhos para errar aqui.
+  const gridFrom = weekStartOf(first);
+  const gridTo = addDaysISO(weekStartOf(last), 6);
 
-interface Props {
-  today: Date;
-  filterCatId: string | null;
-  onSelectDay: (date: string) => void;
-}
+  const { data: occurrences = [], isLoading } = useRange(gridFrom, gridTo);
 
-function getMonthWeekStarts(year: number, month: number): string[] {
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  const starts: string[] = [];
-  let cur = mondayOf(firstDay);
-  while (cur <= lastDay) {
-    starts.push(localISO(cur));
-    cur = addDays(cur, 7);
-  }
-  return starts;
-}
+  const byDay = useMemo(() => {
+    const map = new Map<string, { color: string; done: boolean }[]>();
+    for (const o of occurrences) {
+      if (filterCat && o.categoryId !== filterCat) continue;
+      const list = map.get(o.date) ?? [];
+      list.push({ color: o.category?.color ?? 'var(--text-faint)', done: o.done });
+      map.set(o.date, list);
+    }
+    return map;
+  }, [occurrences, filterCat]);
 
-function buildCalendarDays(year: number, month: number): (Date | null)[] {
-  const firstDay = new Date(year, month, 1);
-  const lastDay = new Date(year, month + 1, 0);
-  // Week starts Monday; (0=Sun → 6 in Mon-based)
-  const startPad = (firstDay.getDay() + 6) % 7;
-  const days: (Date | null)[] = [];
-  for (let i = 0; i < startPad; i++) days.push(null);
-  for (let d = 1; d <= lastDay.getDate(); d++) days.push(new Date(year, month, d));
-  return days;
-}
+  const days = useMemo(() => {
+    const out: string[] = [];
+    for (let d = gridFrom; d <= gridTo; d = addDaysISO(d, 1)) out.push(d);
+    return out;
+  }, [gridFrom, gridTo]);
 
-export function MonthView({ today, filterCatId, onSelectDay }: Props) {
-  const [viewMonth, setViewMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
-
-  const year = viewMonth.getFullYear();
-  const month = viewMonth.getMonth();
-  const weekStarts = getMonthWeekStarts(year, month);
-
-  const queries = useQueries({
-    queries: weekStarts.map((ws) => ({
-      queryKey: ['week', ws],
-      queryFn: () => api<Occurrence[]>(`/week?start=${ws}`),
-      staleTime: 30_000,
-    })),
-  });
-
-  const isLoading = queries.some((q) => q.isLoading);
-  const allOccs: Occurrence[] = queries.flatMap((q) => q.data ?? []);
-  const filtered = filterCatId ? allOccs.filter((o) => o.category?.id === filterCatId) : allOccs;
-
-  const occsByDate = new Map<string, Occurrence[]>();
-  for (const o of filtered) {
-    const arr = occsByDate.get(o.date) ?? [];
-    arr.push(o);
-    occsByDate.set(o.date, arr);
-  }
-
-  const calDays = buildCalendarDays(year, month);
-  const todayISO = localISO(today);
-
-  function prevMonth() { setViewMonth(new Date(year, month - 1, 1)); }
-  function nextMonth() { setViewMonth(new Date(year, month + 1, 1)); }
+  const dayNames = orderedDayNames();
 
   return (
-    <div className="month-view">
-      {/* Month navigation */}
-      <div className="month-nav">
-        <button className="btn-bulk" onClick={prevMonth}><ChevronLeft size={15} /></button>
-        <span className="month-title">{MONTH_NAMES_FULL[month]} {year}</span>
-        <button className="btn-bulk" onClick={nextMonth}><ChevronRight size={15} /></button>
+    <section className="month">
+      <div className="month__head">
+        <IconButton label="Mês anterior" onClick={() => onChangeMonth(addMonths(month, -1))}>
+          <ChevronLeft size={20} />
+        </IconButton>
+        <h2 className="month__title">{formatMonthLong(month)}</h2>
+        <IconButton label="Próximo mês" onClick={() => onChangeMonth(addMonths(month, 1))}>
+          <ChevronRight size={20} />
+        </IconButton>
       </div>
 
-      {/* Day of week headers */}
-      <div className="month-grid-header">
-        {DAY_ABBR.map((d) => (
-          <div key={d} className="month-dow">{d}</div>
-        ))}
+      <div className="month__dows" aria-hidden>
+        {dayNames.map((n) => <span key={n}>{n}</span>)}
       </div>
 
-      {/* Calendar grid */}
-      <div className="month-grid">
-        {calDays.map((d, i) => {
-          if (!d) return <div key={`pad-${i}`} className="month-cell empty" />;
-          const iso = localISO(d);
-          const occs = occsByDate.get(iso) ?? [];
-          const isToday = iso === todayISO;
-          const isCurrentMonth = d.getMonth() === month;
-          const dots = occs.slice(0, 3);
-          const extra = occs.length - 3;
-
-          return (
-            <div
-              key={iso}
-              className={`month-cell${isToday ? ' today' : ''}${!isCurrentMonth ? ' other-month' : ''}`}
-              onClick={() => onSelectDay(iso)}
-            >
-              <div className={`month-cell-num${isToday ? ' today' : ''}`}>{d.getDate()}</div>
-              {isLoading ? (
-                // Still fetching this week's occurrences — show a shimmer instead of
-                // silently rendering an empty cell that looks the same as "nothing scheduled".
-                <div className="skeleton" style={{ width: 16, height: 5, borderRadius: 3, marginTop: 1 }} />
-              ) : dots.length > 0 && (
-                <div className="month-dots">
-                  {dots.map((o) => (
-                    <div
-                      key={o.taskId}
-                      className="month-dot"
-                      style={{ background: o.category?.color ?? (o.type === 'SCHEDULED' ? EVENT_COLOR : 'var(--brand)') }}
+      {isLoading ? (
+        <div className="month__grid">
+          {Array.from({ length: days.length }, (_, i) => (
+            <Skeleton key={i} h={62} r={10} />
+          ))}
+        </div>
+      ) : (
+        <div className="month__grid">
+          {days.map((iso) => {
+            const items = byDay.get(iso) ?? [];
+            const outside = iso < first || iso > last;
+            const allDone = items.length > 0 && items.every((i) => i.done);
+            return (
+              <button
+                key={iso}
+                type="button"
+                className={[
+                  'month__day',
+                  outside ? 'is-outside' : '',
+                  iso === today ? 'is-today' : '',
+                  allDone ? 'is-complete' : '',
+                ].filter(Boolean).join(' ')}
+                aria-label={`${Number(iso.slice(8, 10))} — ${items.length} ${items.length === 1 ? 'item' : 'itens'}`}
+                onClick={() => onSelectDay(iso)}
+              >
+                <span className="month__num tnum">{Number(iso.slice(8, 10))}</span>
+                <span className="month__dots">
+                  {items.slice(0, 3).map((i, k) => (
+                    <span
+                      key={k}
+                      className="month__dot"
+                      style={{ background: i.color, opacity: i.done ? 0.45 : 1 }}
                     />
                   ))}
-                  {extra > 0 && <span className="month-dot-extra">+{extra}</span>}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+                  {items.length > 3 && (
+                    <span className="month__more tnum">+{items.length - 3}</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,61 +1,80 @@
-import { useEffect } from 'react';
+/**
+ * A navegação (§6.14).
+ *
+ * Celular: barra flutuante de 62px, arredondada, acima da safe area — com o botão de
+ * criar **dentro dela**, não como FAB solto que tapa o último item da lista. Só a aba
+ * ativa mostra o rótulo; as outras ficam só no ícone, e abaixo de 380px nem a ativa
+ * mostra, porque cinco abas e o botão não cabem.
+ *
+ * PC: header de 74px no topo. É o CSS que decide qual aparece, então nenhuma tela
+ * precisa saber em qual está.
+ *
+ * As abas mudaram nesta rodada (N5 + N6): *Rotinas* e *Eventos* mostravam a mesma
+ * tabela `Task` com um filtro diferente e viraram **Agenda**; *Metas* existia no menu
+ * e caía numa tela que não existia.
+ */
 import { NavLink } from 'react-router-dom';
-import { CalendarDays, CheckSquare, Calendar, BarChart2, User } from 'lucide-react';
-import { LogoFull } from './Logo';
+import { BarChart2, CalendarDays, ListTodo, Plus, Target, User } from 'lucide-react';
+import { WeekRingLockup } from './WeekRing';
 
-const tabs = [
-  { to: '/', Icon: CalendarDays, label: 'Semana' },
-  { to: '/rotinas', Icon: CheckSquare, label: 'Rotinas' },
-  { to: '/eventos', Icon: Calendar, label: 'Eventos' },
-  { to: '/progresso', Icon: BarChart2, label: 'Progresso' },
-  { to: '/perfil', Icon: User, label: 'Perfil' },
+const TABS = [
+  { to: '/',          Icon: CalendarDays, label: 'Semana' },
+  { to: '/agenda',    Icon: ListTodo,     label: 'Agenda' },
+  { to: '/metas',     Icon: Target,       label: 'Metas' },
+  { to: '/progresso', Icon: BarChart2,    label: 'Progresso' },
+  { to: '/perfil',    Icon: User,         label: 'Perfil' },
 ];
 
-// Renders both the mobile bottom tab bar and the tablet/desktop sidebar — CSS decides
-// which one is visible at the current viewport width (see .bottom-nav / .sidebar in
-// index.css), so callers don't need to know which layout is active.
-export function AppNav() {
-  useEffect(() => {
-    // Marks the page as "has navigation" so .app-shell knows to reserve room for the
-    // sidebar at desktop widths — only screens that render AppNav get that treatment,
-    // so unauthenticated screens (auth, verify-email…) stay centered edge to edge.
-    document.body.classList.add('has-app-nav');
-    return () => { document.body.classList.remove('has-app-nav'); };
-  }, []);
-
+function Tabs() {
   return (
     <>
-      <nav className="bottom-nav">
-        {tabs.map(({ to, Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-          >
-            <Icon size={20} strokeWidth={1.8} />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+      {TABS.map(({ to, Icon, label }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={({ isActive }) => `nav-tab${isActive ? ' is-active' : ''}`}
+        >
+          {({ isActive }) => (
+            <>
+              <Icon size={20} strokeWidth={isActive ? 2.1 : 1.7} aria-hidden />
+              <span className="nav-tab__label">{label}</span>
+            </>
+          )}
+        </NavLink>
+      ))}
+    </>
+  );
+}
 
-      <nav className="sidebar">
-        <div className="sidebar-brand">
-          <LogoFull iconSize={28} textSize="sm" />
+export function AppNav({ onCreate }: { onCreate?: () => void }) {
+  return (
+    <>
+      {/* PC */}
+      <header className="top-nav">
+        <div className="top-nav__inner">
+          <WeekRingLockup size={30} />
+          <nav className="top-nav__links" aria-label="Seções">
+            <Tabs />
+          </nav>
+          {onCreate && (
+            <button type="button" className="btn btn--primary" style={{ marginLeft: 'auto' }}
+                    onClick={onCreate}>
+              <Plus size={18} aria-hidden />
+              Novo
+            </button>
+          )}
         </div>
-        <div className="sidebar-links">
-          {tabs.map(({ to, Icon, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
-            >
-              <Icon size={19} strokeWidth={1.8} />
-              {label}
-            </NavLink>
-          ))}
-        </div>
+      </header>
+
+      {/* celular */}
+      <nav className="bottom-nav" aria-label="Seções">
+        <Tabs />
+        {onCreate && (
+          <button type="button" className="nav-create" onClick={onCreate} aria-label="Criar">
+            <Plus size={23} strokeWidth={2.2} aria-hidden />
+          </button>
+        )}
       </nav>
     </>
   );

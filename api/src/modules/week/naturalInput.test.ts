@@ -177,12 +177,14 @@ describe('importante', () => {
 
 describe('o que o parser diz que entendeu', () => {
   it('resume em uma linha', () => {
+    // O título abre o resumo: é onde o parser mais erra, então é o que a pessoa mais
+    // precisa conferir antes de confirmar.
     expect(describeParsed(p('academia terça 7h toda semana'), DAYS))
-      .toBe('Semanal · ter · 07:00');
+      .toBe('academia · Semanal · ter · 07:00');
     expect(describeParsed(p('consulta amanhã 10h'), DAYS))
-      .toBe('11/06 · 10:00');
+      .toBe('consulta · 11/06 · 10:00');
     expect(describeParsed(p('pagar aluguel todo dia 5'), DAYS))
-      .toBe('Mensal · dia 5');
+      .toBe('pagar aluguel · Mensal · dia 5');
   });
 
   it('lista os trechos consumidos', () => {

@@ -218,3 +218,32 @@
     --text-faint: var(--text-dim);
   }
 }
+
+/* ─── nomes antigos, apontando para os novos ──────────────────────────────── */
+
+/*
+ * As telas de login, perfil e cronômetro ainda não passaram pela reconstrução e
+ * continuam pedindo os tokens do visual anterior em `style={{}}` inline. Em vez de
+ * deixá-las sem cor nenhuma (variável indefinida não herda: simplesmente não pinta),
+ * cada nome antigo aponta para o novo equivalente.
+ *
+ * Esta lista existe para encolher: quando a última tela migrar, ela sai inteira.
+ */
+:root {
+  --brand:          var(--accent);
+  --brand-grad:     linear-gradient(135deg, var(--accent), var(--accent-hover));
+  --text-primary:   var(--text);
+  --text-secondary: var(--text-dim);
+  --text-muted:     var(--text-faint);
+  --bg-surface:     var(--surface);
+  --bg-surface-2:   var(--surface-2);
+  --border-strong:  var(--line-strong);
+  --danger:         var(--err-ink);
+  --danger-bg:      var(--err-soft);
+  --success:        var(--ok-ink);
+  --success-bg:     var(--ok-soft);
+  --warning:        var(--warn-ink);
+  --warning-bg:     var(--warn-soft);
+  --font:           var(--font-body);
+  --nav-h:          62px;
+}
