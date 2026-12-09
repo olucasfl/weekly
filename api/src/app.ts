@@ -9,7 +9,6 @@ import { env } from './env.js';
 import { verifyAccessToken } from './lib/auth.js';
 import { prisma } from './lib/prisma.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
-import { findUserById } from './modules/auth/auth.service.js';
 import { categoriesRoutes } from './modules/categories/categories.routes.js';
 import { tasksRoutes } from './modules/tasks/tasks.routes.js';
 import { weekRoutes } from './modules/week/week.routes.js';
@@ -64,13 +63,18 @@ export async function buildApp() {
       return;
     }
 
-    const user = await findUserById(payload.sub);
-    if (!user) {
-      reply.code(401).send({ statusCode: 401, message: 'Usuário não encontrado' });
-      return;
-    }
-
-    request.user = { sub: user.id, email: user.email };
+    // B3: o `email` já vem assinado dentro do próprio token (ver
+    // `createAccessToken` em auth.service.ts), então o `findUserById` daqui era uma
+    // ida ao Postgres em TODA request autenticada — 50 a 150ms no plano gratuito,
+    // antes de a rota começar a fazer o trabalho dela.
+    //
+    // O que se perde é detectar, no meio da vida de um token, que a conta foi
+    // apagada. O access token é curto, apagar a conta limpa a sessão no cliente, e
+    // toda consulta filtra por `userId` — um token órfão não encontra nada.
+    request.user = {
+      sub: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : '',
+    };
   });
 
   await app.register(authRoutes, { prefix: '/auth' });

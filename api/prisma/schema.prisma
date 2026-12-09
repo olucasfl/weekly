@@ -44,6 +44,9 @@ model Category {
   tasks  Task[]
   goals  Goal[]
 
+  // B5: duas categorias "Trabalho" do mesmo usuário eram possíveis, e os filtros e
+  // metas por categoria ficavam divididos entre as duas sem ninguém notar.
+  @@unique([userId, name])
   @@index([userId])
 }
 
@@ -78,6 +81,8 @@ model Task {
   extraOccurrences ExtraOccurrence[]
   steps            TaskStep[]
 
+  // B4: toda listagem filtra `deletedAt: null`, e o índice parava em (userId, type).
+  @@index([userId, type, deletedAt])
   @@index([userId, type])
 }
 

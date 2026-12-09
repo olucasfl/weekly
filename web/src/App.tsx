@@ -77,12 +77,29 @@ const BARE_PATHS = new Set([
 
 const WIDE_SCREEN_PATHS = new Set(['/foco', '/foco/historico']);
 
+/**
+ * M12a: onde "puxar para atualizar" não entra.
+ *
+ * No login o gesto não tem o que atualizar e atrapalha quem rola o formulário; no
+ * cronômetro ele recarrega a página no meio de uma sessão em andamento.
+ */
+const NO_PULL_PATHS = new Set([
+  '/auth', '/verificar-email', '/verificar-troca-email', '/esqueci-senha',
+  '/redefinir-senha', '/foco', '/foco/historico',
+]);
+
+/** Envolve em `PullToRefresh` só onde o gesto faz sentido (M12a). */
+function MaybePull({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  return enabled ? <PullToRefresh>{children}</PullToRefresh> : <>{children}</>;
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(() =>
     isPWA() && !sessionStorage.getItem('splashShown'));
   const location = useLocation();
   const isWideScreen = WIDE_SCREEN_PATHS.has(location.pathname);
   const isBare = BARE_PATHS.has(location.pathname);
+  const canPull = !NO_PULL_PATHS.has(location.pathname);
 
   return (
     <ErrorBoundary>
@@ -99,7 +116,7 @@ export default function App() {
               setShowSplash(false);
             }} />
           )}
-          <PullToRefresh>
+          <MaybePull enabled={canPull}>
             {/* O fallback é vazio de propósito: a troca de rota é de milissegundos
                 num bundle local e um spinner que pisca é pior do que nada (§8.5). */}
             <Suspense fallback={null}>
@@ -139,7 +156,7 @@ export default function App() {
               <Route path="*" element={<NotFoundScreen />} />
             </Routes>
             </Suspense>
-          </PullToRefresh>
+          </MaybePull>
         </div>
       </ToastHost>
     </ErrorBoundary>

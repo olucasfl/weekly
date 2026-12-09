@@ -3,12 +3,21 @@ import { prisma } from '../lib/prisma.js';
 import { env } from '../env.js';
 import { buildWeekOccurrences } from '../../../shared/src/recurrence.js';
 
-function timeToMinutes(hhmm: string): number {
+/*
+ * As funções puras abaixo são exportadas só para o teste (T4) poder chamá-las.
+ *
+ * Exportar não muda nada em tempo de execução, e é o único jeito de cobrir a peça
+ * mais frágil do projeto depois do motor sem reescrever o job — que é justamente o
+ * que o plano proíbe. O agendamento, a dedupe e o agrupamento por fuso continuam
+ * exatamente como estavam.
+ */
+
+export function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
 
-function mondayOf(dateStr: string): string {
+export function mondayOf(dateStr: string): string {
   const d = new Date(dateStr + 'T12:00:00Z');
   const day = d.getUTCDay();
   const diff = (day + 6) % 7;
@@ -16,19 +25,19 @@ function mondayOf(dateStr: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-function addDays(dateStr: string, days: number): string {
+export function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-function diffDays(futureDateStr: string, todayStr: string): number {
+export function diffDays(futureDateStr: string, todayStr: string): number {
   const a = new Date(futureDateStr + 'T12:00:00Z');
   const b = new Date(todayStr + 'T12:00:00Z');
   return Math.round((a.getTime() - b.getTime()) / (86400 * 1000));
 }
 
-function nextMonthlyDateOccurrence(day: number, todayStr: string): string {
+export function nextMonthlyDateOccurrence(day: number, todayStr: string): string {
   const today = new Date(todayStr + 'T12:00:00Z');
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth();
@@ -45,7 +54,7 @@ function nextMonthlyDateOccurrence(day: number, todayStr: string): string {
   return `${ny}-${String(nmi + 1).padStart(2, '0')}-${String(Math.min(day, daysNext)).padStart(2, '0')}`;
 }
 
-function nextYearlyOccurrence(month: number, day: number, todayStr: string): string {
+export function nextYearlyOccurrence(month: number, day: number, todayStr: string): string {
   const today = new Date(todayStr + 'T12:00:00Z');
   const year = today.getUTCFullYear();
   const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -58,7 +67,7 @@ function nextYearlyOccurrence(month: number, day: number, todayStr: string): str
 }
 
 // Returns current {hours, minutes, dateStr} in the given IANA timezone
-function nowInZone(tz: string): { hours: number; minutes: number; dateStr: string } {
+export function nowInZone(tz: string): { hours: number; minutes: number; dateStr: string } {
   const now = new Date();
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {

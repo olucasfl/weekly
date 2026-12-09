@@ -201,18 +201,21 @@ export async function addExtraOccurrence(userId: string, taskId: string, date: s
   const existing = await prisma.task.findFirst({ where: { id: taskId, userId } });
   if (!existing) throw new Error('Tarefa não encontrada');
 
-  const id = crypto.randomUUID();
-  await prisma.$executeRaw`
-    INSERT INTO "ExtraOccurrence" ("id", "userId", "taskId", "date")
-    VALUES (${id}, ${userId}, ${taskId}, ${date})
-    ON CONFLICT ("userId", "taskId", "date") DO NOTHING
-  `;
+  // B8: `upsert` pelo índice único que o schema já declara, no lugar do
+  // `INSERT … ON CONFLICT` cru. O SQL à mão passava por fora do client — nome de
+  // coluna errado só aparecia em produção, e o tipo de retorno era `any`.
+  await prisma.extraOccurrence.upsert({
+    where: { userId_taskId_date: { userId, taskId, date } },
+    create: { userId, taskId, date },
+    update: {},
+  });
 
-  // If this task was skipped on this day, un-skip it so it becomes visible again
-  await prisma.$executeRaw`
-    UPDATE "Completion" SET "skipped" = false
-    WHERE "userId" = ${userId} AND "taskId" = ${taskId} AND "date" = ${date}
-  `;
+  // Se o dia estava pulado, despula: pedir o item de volta neste dia é o oposto de
+  // tê-lo tirado dele. `updateMany` porque pode não existir Completion nenhuma.
+  await prisma.completion.updateMany({
+    where: { userId, taskId, date },
+    data: { skipped: false },
+  });
 
   return { success: true };
 }
@@ -226,11 +229,10 @@ export async function getStepsForTaskIds(taskIds: string[]) {
 }
 
 export async function getExtraOccurrencesForUser(userId: string, from: string, to: string) {
-  return prisma.$queryRaw<{ id: string; userId: string; taskId: string; date: string }[]>`
-    SELECT "id", "userId", "taskId", "date"
-    FROM "ExtraOccurrence"
-    WHERE "userId" = ${userId}
-      AND "date" >= ${from}
-      AND "date" <= ${to}
-  `;
+  // B8: as datas são strings ISO `YYYY-MM-DD`, então `gte`/`lte` comparam
+  // lexicograficamente na ordem certa — é a mesma comparação que o SQL fazia.
+  return prisma.extraOccurrence.findMany({
+    where: { userId, date: { gte: from, lte: to } },
+    select: { id: true, userId: true, taskId: true, date: true },
+  });
 }
