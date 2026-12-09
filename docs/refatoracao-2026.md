@@ -1034,45 +1034,114 @@ Nenhuma das 20 melhores ideias exige editar `shared/src/recurrence.ts`. Isso é 
 
 ---
 
-## 9. Anexo — ideias restantes (referenciadas no diagnóstico, fora do top 20)
+## 9. Anexo — o que sobrou, em linguagem simples
 
-Ficam aqui para você poder acatar ou descartar item por item sem elas se perderem.
+As 20 melhores ideias já entraram nas etapas da §5. Aqui ficam as outras, sem jargão, para você
+acatar ou descartar **uma por uma**. Cada uma diz o que acontece hoje, o que muda para você, e o
+tamanho: **P** = algumas horas · **M** = um dia · **G** = vários dias.
 
-**Fluxo (F):**
-- **F11** — Diálogo único de escopo ao editar/apagar/mover uma ocorrência: *"só este dia · deste dia em diante · todas"*. Hoje só existe "só esse dia / rotina toda" (`WeekScreen.tsx:458-468`) e apagar é sempre "de hoje em diante" (`tasks.service.ts:137`). **Pré-requisito de F9.** Esforço M
-- **F12** — Gestão de categorias saindo da aba Rotinas para um lugar neutro (Perfil ou Agenda), com aviso de quantas rotinas/eventos perdem a cor ao apagar (`TasksScreen.tsx:138-149`). Esforço P
-- **F13** — Mutações otimistas em criar/editar (hoje só o toggle é otimista; o form fica em "Salvando…" — `TasksScreen.tsx:307-314`). Esforço P
-- **F14** — Templates de rotina ("Academia 3×/semana", "Remédio diário") no topo do formulário vazio. Esforço P
+### 9.1 Não precisa decidir: já estão resolvidas
 
-**Mobile/desktop (M):**
-- **M9** — `overscroll-behavior: contain` nas listas e sheets, para o `PullToRefresh` não disparar em scroll interno (`App.tsx:68` envolve tudo). Esforço P
-- **M12** — Não envolver `/auth` e `/foco` no `PullToRefresh`; respeitar "reduzir movimento" no `navigator.vibrate` (`WeekScreen.tsx:259`, `278`). Esforço P
+| Código | O que era | O que aconteceu |
+|---|---|---|
+| **F12** (deste anexo) | Tirar a gestão de categorias da aba Rotinas, avisando quantos itens perdem a cor | É o **N8** da Etapa 2. ⚠️ E o código `F12` já estava em uso por **outro** item, na Etapa 1 (corrigir `date = hoje` e a âncora quinzenal em UTC). Eram dois itens diferentes com o mesmo código — este aqui sai, o da Etapa 1 fica |
+| **E3** | Deixar o mês na URL em vez de guardar no estado da tela | Sai de graça com o **N1** da Etapa 2 |
 
-**PWA (P):**
-- **P5** — Limpar o cache de API do service worker no logout (hoje `queryClient.clear()` não mexe no Cache Storage — `main.tsx:36` vs `sw.ts:21`, 24h de respostas autenticadas). Esforço P
-- **P6** — Troca de service worker sem `window.location.reload()` duro: avisar "nova versão disponível" e recarregar quando não houver formulário aberto (`main.tsx:14-18`). Esforço P
+### 9.2 Deixaram de ser opcionais: a decisão de design as promoveu
 
-**Backend (B):**
-- **B3** — Tirar o `findUserById` do `preHandler` global (usar o `email` do JWT ou cachear) — uma query ao Postgres por request (`app.ts:67`). Esforço P
-- **B4** — Índice em `Task.deletedAt` (ou composto `userId, type, deletedAt`) — todo listamento filtra por ele (`schema.prisma:81`). Esforço P
-- **B5** — `@@unique([userId, name])` em `Category` (`schema.prisma:38-48`). Esforço P
-- **B6** — `PATCH /tasks/:id` devolver **400** em erro de validação em vez de 404 (`tasks.routes.ts:78-80`). Esforço P
-- **B7** — Validar formato e coerência em `taskInputSchema` (`date`/`startTime` com regex; `monthly_date` exige `monthlyDay`) — `tasks.routes.ts:6-29`. Esforço P
-- **B8** — Trocar os `$executeRaw`/`$queryRaw` de `ExtraOccurrence` pelo client Prisma (`upsert`), já que o model existe (`tasks.service.ts:164-176`, `187-195`). Esforço P
+Ao escolher a Direção B, o [`guia-visual.md`](guia-visual.md) passou a **exigir** estas três. Não são
+mais "ideias a considerar" — são requisito de aceite.
 
-**Integrações (I):**
-- **I2** — Importar `.ics` (carga inicial a partir de um export do Google/Apple). Esforço P. Faz sentido **uma vez**, no começo
-- **I4** — Servidor CalDAV próprio ou Radicale ao lado. Esforço G. **Não recomendo** (§7)
-- **I8** — MCPs de calendário de terceiros como ferramenta pessoal sua, fora do repo. Esforço ~0, valor fora do app
+| Código | Em palavras | Tamanho |
+|---|---|---|
+| **F11** | Ao editar, apagar ou mover uma ocorrência, perguntar o escopo: *só este dia · deste dia em diante · todas*. Hoje apagar é **sempre** "de hoje em diante", sem escolha, e editar só oferece "só esse dia / rotina toda". O guia já desenhou esse diálogo como componente obrigatório (§6.12), e o **F9** da Etapa 5 depende dele | **M** |
+| **M9** | Rolar até o fim de uma lista não pode disparar o "puxar para atualizar" e recarregar o app. Virou regra no guia §8.4 | **P** |
+| **M12b** | A vibração ao marcar feito respeita "reduzir movimento" do sistema. Virou regra no guia §8.8 | **P** |
 
-**Estado (E):**
-- **E3** — `MonthView` com o mês na URL em vez de estado interno (`MonthView.tsx:50`) — resolvido de graça por **N1**
-- **E4** — `WeekGoalsCard` com skeleton em vez de `return null` (`GoalsCard.tsx:484`), para não empurrar o layout. Esforço P
-- **E5** — `/tasks?recurring` e `/tasks?scheduled` da Semana virarem `enabled` sob demanda (hoje a Semana faz 3 requests no primeiro paint só por causa do lápis) — `WeekScreen.tsx:74-82`. Esforço P
-- **E6** — Invalidar `['week', weekStartISO]` em vez de `['week']` onde for possível (`TasksScreen.tsx:322`, `WeekScreen.tsx:731`). Esforço P
+### 9.3 Você percebe usando o app
 
-**Testes/docs (T/D):**
-- **T4** — Testes do job de notificações com fuso fixo (hoje zero; é a segunda peça mais frágil depois do motor). Esforço M, **só mudanças de teste, não de código**
+- **F13 — Criar e editar com resposta instantânea.**
+  *Hoje:* você salva e o botão fica em "Salvando…" até o servidor responder.
+  *Depois:* o item aparece na lista na hora; se der erro, ele volta com um aviso.
+  **P.** ⚠️ Mas o guia escolheu o caminho oposto de propósito (botão de carregando com largura
+  travada, §6.1), porque criar pode falhar por conflito de horário e um item que aparece e desaparece
+  é pior que uma espera de meio segundo. **São alternativas, não complementos** — vale escolher uma.
+
+- **F14 — Modelos de rotina prontos.**
+  *Hoje:* formulário vazio.
+  *Depois:* "Academia 3×/semana", "Remédio todo dia" com um toque.
+  **P.** ⚠️ Com o parser de linguagem natural (**F1**, Etapa 1) isso perde quase todo o valor: digitar
+  *"academia seg qua sex 7h"* é mais rápido que procurar um modelo numa lista.
+
+- **M12a — Não puxar para atualizar onde não faz sentido.**
+  *Hoje:* o gesto de recarregar está por cima de **todas** as telas, inclusive login e foco.
+  *Depois:* só onde existe lista para recarregar.
+  **P.**
+
+- **E4 — As metas da semana não fazem a tela pular.**
+  *Hoje:* o cartão simplesmente não existe enquanto carrega, e o resto da tela salta quando ele chega.
+  *Depois:* ele reserva o espaço com um esqueleto.
+  **P**, e o guia §6.10 já exige esqueleto na altura do conteúdo real — então o componente vai existir
+  de qualquer forma.
+
+- **E5 — A tela da Semana abre mais rápido.**
+  *Hoje:* ela faz **3 pedidos** ao servidor no primeiro carregamento, e dois deles existem só para o
+  lápis de editar funcionar.
+  *Depois:* 1 pedido; os outros dois só quando você toca no lápis.
+  **P.** Aparece na hora em rede ruim.
+
+- **P6 — Atualização do app sem recarregar na sua cara.**
+  *Hoje:* quando sai versão nova, a página recarrega sozinha. Se você estava preenchendo um
+  formulário, perdeu o que digitou.
+  *Depois:* aviso de "nova versão disponível" e recarrega quando não há formulário aberto.
+  **P.** É a que mais incomoda sem ninguém perceber que é um bug.
+
+### 9.4 Ninguém vê, mas evita dor depois
+
+- **T4 — Testes do job de notificação com fuso fixo.**
+  *Hoje:* **zero** testes nele. É a segunda peça mais frágil do projeto, depois do motor de recorrência.
+  **M**, e **só mexe em arquivo de teste, nunca em código de produção.**
+  É a única coisa desta lista que protege o push — a parte que você disse que não quer perder.
+
+- **B7 — Validar formato e coerência na entrada da API.**
+  *Hoje:* dá para gravar uma rotina "mensal" **sem o dia do mês**, e ela simplesmente nunca aparece.
+  Data e hora também entram sem conferência de formato.
+  *Depois:* a API recusa na porta, com mensagem.
+  **P.** Esse é exatamente o tipo de bug que já apareceu três vezes neste projeto (ver git log).
+
+- **P5 — Apagar o cache da API ao sair da conta.**
+  *Hoje:* o logout limpa a memória do app, mas as respostas autenticadas continuam guardadas no
+  armazenamento do navegador por até 24h.
+  *Depois:* saem junto.
+  **P.** É o único item da lista com cara de privacidade.
+
+- **B3 — Uma consulta ao banco a menos em toda requisição.**
+  *Hoje:* cada requisição busca o usuário no Postgres só para confirmar quem é, mesmo o token já
+  dizendo.
+  **P.** No plano gratuito do Render, isso é lentidão de graça.
+
+- **B6 — Mensagem de erro que não mente.**
+  *Hoje:* erro de validação no `PATCH /tasks/:id` volta como "404 não existe" em vez de "400 dados
+  inválidos".
+  **P.**
+
+- **B4 — Índice no campo de "apagado".** Toda listagem filtra por ele e não existe índice. Com poucos
+  itens não dói; com anos de histórico, dói. **P.**
+
+- **B5 — Impedir duas categorias com o mesmo nome.** **P.**
+
+- **B8 — Trocar duas consultas SQL escritas à mão pelo cliente do Prisma.** O model já existe; SQL
+  cru é onde erro de digitação passa pelo compilador sem reclamar. **P.**
+
+- **E6 — Recarregar só a semana que mudou,** não todas as semanas guardadas em cache. **P.**
+
+### 9.5 Integrações que ficaram de fora
+
+| Código | Em palavras | Veredito |
+|---|---|---|
+| **I2** | Importar um `.ics` uma vez, para trazer o que já está no Google/Apple | **P.** Faz sentido **uma vez**, no começo, e depois nunca mais |
+| **I4** | Servidor CalDAV próprio (ou um Radicale ao lado) | **G. Não recomendo** — §7 explica |
+| **I8** | Usar MCPs de calendário de terceiros como ferramenta sua, fora do repositório | **~0.** Não toca o app; valor fora dele |
 
 ---
 
