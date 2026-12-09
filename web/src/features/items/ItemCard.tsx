@@ -10,10 +10,11 @@
  * celular, 170px numa coluna do PC e 274px no painel de detalhe (§10.2).
  */
 import { useState } from 'react';
-import { Check, ChevronDown, Copy, Pencil, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Copy, Pencil, Trash2, X } from 'lucide-react';
 import { IconButton } from '../../components/ui';
 import { formatTimeRange, formatDayMonth } from '../../lib/date';
 import { tap } from '../../lib/motion';
+import { SWIPE_COMMIT, useSwipe } from '../../lib/swipe';
 import type { Occurrence } from '../../lib/types';
 
 export type ItemCardProps = {
@@ -23,14 +24,25 @@ export type ItemCardProps = {
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** M3: arrastar para a esquerda. Na Semana é "tirar deste dia". */
+  onSwipeAway?: () => void;
   /** Na Agenda o dia não é óbvio pelo contexto, então ele entra no meta. */
   showDate?: boolean;
 };
 
 export function ItemCard({
-  item, onToggle, onToggleStep, onEdit, onDuplicate, onDelete, showDate,
+  item, onToggle, onToggleStep, onEdit, onDuplicate, onDelete, onSwipeAway, showDate,
 }: ItemCardProps) {
   const [open, setOpen] = useState(false);
+
+  // M3: → marca feito, ← tira do dia. O gesto convive com os botões: quem usa mouse
+  // nem sabe que ele existe, e quem usa o dedo não precisa acertar a caixa de 24px.
+  const swipe = useSwipe({
+    onRight: () => onToggle(!item.done),
+    onLeft: onSwipeAway,
+    disabled: item.isMultiDay,
+  });
+  const committing = Math.abs(swipe.dx) > 120 * SWIPE_COMMIT;
 
   const color = item.category?.color;
   const steps = item.isMultiDay ? undefined : item.steps;
@@ -42,7 +54,20 @@ export function ItemCard({
     : formatTimeRange(item.startTime, item.endTime);
 
   return (
-    <div className={`item${item.done ? ' is-done' : ''}`}>
+    <div
+      className={`item${item.done ? ' is-done' : ''}${swipe.swiping ? ' is-swiping' : ''}`}
+      style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+      {...swipe.bind}
+    >
+      {/* o que aparece atrás do cartão enquanto ele desliza */}
+      {swipe.swiping && (
+        <span className={`item__swipe${swipe.dx > 0 ? ' is-right' : ' is-left'}`} aria-hidden>
+          {swipe.dx > 0
+            ? <Check size={20} strokeWidth={2.6} />
+            : <X size={20} strokeWidth={2.6} />}
+          {committing && <span className="item__swipe-label">{swipe.dx > 0 ? 'feito' : 'tirar'}</span>}
+        </span>
+      )}
       {color && <span className="item__bar" style={{ background: color }} aria-hidden />}
 
       <button

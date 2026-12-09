@@ -13,7 +13,7 @@ import {
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { IconButton } from './ui';
-import { prefersReducedMotion } from '../lib/motion';
+import { keepFocusVisible, prefersReducedMotion } from '../lib/motion';
 
 const DRAG_CLOSE_PX = 120;
 
@@ -131,7 +131,8 @@ export function Sheet({ open, onClose, title, footer, children, confirmClose }: 
           <h2 className="sheet__title">{title}</h2>
           <IconButton label="Fechar" onClick={tryClose}><X size={20} /></IconButton>
         </div>
-        <div className="sheet__body scroller">{children}</div>
+        {/* M5: o campo que recebe foco sobe acima do teclado virtual */}
+        <div className="sheet__body scroller" onFocus={keepFocusVisible}>{children}</div>
         {footer && <div className="sheet__foot">{footer}</div>}
       </div>
     </>,

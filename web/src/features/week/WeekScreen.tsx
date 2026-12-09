@@ -360,6 +360,12 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
                           onEdit={() => openEdit(item)}
                           onDuplicate={() => duplicate(item)}
                           onDelete={() => setScopeFor({ item, action: 'delete' })}
+                          onSwipeAway={() => {
+                            skip.mutate({ taskId: item.taskId, date: item.date, skipped: true });
+                            toast.undo(`"${item.title}" saiu deste dia.`, () => {
+                              skip.mutate({ taskId: item.taskId, date: item.date, skipped: false });
+                            });
+                          }}
                         />
                       ))}
                     </div>

@@ -1689,3 +1689,48 @@
 /* Dia de fora do mês nunca se pinta de "tudo feito": ele pertence a outro mês e o
    preenchimento só confundiria a leitura da grade. */
 .month__day.is-outside.is-complete { background: none; }
+
+/* ─── M3: arrastar a linha ────────────────────────────────────────────────── */
+
+.item.is-swiping {
+  /* o navegador não pode roubar o gesto para rolagem horizontal enquanto arrastamos */
+  touch-action: pan-y;
+  transition: none;
+  user-select: none;
+  z-index: 1;
+}
+
+.item__swipe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-lg);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* O rastro fica DO LADO DE ONDE O CARTÃO VEIO: arrastando para a direita, ele nasce
+   à esquerda, que é a área que o cartão acabou de desocupar. */
+.item__swipe.is-right {
+  left: calc(var(--sp-5) * -1);
+  right: 100%;
+  justify-content: flex-end;
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+
+.item__swipe.is-left {
+  right: calc(var(--sp-5) * -1);
+  left: 100%;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item__swipe { display: none; }
+}

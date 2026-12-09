@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -15,12 +15,20 @@ import { VerifyEmailChangeScreen } from './features/auth/VerifyEmailChangeScreen
 import { ForgotPasswordScreen } from './features/auth/ForgotPasswordScreen';
 import { ResetPasswordScreen } from './features/auth/ResetPasswordScreen';
 import { WeekScreen } from './features/week/WeekScreen';
-import { AgendaScreen } from './features/agenda/AgendaScreen';
-import { GoalsScreen } from './features/goals/GoalsScreen';
-import { ProgressScreen } from './features/progress/ProgressScreen';
-import { ProfileScreen } from './features/profile/ProfileScreen';
-import { StudyTimerScreen } from './features/study-timer/StudyTimerScreen';
-import { HistoryScreen } from './features/study-timer/HistoryScreen';
+
+/*
+ * P3: as telas que não são a primeira entram por `lazy`.
+ *
+ * A Semana é a tela de abertura e o destino das notificações, então ela fica no
+ * bundle inicial — adiantar o carregamento dela é o ponto. O resto, inclusive o
+ * cronômetro (que carrega CSS só dele), só baixa quando alguém vai lá.
+ */
+const AgendaScreen = lazy(() => import('./features/agenda/AgendaScreen').then((m) => ({ default: m.AgendaScreen })));
+const GoalsScreen = lazy(() => import('./features/goals/GoalsScreen').then((m) => ({ default: m.GoalsScreen })));
+const ProgressScreen = lazy(() => import('./features/progress/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
+const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
+const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScreen').then((m) => ({ default: m.StudyTimerScreen })));
+const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
 import { SplashScreen, isPWA } from './components/SplashScreen';
 import { OfflineBanner } from './components/OfflineBanner';
 import { PullToRefresh } from './components/PullToRefresh';
@@ -92,6 +100,9 @@ export default function App() {
             }} />
           )}
           <PullToRefresh>
+            {/* O fallback é vazio de propósito: a troca de rota é de milissegundos
+                num bundle local e um spinner que pisca é pior do que nada (§8.5). */}
+            <Suspense fallback={null}>
             <Routes>
               {/* sem login */}
               <Route path="/auth" element={<AuthScreen />} />
@@ -127,6 +138,7 @@ export default function App() {
               {/* N2: antes, uma URL errada dava tela branca sem nada no console. */}
               <Route path="*" element={<NotFoundScreen />} />
             </Routes>
+            </Suspense>
           </PullToRefresh>
         </div>
       </ToastHost>

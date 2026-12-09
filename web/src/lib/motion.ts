@@ -67,3 +67,22 @@ export const spring = {
 
 /** Limiar de 40% da largura para o swipe confirmar — §7.1. */
 export const SWIPE_THRESHOLD = 0.4;
+
+/**
+ * M5: trazer o campo focado para cima do teclado virtual.
+ *
+ * `interactive-widget=resizes-content` (em index.html) faz o navegador encolher a
+ * viewport quando o teclado sobe, mas não rola até o campo — num formulário longo
+ * dentro de uma folha, a pessoa digita atrás do teclado. Um `scrollIntoView` depois
+ * que o teclado terminou de animar resolve.
+ */
+export function keepFocusVisible(e: { target: EventTarget | null }): void {
+  const el = e.target as HTMLElement | null;
+  if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  window.setTimeout(() => {
+    el.scrollIntoView({
+      block: 'center',
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }, 320);
+}
