@@ -1,0 +1,31 @@
+/* ============================================================================
+   Weekly — fontes autohospedadas (V3)
+
+   Fontsource, não o CDN do Google: nenhuma requisição a terceiro (privacidade),
+   LCP previsível e sem FOUT dependendo de domínio alheio.
+
+   Pesos exatos do guia §4 — nada além disso:
+     Space Grotesk  500, 600      (display)
+     Inter          400, 500, 600 (corpo)
+     IBM Plex Mono  400, 500      (token, atalho de teclado)
+
+   Subsets `latin` + `latin-ext`: pt-BR precisa de ã õ ç, que estão no latin-ext.
+   Cada arquivo abaixo é um subset × peso, então o navegador baixa só o que usa.
+   ========================================================================= */
+
+@import '@fontsource/space-grotesk/latin-500.css';
+@import '@fontsource/space-grotesk/latin-600.css';
+@import '@fontsource/space-grotesk/latin-ext-500.css';
+@import '@fontsource/space-grotesk/latin-ext-600.css';
+
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-ext-400.css';
+@import '@fontsource/inter/latin-ext-500.css';
+@import '@fontsource/inter/latin-ext-600.css';
+
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-ext-400.css';
+@import '@fontsource/ibm-plex-mono/latin-ext-500.css';

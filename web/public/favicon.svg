@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <style>
+    .empty { stroke: #D5CFF5 }
+    .full  { stroke: #5B46E5 }
+    .coral { stroke: #E35B3C }
+    @media (prefers-color-scheme: dark) {
+      .empty { stroke: #3A3752 }
+      .full  { stroke: #8B79FF }
+      .coral { stroke: #FF8468 }
+    }
+  </style>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="full" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(-90.0000 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="full" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(-38.5714 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="full" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(12.8571 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="full" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(64.2857 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="coral" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(115.7143 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="empty" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(167.1429 24 24)"/>
+  <circle cx="24" cy="24" r="17.00" fill="none" class="empty" stroke-width="5.50" stroke-linecap="round" stroke-dasharray="6.35 106.81" transform="rotate(218.5714 24 24)"/>
+</svg>

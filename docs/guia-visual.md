@@ -194,6 +194,17 @@ de tema, é a única forma de o botão passar em contraste. Mesma lógica vale p
 
 > Os números acima são cálculo de projeto. **Verificar no build** com um checador (§11) antes de
 > fechar a Etapa — um par que reprovar troca de tom, não de regra.
+>
+> **Verificado em 09/12/2026** por `web/scripts/check-contrast.mjs`, 68 pares nos dois temas.
+> O escuro passou inteiro. O claro reprovou quatro pares e os tons foram trocados, exatamente
+> como a regra manda:
+>
+> | Token | Era | Virou | Por quê |
+> |---|---|---|---|
+> | `--text-faint` | `#767B8C` | `#646878` | 3,82:1 sobre `--bg`. É o par que o próprio §11.1 aponta como o que mais reprova |
+> | `--coral` | `#FF6B4A` | `#E35B3C` | 2,55:1 sobre `--bg`; o arco de hoje é ícone funcional e precisa de 3:1 |
+> | `--ring-today` (claro) | `#FF6B4A` | `#E35B3C` | acompanha o coral |
+> | `--cat-pessoal` | `#C98A09` | `#B07A07` | 2,61:1 sobre a `soft` dela |
 
 ### 2.4 O que muda por tema, além da cor
 
@@ -255,11 +266,26 @@ Um círculo partido em sete arcos. Construção exata:
 
 ```
 viewBox      0 0 48 48
-raio         17            (centro 24,24)
+raio         17            (centro 24,24)  → circunferência 106,81
 traço        5.5           stroke-linecap: round
-dasharray    11.8 95       (um arco por círculo, o resto some)
+dasharray    6.35 106.81   (um arco por círculo, o resto some)
 rotações     -90 + i * 51.4286   para i de 0 a 6
 ```
+
+> **Correção de 09/12/2026, feita ao renderizar o ícone em 512px.** Este guia dizia
+> `dasharray 11.8 95`. Está errado: com `stroke-linecap: round` cada ponta ganha meio
+> traço, então o arco desenhado mede `dash + traço`. Com 11,8 + 5,5 = 17,3 contra um
+> passo de 15,26, os sete arcos se tocam e o anel vira um círculo sólido de cores
+> diferentes. Em 28px passa despercebido; em 512px é gritante.
+>
+> A fórmula, usada igual no componente e no gerador de ícones:
+>
+> ```
+> dash = circunferência / arcos − traço × 1,62
+> ```
+>
+> O `1,62` é o traço das duas pontas (1,0) mais a fresta entre arcos (0,62 do traço).
+> Para 7 arcos de traço 5,5: 106,81/7 − 8,91 = **6,35**.
 
 Semântica dos arcos, e isso é o ponto da direção: **o logo e o medidor de progresso são o mesmo
 componente.** Arco cheio = dia cumprido, arco coral = hoje, arco vazio = ainda vem.

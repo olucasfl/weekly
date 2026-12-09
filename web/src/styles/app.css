@@ -1,0 +1,488 @@
+/* ============================================================================
+   Weekly — casca, navegação e layout. Guia §6.14, §8, §9, §10.
+
+   A única mudança ESTRUTURAL no responsivo é a nav de baixo virar header em
+   900px. Todo o resto é a mesma árvore de componentes em larguras diferentes.
+   ========================================================================= */
+
+/* ─── casca ───────────────────────────────────────────────────────────────── */
+
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* `100vh` no iOS inclui a barra de ferramentas que some ao rolar: a tela "pula".
+   `dvh` resolve; `-webkit-fill-available` cobre Safari antigo — §8.3 */
+@supports (-webkit-touch-callout: none) {
+  .shell { min-height: -webkit-fill-available; }
+}
+
+.shell__main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding-left: max(env(safe-area-inset-left), var(--sp-6));
+  padding-right: max(env(safe-area-inset-right), var(--sp-6));
+  /* a nav flutuante de baixo tem 62px + 30px de folga + safe area */
+  padding-bottom: calc(max(env(safe-area-inset-bottom), 30px) + 84px);
+}
+
+@media (min-width: 900px) {
+  .shell__main {
+    padding-left: max(env(safe-area-inset-left), var(--sp-8));
+    padding-right: max(env(safe-area-inset-right), var(--sp-8));
+    padding-bottom: var(--sp-10);
+  }
+}
+
+@media (min-width: 1200px) {
+  .shell__main {
+    padding-left: max(env(safe-area-inset-left), var(--sp-10));
+    padding-right: max(env(safe-area-inset-right), var(--sp-10));
+  }
+}
+
+/* tela sem nav (login, verificação de e-mail): centrada de ponta a ponta */
+.shell--bare .shell__main {
+  padding-bottom: var(--sp-10);
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* ─── cabeçalho da tela (celular) — §8.2 ──────────────────────────────────── */
+
+.screen-head {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-4);
+  /* sempre max() com um piso: em aparelho sem notch o env() é 0 e colaria na borda */
+  padding-top: max(env(safe-area-inset-top), 24px);
+  padding-bottom: var(--sp-5);
+  background: linear-gradient(var(--bg) 74%, transparent);
+}
+
+.screen-head__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.screen-head__eyebrow {
+  font-size: var(--fs-label);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.screen-head__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-display-xl);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.045em;
+  transform-origin: left center;
+}
+
+.screen-head__sub {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-body-s);
+  color: var(--text-dim);
+}
+
+.screen-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+/* O título encolhe no scroll com `scale`, nunca com `font-size` — §7.3 regra 2.
+   Scroll-driven só dentro de @supports: sem suporte, fica no estado inicial. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) and (max-width: 899px) {
+    .screen-head__title {
+      animation: head-shrink linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 120px;
+    }
+  }
+}
+
+@keyframes head-shrink { to { transform: scale(.56); } }
+
+/* ─── 6.14 Navegação — celular: barra flutuante ───────────────────────────── */
+
+.bottom-nav {
+  position: fixed;
+  left: 22px;
+  right: 22px;
+  bottom: max(env(safe-area-inset-bottom), 30px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  height: 62px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  padding-left: max(env(safe-area-inset-left), var(--sp-3));
+  padding-right: max(env(safe-area-inset-right), var(--sp-2));
+}
+
+[data-theme='dark'] .bottom-nav {
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line);
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: var(--touch);
+  height: var(--touch);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  transition: background var(--dur-base) var(--ease-inout),
+              color var(--dur-base) var(--ease-inout);
+}
+
+/* a aba ativa mostra ícone E rótulo; as outras só ícone — §6.14 */
+.nav-tab__label { display: none; }
+
+.nav-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.nav-tab.is-active .nav-tab__label { display: inline; }
+
+/* o botão de criar é um círculo dentro da própria barra, não um FAB solto */
+.nav-create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.nav-create:active { transform: scale(.93); }
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-create:hover { background: var(--accent-hover); }
+  .nav-tab:hover:not(.is-active) { color: var(--text); }
+}
+
+/* em telas estreitas o rótulo da aba ativa também sai: 5 abas + criar não cabem */
+@media (max-width: 380px) {
+  .nav-tab.is-active .nav-tab__label { display: none; }
+}
+
+/* ─── 6.14 Navegação — PC: header de 74px ─────────────────────────────────── */
+
+.top-nav { display: none; }
+
+@media (min-width: 900px) {
+  .bottom-nav { display: none; }
+
+  .top-nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-6);
+    height: 74px;
+    padding: 0 max(env(safe-area-inset-right), var(--sp-8)) 0 max(env(safe-area-inset-left), var(--sp-8));
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .top-nav__inner {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-6);
+    width: 100%;
+    max-width: var(--content-max);
+    margin: 0 auto;
+  }
+
+  .top-nav__links {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+  }
+
+  .top-nav .nav-tab {
+    height: 40px;
+    padding: 0 var(--sp-5);
+    font-size: var(--fs-body-s);
+  }
+
+  .top-nav .nav-tab__label { display: inline; }
+
+  .top-nav__search {
+    flex: 1;
+    max-width: 320px;
+    margin-left: auto;
+  }
+
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .search > svg {
+    position: absolute;
+    left: var(--sp-4);
+    color: var(--text-faint);
+    pointer-events: none;
+  }
+
+  .search > input {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 var(--sp-4) 0 var(--sp-10);
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .search > .kbd {
+    position: absolute;
+    right: var(--sp-3);
+    color: var(--text-faint);
+  }
+
+  /* o título não encolhe no PC: não há scroll de header lá */
+  .screen-head {
+    padding-top: var(--sp-9);
+    background: none;
+    position: static;
+  }
+}
+
+/* ─── grade da semana (PC) — §10.3 ────────────────────────────────────────── */
+
+.week-board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sp-5);
+}
+
+/* `minmax(0, 1fr)` nos 7 — sem o 0, um título longo estoura a coluna */
+@media (max-width: 1199px) {
+  .week-board {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(190px, 1fr);
+    grid-template-columns: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--sp-3);
+  }
+
+  .week-board > * { scroll-snap-align: start; }
+}
+
+.day-col {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-4);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .day-col {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.day-col.is-today {
+  box-shadow: var(--shadow-2);
+}
+
+[data-theme='dark'] .day-col.is-today {
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+}
+
+.day-col__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.day-col__abbr {
+  font-size: var(--fs-label);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.day-col__num {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-col.is-today .day-col__num,
+.day-col.is-today .day-col__abbr { color: var(--coral); }
+
+/* ─── layout de duas colunas no desktop (semana + painel do dia) ──────────── */
+
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-7);
+}
+
+@media (min-width: 1200px) {
+  .split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .split__main { flex: 1; min-width: 0; }
+
+  .split__aside {
+    flex: none;
+    width: 340px;
+    position: sticky;
+    top: 98px;
+  }
+}
+
+/* ─── seções e listas ─────────────────────────────────────────────────────── */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-7);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.section-head__title {
+  font-size: var(--fs-label);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.filter-row {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: var(--sp-1);
+  scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar { display: none; }
+
+/* ─── faixa de offline — §8.6: faixa, nunca modal ────────────────────────── */
+
+.offline-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  padding-top: calc(max(env(safe-area-inset-top), 0px) + var(--sp-3));
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  font-size: var(--fs-body-s);
+  font-weight: 500;
+}
+
+/* ─── splash do app (a animação do anel) — §3.5 ──────────────────────────── */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-6);
+  background: var(--bg);
+  animation: splash-out 300ms var(--ease-inout) 760ms both;
+}
+
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+
+/* ─── atalhos de teclado (painel do PC) — §9.1 ───────────────────────────── */
+
+.shortcuts {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-5);
+    padding: var(--sp-4) var(--sp-5);
+    border-radius: var(--r-lg);
+    background: var(--surface-sunk);
+    font-size: var(--fs-meta);
+    color: var(--text-dim);
+  }
+
+  .shortcuts__item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+}

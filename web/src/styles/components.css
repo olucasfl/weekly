@@ -1,0 +1,1044 @@
+/* ============================================================================
+   Weekly — os 15 componentes (V5). Guia §6.
+   Todos com todos os estados, nos dois temas, e nenhum lendo hex.
+   ========================================================================= */
+
+/* ─── 6.1 Botão ───────────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-6);
+  border-radius: var(--r-pill);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-inout),
+              color var(--dur-fast) var(--ease-inout),
+              box-shadow var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.btn > svg { flex: none; }
+
+/* `pressed` é :active e nunca :hover — §6.1 */
+.btn:active:not(:disabled) { transform: scale(.97); }
+
+.btn:disabled { cursor: not-allowed; transform: none; }
+
+/* loading TRAVA a largura e troca só o texto: zero reflow — §6.1 */
+.btn[aria-busy='true'] {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--primary:active:not(:disabled) { background: var(--accent-press); }
+
+.btn--primary:disabled {
+  background: var(--line-strong);
+  color: var(--text-faint);
+}
+
+.btn--primary[aria-busy='true'] { background: var(--accent-hover); }
+
+.btn--secondary {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+.btn--secondary:active:not(:disabled) { background: var(--surface-2); }
+
+.btn--secondary:disabled {
+  color: var(--text-faint);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.btn--secondary[aria-busy='true'] { background: var(--surface-2); }
+
+.btn--ghost {
+  background: transparent;
+  color: var(--accent);
+}
+
+.btn--ghost:active:not(:disabled) { background: var(--accent-soft); }
+
+.btn--ghost:disabled { color: var(--text-faint); }
+
+.btn--ghost[aria-busy='true'] { background: var(--accent-soft); }
+
+/* Destrutivo INVERTE no pressed: é o único botão que fica mais agressivo
+   conforme você se compromete — §6.1, e é intencional. */
+.btn--danger {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.btn--danger:active:not(:disabled) {
+  background: var(--err);
+  color: #fff;
+}
+
+.btn--danger:disabled {
+  background: var(--surface-2);
+  color: var(--text-faint);
+}
+
+.btn--danger[aria-busy='true'] { background: var(--err-soft); }
+
+/* hover só atrás de hover:hover — no celular ele fica colado depois do toque */
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:hover:not(:disabled)   { background: var(--accent-hover); }
+  .btn--secondary:hover:not(:disabled) { background: var(--surface-2); }
+  .btn--ghost:hover:not(:disabled)     { background: var(--accent-soft); }
+  .btn--danger:hover:not(:disabled)    { background: var(--err-soft); filter: brightness(.95); }
+}
+
+.btn--sm {
+  min-height: 38px;
+  padding: 0 var(--sp-5);
+  font-size: 13px;
+}
+
+.btn--block { width: 100%; }
+
+/* ícone solitário: desenho pequeno, área de 44 — §5 */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  transition: background var(--dur-fast) var(--ease-inout),
+              color var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.btn-icon:active { transform: scale(.92); }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-icon:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.btn-icon--danger { color: var(--err); }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-icon--danger:hover { background: var(--err-soft); }
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* tecla desenhada na interface — §9.1: atalho que ninguém descobre não existe */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* ─── 6.2 Campo ───────────────────────────────────────────────────────────── */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.field > label {
+  font-size: var(--fs-body-s);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: var(--field-h);
+  padding: 0 var(--sp-5);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-fast) var(--ease-inout);
+}
+
+.textarea {
+  padding: var(--sp-4) var(--sp-5);
+  line-height: 1.55;
+  min-height: calc(var(--field-h) + var(--sp-7));
+  /* cresce até 5 linhas e aí rola — §6.2 */
+  max-height: calc(5lh + var(--sp-8));
+  overflow-y: auto;
+}
+
+.input::placeholder,
+.textarea::placeholder { color: var(--text-faint); }
+
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Erro nunca é só a borda vermelha: tem mensagem. Quem não distingue a cor não
+   vê a borda — §6.2, §11.2 */
+.input[aria-invalid='true'],
+.select[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--err);
+}
+
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-body-s);
+  color: var(--err-ink);
+}
+
+.field-hint {
+  font-size: var(--fs-body-s);
+  color: var(--text-faint);
+}
+
+.select {
+  appearance: none;
+  padding-right: var(--sp-9);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
+@media (min-width: 900px) {
+  .input,
+  .select { min-height: var(--field-h-pc); }
+}
+
+/* ─── 6.3 Chip de filtro e pílula de repetição ────────────────────────────── */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 38px;
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--dur-fast) var(--ease-inout),
+              color var(--dur-fast) var(--ease-inout),
+              box-shadow var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.chip:active { transform: scale(.97); }
+
+.chip[aria-pressed='true'],
+.chip.is-on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover { background: var(--surface-2); }
+  .chip[aria-pressed='true']:hover { background: var(--accent-soft); }
+}
+
+.chip--lg { min-height: var(--control-h); }
+
+/* seleção única forte: a pílula ligada inverte por completo */
+.chip--strong[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+[data-theme='dark'] .chip--strong[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* etiqueta pequena, não clicável */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1.5;
+}
+
+.badge--warn { background: var(--warn-soft); color: var(--warn-ink); }
+.badge--err  { background: var(--err-soft);  color: var(--err-ink); }
+.badge--ok   { background: var(--ok-soft);   color: var(--ok-ink); }
+.badge--info { background: var(--info-soft); color: var(--info-ink); }
+
+/* ─── 6.4 Pílula de dia (faixa da semana) ─────────────────────────────────── */
+
+.day-strip {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.day-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 62px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text-dim);
+  box-shadow: var(--shadow-1);
+  transition: background var(--dur-fast) var(--ease-inout),
+              color var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+[data-theme='dark'] .day-pill { box-shadow: inset 0 0 0 1px var(--line); }
+
+.day-pill:active { transform: scale(.96); }
+
+.day-pill__abbr {
+  font-size: var(--fs-meta);
+  font-weight: 500;
+}
+
+.day-pill__num {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* o inverso total, que funciona nos dois temas sem caso especial — §6.4 */
+.day-pill.is-selected {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.day-pill.is-today:not(.is-selected) {
+  color: var(--coral);
+  box-shadow: var(--shadow-1), inset 0 0 0 1.5px var(--coral);
+}
+
+[data-theme='dark'] .day-pill.is-today:not(.is-selected) {
+  box-shadow: inset 0 0 0 1.5px var(--coral);
+}
+
+.day-pill__dots {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+}
+
+.day-pill__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .45;
+}
+
+/* ─── 6.5 Interruptor ─────────────────────────────────────────────────────── */
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  width: 50px;
+  height: 30px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  justify-content: flex-start;
+  transition: background var(--dur-base) var(--ease-inout),
+              justify-content var(--dur-base) var(--ease-inout);
+  flex: none;
+}
+
+.switch[aria-checked='true'],
+.switch[data-on='true'] {
+  background: var(--accent);
+  justify-content: flex-end;
+}
+
+.switch__knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+
+
+/* a linha inteira é clicável e tem 46px, mesmo que o trilho tenha 30 */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--sp-2) 0;
+  text-align: left;
+}
+
+.switch-row__label {
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.switch-row__hint {
+  font-size: var(--fs-body-s);
+  color: var(--text-faint);
+}
+
+/* ─── 6.6 Cartão de item ──────────────────────────────────────────────────── */
+
+.item {
+  container-type: inline-size;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding: 17px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  transition: opacity var(--dur-base) var(--ease-inout),
+              box-shadow var(--dur-base) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+[data-theme='dark'] .item {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.item__check {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  margin: -11px 0 -11px -6px;
+  border-radius: var(--r-pill);
+  color: var(--text-faint);
+}
+
+.item__box {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px currentColor;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--dur-base) var(--ease-out),
+              color var(--dur-base) var(--ease-out),
+              transform var(--dur-base) var(--ease-out);
+}
+
+.item__check[aria-pressed='true'] { color: var(--accent); }
+
+.item__check[aria-pressed='true'] .item__box {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.item__check:active .item__box { transform: scale(.88); }
+
+.item__body { flex: 1; min-width: 0; }
+
+.item__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  color: var(--text);
+}
+
+.item__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.item__actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+/* feito e pulado têm a MESMA opacidade; o risco e o chip fazem a diferença — §6.6 */
+.item.is-done,
+.item.is-skipped {
+  opacity: .62;
+  box-shadow: none;
+}
+
+[data-theme='dark'] .item.is-done,
+[data-theme='dark'] .item.is-skipped { background: var(--surface); }
+
+.item.is-done .item__title {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+
+.item.is-skipped .item__title { color: var(--text-faint); }
+
+.item__bar {
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+}
+
+/* media query decide o layout da página, container query decide o componente — §10.2 */
+@container (max-width: 200px) {
+  .item { padding: var(--sp-4) var(--sp-4); }
+  .item__meta--full { display: none; }
+}
+
+@container (min-width: 320px) {
+  .item__actions { display: flex; }
+}
+
+/* no celular as ações ficam sempre visíveis: hover não existe lá (M1) */
+@media (hover: none) {
+  .item__actions { display: flex; }
+}
+
+/* ─── cartão e painel genéricos ───────────────────────────────────────────── */
+
+.card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: var(--sp-6);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .card {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.card--flat {
+  box-shadow: none;
+}
+
+[data-theme='dark'] .card--flat {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.panel {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .panel {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+/* ─── 6.8 Folha de baixo ──────────────────────────────────────────────────── */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 60;
+  animation: scrim-in var(--dur-base) var(--ease-out) both;
+}
+
+@keyframes scrim-in { from { opacity: 0; } }
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  box-shadow: var(--shadow-3);
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+  animation: sheet-in var(--dur-sheet) var(--ease-out) both;
+}
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+.sheet__handle {
+  width: 40px;
+  height: 4px;
+  margin: 10px auto 2px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  flex: none;
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-6) var(--sp-3);
+  flex: none;
+}
+
+.sheet__title {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: var(--fs-display-m);
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+
+.sheet__body {
+  padding: var(--sp-2) var(--sp-6) var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet__foot {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  flex: none;
+}
+
+/* no PC a folha vira um painel centrado */
+@media (min-width: 900px) {
+  .sheet {
+    left: 50%;
+    bottom: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(560px, calc(100vw - 80px));
+    border-radius: var(--r-2xl);
+    animation: dialog-in var(--dur-base) var(--ease-out) both;
+  }
+
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translate(-50%, -46%) scale(.97); }
+  }
+
+  .sheet__handle { display: none; }
+}
+
+/* ─── 6.9 Toast ───────────────────────────────────────────────────────────── */
+
+.toast-slot {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(env(safe-area-inset-bottom), 30px) + 84px);
+  transform: translateX(-50%);
+  z-index: 80;
+  width: min(440px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-lg);
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+  animation: toast-in 280ms var(--ease-out) both;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(.96); }
+}
+
+.toast__icon { flex: none; color: var(--accent); }
+.toast--err .toast__icon { color: var(--err); }
+
+.toast__text { flex: 1; font-size: var(--fs-body-s); }
+
+.toast__action {
+  flex: none;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-sm);
+  color: var(--toast-link);
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .toast-slot { bottom: 28px; }
+}
+
+/* ─── 6.10 Esqueleto ──────────────────────────────────────────────────────── */
+
+/* Pulso de opacidade, nunca brilho atravessando: shimmer é a assinatura visual de
+   app genérico e, no escuro, pisca — §6.10 */
+.skeleton {
+  background: var(--skeleton);
+  border-radius: var(--r-sm);
+  animation: skeleton-pulse 1600ms ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: var(--skeleton-min); }
+}
+
+/* o esqueleto tem a altura EXATA do conteúdo real — §6.10 */
+.sk-title { height: 17px; }
+.sk-meta  { height: 12px; }
+.sk-line  { height: 15px; }
+
+/* ─── 6.11 Estado vazio ───────────────────────────────────────────────────── */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-10) var(--sp-6);
+  text-align: center;
+}
+
+.empty__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-display-m);
+  font-weight: 600;
+  letter-spacing: -.03em;
+}
+
+.empty__text {
+  font-size: var(--fs-body-s);
+  color: var(--text-dim);
+  max-width: 34ch;
+}
+
+/* ─── 6.12 Diálogo de apagar ──────────────────────────────────────────────── */
+
+.scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.scope-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease-inout),
+              transform var(--dur-press) var(--ease-out);
+}
+
+.scope-option:active { transform: scale(.98); }
+
+.scope-option__label {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.scope-option__hint {
+  font-size: var(--fs-body-s);
+  color: var(--text-dim);
+}
+
+.scope-option--danger {
+  background: var(--err-soft);
+  color: var(--err-ink);
+}
+
+.scope-option--danger .scope-option__hint { color: var(--err-ink); opacity: .8; }
+
+@media (hover: hover) and (pointer: fine) {
+  .scope-option:hover { background: var(--line-strong); }
+  .scope-option--danger:hover { background: var(--err-soft); filter: brightness(.96); }
+}
+
+/* ─── 6.13 Abas e segmentos ───────────────────────────────────────────────── */
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+[data-theme='dark'] .seg {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+.seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-pill);
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease-inout),
+              color var(--dur-fast) var(--ease-inout);
+}
+
+.seg-tab[aria-selected='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+[data-theme='dark'] .seg-tab[aria-selected='true'] {
+  background: var(--surface-sunk);
+  color: var(--text);
+}
+
+.seg-tab__count {
+  padding: 0 5px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .seg-tab:hover:not([aria-selected='true']) { color: var(--text); }
+}
+
+/* ─── 6.15 Faixa de sequência ─────────────────────────────────────────────── */
+
+.streak {
+  display: flex;
+  gap: 3px;
+}
+
+.streak__cell {
+  width: 11px;
+  height: 11px;
+  border-radius: var(--r-sm);
+  background: var(--line-strong);
+}
+
+.streak__cell--done { background: var(--accent); }
+.streak__cell--skip { background: var(--ring-skip); }
+
+/* ─── menu / popover (elevação 2) ─────────────────────────────────────────── */
+
+.menu {
+  min-width: 200px;
+  padding: var(--sp-2);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  z-index: 70;
+}
+
+[data-theme='dark'] .menu {
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2), inset 0 0 0 1px var(--line);
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-size: var(--fs-body);
+  text-align: left;
+}
+
+.menu__item--danger { color: var(--err); }
+
+@media (hover: hover) and (pointer: fine) {
+  .menu__item:hover { background: var(--surface-2); }
+  [data-theme='dark'] .menu__item:hover { background: var(--surface); }
+  .menu__item--danger:hover { background: var(--err-soft); }
+}
+
+.menu__sep {
+  height: 1px;
+  margin: var(--sp-2) var(--sp-3);
+  background: var(--line);
+}
+
+/* ─── barra de progresso linear ───────────────────────────────────────────── */
+
+.meter {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-sunk);
+  overflow: hidden;
+}
+
+.meter__fill {
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: width var(--dur-ring) var(--ease-out);
+}
+
+/* ─── 6.7 WeekRing — a marca e o medidor são o mesmo componente ───────────── */
+
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.lockup__word {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -.045em;
+  color: var(--wordmark);
+  line-height: 1;
+}
+
+/* o dia que fechou em 100%: gira 360° em 700ms — §7.1 */
+.ring--spin {
+  animation: ring-spin 700ms var(--ease-out) both;
+}
+
+@keyframes ring-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+/* No ESCURO o anel completo ganha um brilho violeta por 300ms e sai — §7.2.
+   Violeta saturado sobre fundo escuro lê mais chapado; o brilho devolve o volume.
+   No claro, não existe. */
+[data-theme='dark'] .ring--spin {
+  animation: ring-spin 700ms var(--ease-out) both,
+             ring-glow 300ms var(--ease-out) 400ms both;
+}
+
+@keyframes ring-glow {
+  0%   { filter: drop-shadow(0 0 0 transparent); }
+  40%  { filter: drop-shadow(0 0 12px var(--accent)); }
+  100% { filter: drop-shadow(0 0 0 transparent); }
+}
+
+/* hero do dia: o anel grande com o número no meio */
+.ring-hero {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.ring-hero__value {
+  position: absolute;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* a splash: os 7 arcos entram em sentido horário, 60ms entre cada — §3.5 */
+.ring--enter circle {
+  animation: arc-in 420ms var(--ease-out) both;
+}
+
+.ring--enter circle:nth-child(1) { animation-delay: 0ms; }
+.ring--enter circle:nth-child(2) { animation-delay: 60ms; }
+.ring--enter circle:nth-child(3) { animation-delay: 120ms; }
+.ring--enter circle:nth-child(4) { animation-delay: 180ms; }
+.ring--enter circle:nth-child(5) { animation-delay: 240ms; }
+.ring--enter circle:nth-child(6) { animation-delay: 300ms; }
+.ring--enter circle:nth-child(7) { animation-delay: 360ms; }
+
+@keyframes arc-in {
+  from { opacity: 0; transform: scale(.6); transform-origin: center; }
+}

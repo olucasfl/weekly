@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#5B46E5"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(-90.0000 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(-38.5714 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(12.8571 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(64.2857 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#E35B3C" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(115.7143 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF59" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(167.1429 256 256)"/>
+  <circle cx="256" cy="256" r="158.72" fill="none" stroke="#FFFFFF59" stroke-width="51.35" stroke-linecap="round" stroke-dasharray="59.28 997.27" transform="rotate(218.5714 256 256)"/>
+</svg>

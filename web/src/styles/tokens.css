@@ -1,0 +1,220 @@
+/* ============================================================================
+   Weekly — tokens (V1)
+   Direção B, "Editorial". Fonte de verdade: docs/guia-visual.md §2, §4, §5, §10.
+
+   Regra de revisão: nenhum componente lê hex. Um hex literal num .css de
+   componente ou num .tsx quebra um dos dois temas por definição.
+   ========================================================================= */
+
+/* ─── tema claro (padrão) ─────────────────────────────────────────────────── */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* superfícies — sobem com sombra */
+  --bg:            #F4F3F8;
+  --surface:       #FFFFFF;
+  --surface-2:     #ECEAF4;
+  --surface-sunk:  #E7E5F0;
+
+  /* linhas */
+  --line:          #E7E5F0;
+  --line-strong:   #DEDCEA;
+
+  /* texto */
+  --text:          #15161C;
+  --text-dim:      #585C6B;
+  /* #767B8C dava 3,82:1 sobre --bg e reprovava: este é o par que mais falha e o
+     guia §11.1 não abre exceção para rótulo de 11px. Verificado pelo
+     scripts/check-contrast.mjs sobre bg, surface E surface-2. */
+  --text-faint:    #646878;
+
+  /* acento */
+  --accent:        #5B46E5;
+  --accent-hover:  #4A35C9;
+  --accent-press:  #3E2BAD;
+  --accent-soft:   #EDE9FE;
+  --accent-ink:    #44349E;  /* texto sobre --accent-soft */
+  --on-accent:     #FFFFFF;  /* texto sobre --accent */
+  /* #FF6B4A dava 2,55:1 sobre --bg; o arco de hoje é ícone funcional e precisa de
+     3:1. Este tom mantém o coral e passa com folga (3,26:1). */
+  --coral:         #E35B3C;
+
+  /* semântica */
+  --ok:        #0E9A86;  --ok-soft:   #DCF5F0;  --ok-ink:   #0A6F62;
+  --warn:      #9A6A06;  --warn-soft: #FDF0D5;  --warn-ink: #7A5405;
+  --err:       #C73F23;  --err-soft:  #FFEDE8;  --err-ink:  #A93317;
+  --info:      #44349E;  --info-soft: #EDE9FE;  --info-ink: #2E2370;
+
+  /* categorias semeadas */
+  --cat-saude:    #0E9A86;  --cat-saude-soft:    #DCF5F0;
+  --cat-trabalho: #5B46E5;  --cat-trabalho-soft: #EDE9FE;
+  /* #C98A09 sobre a soft dava 2,61:1 */
+  --cat-pessoal:  #B07A07;  --cat-pessoal-soft:  #FDF0D5;
+  --cat-casa:     #C73F23;  --cat-casa-soft:     #FFEDE8;
+
+  /* elevação por sombra */
+  --shadow-1: 0 1px 2px rgba(21, 22, 28, .04), 0 6px 18px rgba(21, 22, 28, .05);
+  --shadow-2: 0 2px 6px rgba(21, 22, 28, .06), 0 14px 32px rgba(21, 22, 28, .12);
+  --shadow-3: 0 -16px 48px rgba(21, 22, 28, .22);
+
+  /* marca */
+  --ring-empty: #E3DFF9;
+  --ring-full:  #5B46E5;
+  --ring-today: #E35B3C;
+  --ring-skip:  #C4BCEC;
+  --wordmark:   #15161C;
+
+  /* esqueleto de carregamento */
+  --skeleton:     #E4E1EF;
+  --skeleton-min: .45;
+
+  /* toast — sempre contrasta com a página */
+  --toast-bg:   #15161C;
+  --toast-text: #FFFFFF;
+  --toast-link: #A396FF;
+
+  /* véu atrás de folha e modal */
+  --scrim: rgba(0, 0, 0, .35);
+
+  --focus: #5B46E5;
+}
+
+/* ─── tema escuro ─────────────────────────────────────────────────────────── */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* superfícies — sobem ficando MAIS CLARAS, não com sombra */
+  --bg:            #121119;
+  --surface:       #1A1925;
+  --surface-2:     #232231;
+  --surface-sunk:  #0E0D14;
+
+  --line:          #2A2939;
+  --line-strong:   #3A3850;
+
+  --text:          #E9E7F2;
+  --text-dim:      #A6A3BA;
+  --text-faint:    #8B88A2;
+
+  /* o acento CLAREIA e o texto sobre ele ESCURECE — §2.3 */
+  --accent:        #8B79FF;
+  --accent-hover:  #9D8DFF;
+  --accent-press:  #7C68F0;
+  --accent-soft:   #241F3D;
+  --accent-ink:    #B9ADFF;
+  --on-accent:     #1A1330;
+  --coral:         #FF8468;
+
+  --ok:        #3FD1B8;  --ok-soft:   #0F2E29;  --ok-ink:   #6FE0CC;
+  --warn:      #E8B33F;  --warn-soft: #302612;  --warn-ink: #F2C96F;
+  --err:       #FF8468;  --err-soft:  #351A14;  --err-ink:  #FFA592;
+  --info:      #A396FF;  --info-soft: #241F3D;  --info-ink: #C3BAFF;
+
+  --cat-saude:    #3FD1B8;  --cat-saude-soft:    #0F2E29;
+  --cat-trabalho: #8B79FF;  --cat-trabalho-soft: #241F3D;
+  --cat-pessoal:  #E8B33F;  --cat-pessoal-soft:  #302612;
+  --cat-casa:     #FF8468;  --cat-casa-soft:     #351A14;
+
+  /* sombra quase não existe no escuro: elevação é --surface-2 + --line */
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, .45);
+  --shadow-3: 0 -16px 48px rgba(0, 0, 0, .6);
+
+  --ring-empty: #3A3752;
+  --ring-full:  #8B79FF;
+  --ring-today: #FF8468;
+  --ring-skip:  #5A4F8C;
+  --wordmark:   #FFFFFF;
+
+  --skeleton:     #232231;
+  --skeleton-min: .62;  /* amplitude menor: no escuro o pulso incomoda mais */
+
+  --toast-bg:   #2A2939;
+  --toast-text: #F2F0FA;
+  --toast-link: #B9ADFF;
+
+  --scrim: rgba(0, 0, 0, .6);
+
+  --focus: #8B79FF;
+}
+
+/* ─── escalas (não mudam com o tema) ──────────────────────────────────────── */
+:root {
+  /* tipografia — §4 */
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-body:    'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono:    'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* fluido só no display; corpo é fixo e escala pelo rem do usuário */
+  --fs-display-xl: clamp(34px, 3.4vw + 20px, 50px);
+  --fs-display-l:  clamp(21px, 1.0vw + 17px, 25px);
+  --fs-display-m:  19px;
+  --fs-title:      17px;
+  --fs-body:       15px;
+  --fs-body-s:     13.5px;
+  --fs-meta:       12.5px;
+  --fs-label:      11px;
+  --fs-mono:       11.5px;
+  /* input nunca abaixo de 16px: o Safari do iPhone dá zoom no foco — §4, §8 */
+  --fs-field:      16px;
+
+  /* espaço — base 4, passos permitidos. Fora da lista, não entra. §5 */
+  --sp-1:  4px;
+  --sp-2:  7px;
+  --sp-3:  9px;
+  --sp-4:  11px;
+  --sp-5:  14px;
+  --sp-6:  18px;
+  --sp-7:  22px;
+  --sp-8:  26px;
+  --sp-9:  32px;
+  --sp-10: 40px;
+  --sp-11: 56px;
+
+  /* raio — §5 */
+  --r-sm:   7px;
+  --r-md:   13px;
+  --r-lg:   18px;
+  --r-xl:   22px;
+  --r-2xl:  28px;
+  --r-pill: 999px;
+
+  /* toque — §5: controle 46px de altura, acerto 44×44 */
+  --touch:       44px;
+  --control-h:   46px;
+  --field-h:     54px;  /* celular */
+  --field-h-pc:  46px;
+
+  /* medida — §9.4 */
+  --content-max: 1680px;
+  --read-max:    72ch;
+
+  /* motion — §7 */
+  --dur-press:  90ms;
+  --dur-fast:   160ms;
+  --dur-base:   220ms;
+  --dur-screen: 320ms;
+  --dur-sheet:  380ms;
+  --dur-theme:  260ms;
+  --dur-ring:   560ms;
+  --ease-out:   cubic-bezier(.22, 1, .36, 1);
+  --ease-inout: cubic-bezier(.4, 0, .2, 1);
+
+  /* pontos de quebra, só para documentação — media query não lê var() */
+  --bp-sm:  600px;
+  --bp-md:  900px;
+  --bp-lg:  1200px;
+  --bp-xl:  1600px;
+}
+
+/* ─── prefers-contrast: more — §11.4 ─────────────────────────────────────── */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='light'],
+  [data-theme='dark'] {
+    --line: var(--line-strong);
+    --text-dim: var(--text);
+    --text-faint: var(--text-dim);
+  }
+}
