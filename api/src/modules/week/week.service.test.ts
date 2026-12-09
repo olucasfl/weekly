@@ -331,13 +331,33 @@ describe('semana começando no domingo', () => {
 });
 
 describe('completions', () => {
-  it('ocorrência pulada sai da semana', async () => {
+  /*
+   * F8 mudou esta regra de propósito, e este teste mudou com ela.
+   *
+   * Antes a ocorrência pulada era FILTRADA FORA da semana. Sumir, porém, é
+   * indistinguível de nunca ter caído naquele dia: a pessoa olhava a quarta
+   * vazia sem saber se tinha pulado a academia ou se a rotina não ocorria ali.
+   *
+   * Agora ela fica, com `skipped: true`, e a UI mostra o chip "pulei". Quem
+   * conta progresso (o dashboard) é que a ignora — lá ela continua fora do
+   * denominador, porque pular é uma decisão, não uma falha.
+   */
+  it('ocorrência pulada CONTINUA na semana, marcada como pulada', async () => {
     completions = [{ taskId: '1', date: '2026-06-10', done: false, skipped: true }];
-    const dates = await datesOf(
+    const items = await getWeekOccurrences(
+      'user-1',
       [task({ id: '1', weekdays: [1, 3], recurrenceType: 'weekly' })],
       WEEK, TODAY,
     );
-    expect(dates).toEqual(['2026-06-08']);
+
+    expect(items.map((i) => i.date)).toEqual(['2026-06-08', '2026-06-10']);
+
+    const pulada = items.find((i) => i.date === '2026-06-10')!;
+    expect(pulada.skipped).toBe(true);
+    expect(pulada.done).toBe(false);
+
+    // A que não foi tocada não vem marcada como pulada.
+    expect(items.find((i) => i.date === '2026-06-08')!.skipped).toBe(false);
   });
 
   it('ocorrência feita volta com done: true', async () => {
