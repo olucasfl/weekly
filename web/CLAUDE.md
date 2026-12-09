@@ -3,10 +3,17 @@
 Spec do frontend. Deploy independente do backend (Vercel) — este pacote só fala com a API via
 `VITE_API_URL`. Para o domínio (modelo de dados, motor de recorrência), ver [`../CLAUDE.md`](../CLAUDE.md).
 
+> Reescrito em 09/12/2026, ao fim da refatoração de [`../docs/refatoracao-2026.md`](../docs/refatoracao-2026.md).
+> O desenho visual vive em [`../docs/guia-visual.md`](../docs/guia-visual.md) e é a fonte de verdade
+> de tokens, componentes e movimento — **não duplique regra de design aqui**.
+
 ## 1. Stack
 
-React 18 + TypeScript + Vite + React Router 6 + TanStack Query 5 + Zustand + react-hook-form + Zod
+React 18 + TypeScript + Vite + React Router 6 + TanStack Query 5 + Zustand + Zod
 + `vite-plugin-pwa` (estratégia `injectManifest`, service worker próprio em `src/sw.ts`).
+
+CSS é **puro, sem framework**. Cinco folhas em `src/styles/`, importadas em `index.css` nesta ordem:
+`tokens.css` → `base.css` → `components.css` → `carryover.css` → `motion.css`.
 
 | Comando (rodar dentro de `web/`) | Faz |
 |---|---|
@@ -15,78 +22,112 @@ React 18 + TypeScript + Vite + React Router 6 + TanStack Query 5 + Zustand + rea
 | `npm run preview` | serve o build local |
 | `npm run lint` | eslint |
 
-Sem testes automatizados hoje (só `@playwright/test` como devDependency, sem specs escritos).
+Sem testes automatizados aqui — a rede de proteção do projeto está no `api/` (145 testes, cobrindo
+datas, motor de recorrência, job de push, `.ics` e contrato das rotas).
 
 ## 2. Estrutura
 
 ```
 src/
-  App.tsx            # rotas (ver §3) + ProtectedRoute (redireciona p/ /auth sem user)
-  main.tsx           # bootstrap, registra sw
-  sw.ts              # service worker custom (push, cache via injectManifest)
-  store/             # auth.ts (zustand: user/token/refreshToken), theme.ts
-  lib/                # api.ts (client fetch único), date.ts, constants.ts
-  hooks/              # useOnlineStatus.ts
-  components/         # BottomNav, ErrorBoundary, Logo, OfflineBanner, PullToRefresh, Skeleton, SplashScreen
-  features/<nome>/    # 1 pasta por tela, componente principal `<Nome>Screen.tsx`
+  App.tsx            # rotas (§3), ProtectedRoute, shell, PullToRefresh seletivo
+  main.tsx           # bootstrap, registra o sw, atualização sem perder formulário
+  sw.ts              # service worker (push com `url`, cache de API por host)
+  store/             # auth.ts (zustand; clearSession limpa o cache do sw), theme.ts
+  lib/
+    api.ts           # client fetch único + fila offline de marcações
+    outbox.ts        # a fila (P4): só marcações, dedupe por (item, dia)
+    hooks.ts         # TODA query e mutação do app (§4)
+    queryKeys.ts     # as chaves e os grupos de invalidação
+    types.ts         # Occurrence, Item, Goal, Integration, ItemDraft…
+    date.ts          # ISO local; nunca `toISOString()` para data do usuário
+    swipe.ts         # gesto de arrastar cartão (M3)
+    motion.ts        # tap(), keepFocusVisible()
+    naturalInput.ts  # "academia seg e qua 7h" → rascunho de item
+  components/        # AppNav, Sheet, ScopeDialog, Toast, WeekRing, ui.tsx, …
+  features/<nome>/   # 1 pasta por tela
 ```
+
+`features/`: `week`, `agenda`, `goals`, `progress`, `profile`, `items` (o formulário único),
+`integrations`, `auth`, `study-timer`.
 
 ## 3. Rotas (`App.tsx`)
 
-| Path | Screen | Protegida |
-|---|---|---|
-| `/auth` | AuthScreen | não |
-| `/verificar-email` | VerifyEmailScreen | não |
-| `/verificar-troca-email` | VerifyEmailChangeScreen | não |
-| `/esqueci-senha` | ForgotPasswordScreen | não |
-| `/redefinir-senha` | ResetPasswordScreen | não |
-| `/` | WeekScreen (sub-views: TimeGridView, MonthView) | sim |
-| `/rotinas` | TasksScreen | sim |
-| `/eventos` | EventsScreen | sim |
-| `/metas` | GoalsScreen | sim |
-| `/progresso` | ProgressScreen | sim |
-| `/perfil` | ProfileScreen | sim |
+Rota é estado: a tela lê o dia, a semana e o mês da URL, não de `useState`. Voltar funciona,
+recarregar não perde o lugar, e dá para mandar link de um dia.
 
-`ProtectedRoute` lê `useAuthStore` e redireciona pra `/auth` sem `user`; também sincroniza timezone
-de push (`PATCH /push/timezone`) quando há subscription ativa.
+| Path | Tela | Protegida |
+|---|---|---|
+| `/auth`, `/verificar-email`, `/verificar-troca-email`, `/esqueci-senha`, `/redefinir-senha` | fluxos de conta | não |
+| `/` | WeekScreen (hoje) | sim |
+| `/dia/:date` | WeekScreen num dia — **destino do clique na notificação** | sim |
+| `/semana/:weekStart` | WeekScreen numa semana | sim |
+| `/mes/:ym`, `/mes` | WeekScreen em visão de mês | sim |
+| `/agenda` | AgendaScreen — rotinas **e** eventos, com busca e filtro | sim |
+| `/rotinas`, `/eventos` | redirecionam para `/agenda` (links antigos) | sim |
+| `/metas` | GoalsScreen | sim |
+| `/progresso` | ProgressScreen (streak global, 8 semanas, por categoria, **por rotina**) | sim |
+| `/perfil` | ProfileScreen (conta, tema, notificações, **Integrações**) | sim |
+| `/novo` | WeekScreen com o formulário aberto | sim |
+| `/foco`, `/foco/historico` | cronômetro de estudo (liberado por usuário) | sim |
+| `*` | NotFoundScreen | — |
+
+`ProtectedRoute` manda para `/auth` com `state.from`, e volta para lá depois do login. Também
+sincroniza o fuso do push (`PATCH /push/timezone`).
+
+Navegação: **5 abas** — Semana, Agenda, Metas, Progresso, Perfil. No celular é `.bottom-nav` com um
+botão central de criar; no PC, `.top-nav`.
 
 ## 4. Estado e dados
 
-- **Client-side**: `store/auth.ts` (Zustand — `user`, `token`, `refreshToken`, persistido), `store/theme.ts`.
-- **Server-side**: TanStack Query em cada `*Screen.tsx` (sem client de query centralizado além do `QueryClientProvider` em `main.tsx`); sem cache/normalização própria além do que o React Query oferece.
-- **Formulários**: react-hook-form + Zod (schemas locais ou de `@shared/schemas` quando aplicável — hoje nenhuma tela importa `@shared` de fato, embora o alias exista no `tsconfig.json`).
+- **Client-side**: `store/auth.ts` (persistido) e `store/theme.ts`.
+- **Server-side**: TanStack Query. **Toda** query e mutação mora em `lib/hooks.ts` — nenhuma tela
+  chama `useQuery` com chave escrita à mão. As chaves vêm de `lib/queryKeys.ts`, e a invalidação
+  sempre de um grupo (`invalidationGroups.itemChanged()`, `…categoryChanged()`,
+  `…integrationChanged()`), nunca de um `invalidateQueries` solto.
+- **Formulários**: um só — `features/items/ItemForm.tsx`, para rotina e evento, criar e editar.
+  Campo a mais aparece conforme a escolha de recorrência; o resto fica fora do caminho.
+  `parseNaturalInput` preenche os campos visíveis a partir de uma frase.
 
 ## 5. `lib/api.ts` — client HTTP
 
-Único ponto de chamada à API (`fetch` puro, sem axios). Regras:
-- injeta `Authorization: Bearer <token>` automaticamente;
-- em `401` (fora de rotas `/auth/*`), tenta `POST /auth/refresh` uma única vez em voo (single-flight
-  via `_refreshing`) e repete a requisição original; se falhar, chama `onUnauthorized` (logout) e
-  lança `Error('Sessão expirada')`;
-- bloqueia mutações (`method !== 'GET'`) quando `navigator.onLine === false`;
-- erros da API viram `Error(message)` com `.code` opcional (do corpo `{message, code}`).
-
-`configureApi(...)` é chamado uma vez (provavelmente em `main.tsx`/`App.tsx`) pra injetar os getters/setters do `store/auth`.
+Único ponto de chamada à API (`fetch` puro). Regras:
+- injeta `Authorization: Bearer <token>`;
+- em `401` fora de `/auth/*`, tenta `POST /auth/refresh` **uma vez em voo** (single-flight) e repete
+  a requisição; falhando, chama `onUnauthorized` (logout);
+- **offline**: `PUT /completions` vai para a fila de `lib/outbox.ts` e sobe quando a rede volta
+  (`flushOutbox`, chamado pelo `OfflineBanner`). Qualquer outra mutação continua recusando — marcar
+  é idempotente, criar não é;
+- erros viram `Error(message)` com `.code` opcional, do corpo `{message, code}`.
 
 ## 6. PWA / Push
 
-`vite-plugin-pwa` com `strategies: 'injectManifest'` usa `src/sw.ts` como base e injeta o manifest de
-cache. Ícones em `public/weekly-{180,192,512}.png`. Push: `GET /push/public-key` → `subscribe` via
-`PushManager` → `POST /push/subscribe`; permissão só é checada (`Notification.permission`), nunca
-pedida automaticamente fora de ação do usuário.
+`injectManifest` sobre `src/sw.ts`. O cache de API casa por **host** (de `VITE_API_URL`), não por
+string literal. A notificação traz `url` no payload e o clique abre `/dia/<data>` na aba já aberta,
+em vez de sempre a raiz. Sair da conta apaga o cache `api-cache`.
+
+Atualização de versão **não recarrega por cima de formulário aberto**: espera não haver folha, modal
+nem campo preenchido.
 
 ## 7. Convenções
 
 - UI e rotas em pt-BR.
-- Datas como `string` ISO (`YYYY-MM-DD`) ponta a ponta, formatação em `lib/date.ts`/`lib/constants.ts`.
+- Datas como `string` ISO (`YYYY-MM-DD`) ponta a ponta. `lib/date.ts` é o único lugar que converte;
+  `new Date().toISOString()` é UTC e no Brasil vira amanhã depois das 21h.
 - 1 arquivo por tela em `features/`, sem index barrel.
 - Ícones: `lucide-react`.
+- **Todo token de CSS usado tem de existir em `tokens.css`.** Em `color-mix()`, um token inexistente
+  torna a declaração inválida e o navegador a descarta calado — já custou um mapa de calor em que
+  dois dos três estados saíam transparentes.
 
 ## 8. Env vars (`web/.env`, ver `.env.example`)
 
-`VITE_API_URL` — URL base da API publicada (sem barra final). Único ponto de acoplamento com o backend.
+`VITE_API_URL` — URL base da API publicada, sem barra final. Único acoplamento com o backend; o
+service worker também deriva dela o host que ele põe em cache.
 
 ## 9. Deploy
 
-Vercel (`vercel.json` faz rewrite de tudo pra `/index.html` — SPA). Build command `npm run build`,
-output `dist/`. Definir `VITE_API_URL` nas env vars do projeto Vercel apontando pro backend publicado.
+Vercel (`vercel.json` reescreve tudo para `/index.html` — SPA). Build `npm run build`, output
+`dist/`. Definir `VITE_API_URL` nas env vars do projeto.
+
+As rotas são lazy (`React.lazy`), exceto a WeekScreen — ela é a `start_url` do PWA e o destino do
+clique na notificação, então carregar sob demanda custaria um branco justo onde não pode haver.

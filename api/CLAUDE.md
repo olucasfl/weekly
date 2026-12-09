@@ -1,7 +1,10 @@
 # Weekly API — Spec
 
 Spec do backend. Deploy independente do front (Render/Railway/Fly) — este pacote não sabe nada
-de UI. Para o domínio compartilhado (modelo de dados, motor de recorrência), ver [`../CLAUDE.md`](../CLAUDE.md).
+de UI. Para o domínio compartilhado (modelo de dados, motor de recorrência), ver
+[`../CLAUDE.md`](../CLAUDE.md).
+
+> Reescrito em 09/12/2026, ao fim da refatoração de [`../docs/refatoracao-2026.md`](../docs/refatoracao-2026.md).
 
 ## 1. Stack
 
@@ -12,61 +15,156 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — hoje só `src/modules/week/week.service.test.ts`, cobre o motor de recorrência |
+| `npm test` | vitest — **145 testes** (ver §8) |
 | `npm run lint` | eslint |
 
 ## 2. Estrutura
 
 ```
 src/
-  app.ts            # monta Fastify, plugins, auth hook, prefixos de rota, error handler, /health
-  server.ts         # start (lê env.PORT/HOST)
-  env.ts             # schema Zod das env vars (ver seção 5)
-  lib/               # auth.ts (JWT sign/verify), prisma.ts (client singleton), email.ts (Brevo)
-  plugins/           # authenticate.ts
-  jobs/              # notifications.ts (lembretes/push agendados)
-  modules/<nome>/    # <nome>.routes.ts (HTTP) + <nome>.service.ts (regra de negócio + Prisma)
+  app.ts             # Fastify, plugins, hook de auth, error handler, prefixos, /health
+  server.ts          # start (env.PORT/HOST) + startNotificationJob()
+  env.ts             # schema Zod das env vars (§5)
+  types/fastify.d.ts # declara request.user
+  lib/
+    auth.ts          # assinar/verificar JWT
+    prisma.ts        # client singleton
+    email.ts         # Brevo
+    routes.ts        # requireUser(), idParam, isoDate, notFound()  ← usado por toda rota
+    zodError.ts      # reconhece erro de validação POR FORMA e vira frase
+  jobs/
+    notifications.ts # lembretes/push agendados — mudanças aqui só ADITIVAS
+  modules/<nome>/
+    <nome>.routes.ts   # HTTP: schema declarado + handler fino
+    <nome>.service.ts  # regra de negócio + Prisma
 ```
 
-Padrão de módulo: rota nunca chama `prisma` direto — sempre via `*.service.ts`. Módulos: `auth`, `categories`, `tasks`, `week`, `completions`, `dashboard`, `push`, `notes`, `goals`.
+Padrão: rota nunca chama `prisma` direto — sempre via `*.service.ts`. Módulos: `auth`, `categories`,
+`tasks`, `week`, `completions`, `dashboard`, `push`, `notes`, `goals`, `study-timer`,
+`integrations`.
+
+### Como uma rota se parece
+
+Toda rota **declara `schema`**; nada de `algumSchema.parse(request.body)` dentro de `try/catch`.
+O Fastify valida antes do handler, `request.body` chega tipado, e o erro vira 400 num lugar só.
+
+```ts
+app.patch('/:id', {
+  schema: { params: idParam, body: goalBody.partial() },
+}, async (request, reply) => {
+  const userId = requireUser(request, reply);
+  if (!userId) return reply;
+  return updateGoal(userId, request.params.id, request.body);
+});
+```
+
+Recurso que não é do usuário: o **service** lança `notFound(...)`, e o código sai de um lugar só.
+
+⚠️ **O error handler é registrado ANTES das rotas** (`app.ts`). Cada `app.register` cria um contexto
+encapsulado que captura o handler vigente naquele instante — registrado depois, ele fica só na raiz
+e nenhuma rota o usa. Isso já aconteceu, e o `ZodError` inteiro ia em JSON para a tela.
 
 ## 3. Auth
 
 JWT access (curto) + refresh (`POST /auth/refresh`). Hook global em `app.ts` exige
-`Authorization: Bearer <token>` em toda rota, exceto `PUBLIC_PATHS`: `/auth/login`, `/auth/register`,
-`/auth/verify-email`, `/auth/resend-verification`, `/auth/forgot-password`, `/auth/reset-password`,
-`/auth/refresh`, `/auth/verify-email-change`, `/health`. Payload válido preenche `request.user = {sub, email}`.
-Erro padrão: `{statusCode, message}`.
+`Authorization: Bearer <token>` em toda rota, com três saídas:
+
+| Caminho | Quando |
+|---|---|
+| `PUBLIC_PATHS` | `/auth/login`, `/auth/register`, `/auth/verify-email`, `/auth/resend-verification`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`, `/auth/verify-email-change`, `/health` |
+| `TOKEN_PATHS` | `/calendar/:file` e `/widget` — autorizados por **token opaco** na própria URL, não por sessão (§6) |
+| JWT | o resto |
+
+O hook **não vai ao banco**: `sub` e `email` vêm assinados no token. Um token de serviço do MCP
+(que não é JWT) é resolvido depois, só quando a verificação de assinatura falha — assim o caminho
+normal do app não paga nada. Escopo `read` recusa qualquer método que não seja `GET`.
+
+Erro padrão em toda a API: `{statusCode, message}`.
+
+**Login valida à mão, de propósito.** Com `schema` declarado, o Fastify responderia 400 "email
+inválido" antes do handler, contando a quem está adivinhando que aquele endereço nem tem formato de
+email. Credencial errada é 401, sempre.
 
 ## 4. Rotas
 
 | Prefixo | Endpoints | Notas |
 |---|---|---|
-| `/auth` | POST register, login, refresh, resend-verification, forgot-password, reset-password, cancel-email-change · GET me, verify-email, verify-email-change · PATCH profile · POST change-password · DELETE account | login com rate-limit (5/min); register e demais fluxos de email com `RATE_LIMIT_AUTH` |
-| `/categories` | GET /, POST /, PATCH /:id, DELETE /:id | |
-| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, DELETE /scheduled/past, POST /:id/extra-days | linha única cobre rotina recorrente OU evento pontual (campo `type`); `DELETE /scheduled/past` soft-deleta de uma vez todo evento cuja data (ou `endDate`) já passou — usado pelo "Apagar todos" da seção Passados |
-| `/week` | GET /?weekStart=YYYY-MM-DD | expande `Task`+`ExtraOccurrence` da semana via `buildWeekOccurrences` (shared) e junta com `Completion` |
+| `/auth` | POST register, login, refresh, resend-verification, forgot-password, reset-password, change-password, cancel-email-change · GET me, verify-email, verify-email-change · PATCH profile · DELETE account | login 5/min; demais fluxos de email 10/min |
+| `/categories` | GET /, POST /, PATCH /:id, DELETE /:id | `color` tem de ser hex |
+| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, DELETE /scheduled/past, POST /:id/extra-days, PUT /:taskId/steps/:stepId/completion | `DELETE /:id?scope=one\|forward\|all&date=` — sem `scope`, segue "de hoje em diante" |
+| `/week` | GET /?weekStart= · **?from=&to=** | `from`/`to` servem qualquer faixa num request (teto 400 dias). Devolve ocorrências **puladas** também, com `skipped: true` |
 | `/completions` | PUT /, PATCH / | upsert de done/skipped por (taskId, date) |
-| `/goals` | GET /, GET /summary, POST /, PATCH /:id, DELETE /:id, PUT /:id/progress | |
+| `/goals` | GET /?weekStart= , GET /summary, POST /, PATCH /:id, DELETE /:id, PUT /:id/progress | `weekStart` é obrigatório |
 | `/notes` | GET /, PUT / | 1 nota por (userId, date) |
-| `/push` | GET /public-key, POST /subscribe, DELETE /subscribe, PATCH /timezone | web push VAPID; ao registrar nova subscription, remove as antigas do mesmo usuário |
-| `/dashboard` | GET / | agregados pra tela de progresso |
+| `/push` | GET /public-key, POST /subscribe, DELETE /subscribe, PATCH /timezone | VAPID; nova subscription remove as antigas do mesmo usuário |
+| `/dashboard` | GET /?start= · **GET /item/:taskId** | `/item` é streak + mapa do ano de UMA rotina (F7); fora do `/dashboard` porque expande um ano |
+| `/study-timer` | GET/POST/PATCH/DELETE /session, POST /session/pause, /session/resume, GET /history | liberado por usuário; quem não tem recebe **404**, não 403 |
+| `/integrations` | GET /, PATCH /:kind | autenticado; liga/desliga e troca token (§6) |
+| *(raiz, por token)* | GET /calendar/:token.ics, GET /widget?token= | **404** sem token válido (§6) |
 
 ## 5. Env vars (`api/.env`, ver `.env.example`)
 
 `PORT`, `HOST`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CORS_ORIGIN` (origem do front,
-sem barra final), `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_EMAIL` (push), `BREVO_API_KEY`/
-`BREVO_SENDER_EMAIL`/`BREVO_SENDER_NAME` (envio de email transacional), `APP_URL` (base pra links
-de email), `TZ`. Todas validadas em `src/env.ts` com default de dev.
+sem barra final), `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_EMAIL`, `BREVO_API_KEY`/
+`BREVO_SENDER_EMAIL`/`BREVO_SENDER_NAME`, `APP_URL`, `TZ`, `STUDY_TIMER_ALLOWED_USER_IDS`.
+Todas validadas em `src/env.ts` com default de dev.
 
-## 6. Banco
+⚠️ **`TZ` do processo tem de ser UTC, ou ao menos ≤ UTC.** O job de push agrupa por fuso de cada
+`PushSubscription` e usa `Intl` para a hora local de cada um; o `TZ` do servidor só entra como
+rótulo do `.ics`. Mas `todayISO()` usa a data **local do processo** — num servidor à frente de UTC,
+"hoje" vira amanhã antes da hora. Render e Railway sobem em UTC por padrão: não mude.
 
-`prisma/schema.prisma` é a fonte de verdade do modelo — não documentado aqui de novo (ver
-[`../CLAUDE.md`](../CLAUDE.md) §domínio). Migrations em `prisma/migrations/` (ignoradas do contexto
-por padrão, ver `.claudeignore`) — gerar com `npx prisma migrate dev`, nunca editar SQL à mão.
+## 6. Integrações (Etapa 4)
 
-## 7. Deploy
+Toda integração **nasce desligada**. Enquanto estiver desligada não existe token, e a rota pública
+responde **404** — não 403, não corpo vazio: de fora não deve dar nem para saber que há algo ali.
+A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp` | `holidays`).
 
-Render/Railway/Fly, sem container. Build: `npm run build`. Start: `npm start`. Precisa de
-`DATABASE_URL` apontando pra Postgres gerenciado e das env vars da seção 5 configuradas no painel
-do provedor (não commitadas). `CORS_ORIGIN` deve apontar pro domínio publicado do `web/`.
+| Integração | O que é | Onde |
+|---|---|---|
+| `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
+| Feriados | `date-holidays`, offline. Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe | `integrations/holidays.service.ts` |
+| Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
+| MCP | Token de serviço + servidor local em `../mcp/` (stdio, 6 tools) | `../mcp/README.md` |
+
+**Item `readOnly`** (hoje só feriado): sem lápis nem lixeira no front, fora do `/dashboard`, fora do
+streak e fora do push. `/week` precisa devolver `readOnly` — aquele mapeamento reconstrói a task
+campo a campo, e o que não estiver escrito lá some.
+
+## 7. Banco
+
+`prisma/schema.prisma` é a fonte de verdade do modelo (ver [`../CLAUDE.md`](../CLAUDE.md) §3).
+Migrations em `prisma/migrations/` — gerar com `npx prisma migrate dev`.
+
+Exceção honesta: as duas migrations de dezembro/2026 foram escritas à mão, com
+`prisma migrate diff --from-schema-datamodel`, porque o `DATABASE_URL` deste repo aponta para o
+banco de **produção** e rodar `migrate dev` contra ele não era opção. A de categorias **renomeia**
+duplicatas antes de criar o índice único, em vez de apagá-las: apagar levaria junto a cor e
+deixaria Tasks e Goals sem categoria.
+
+## 8. Testes
+
+`npm test` roda 145. Nenhum toca o banco.
+
+| Arquivo | Protege |
+|---|---|
+| `modules/week/dates.test.ts` | aritmética de data ISO local, semana ISO, viradas de mês/ano |
+| `modules/week/week.service.test.ts` | **o motor de recorrência** — o guard-rail mais importante do projeto |
+| `modules/week/naturalInput.test.ts` | o parser de frase |
+| `jobs/notifications.test.ts` | datas e fusos do push, com relógio fixo |
+| `modules/integrations/ics.service.test.ts` | o `.ics` (o primeiro teste falha se alguém "otimizar" para RRULE) e os feriados |
+| `app.routes.test.ts` | que toda rota registra, que validação é 400 com frase legível, e que `/calendar` e `/widget` são 404 |
+
+`app.routes.test.ts` usa `app.inject()` com carga que o schema recusa: a resposta sai antes de
+qualquer Prisma. Ele também força `DATABASE_URL` para um valor bobo **antes** de importar o app.
+
+**Ao mexer em `shared/src/recurrence.ts`: rode `week.service.test.ts`.** Ao mexer em
+`jobs/notifications.ts`: só mudanças aditivas, e rode `notifications.test.ts`.
+
+## 9. Deploy
+
+Render/Railway/Fly, sem container. Build `npm run build`, start `npm start`. Precisa de
+`DATABASE_URL` apontando para um Postgres gerenciado e das env vars da §5 no painel do provedor
+(não commitadas). `CORS_ORIGIN` aponta para o domínio publicado do `web/`. Deixe `TZ` em UTC (§5).
+
+Migration pendente roda com `npx prisma migrate deploy`.
