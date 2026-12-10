@@ -25,7 +25,8 @@
  * Xcode. PWA não alcança. Por isso o desenho é **placa violeta cheia, nunca fundo
  * transparente** — transparente fica invisível em metade dos aparelhos.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -334,10 +335,30 @@ async function main() {
   // interna do SVG. Não vale brigar — é um favicon.
   await sharp(Buffer.from(master)).resize(32, 32).png().toFile(path.join(PUBLIC, 'favicon.ico'));
 
+  /*
+   * O NOME CARREGA UM HASH DO DESENHO. Não é capricho: o iOS guarda a
+   * `apple-touch-startup-image` junto com o app instalado e NÃO a rebusca quando
+   * o conteúdo muda no mesmo endereço. Depois do redesenho de dez/2026 o iPhone
+   * seguiu abrindo a splash velha — fundo chapado, anel e "Weekly" —, e logo
+   * depois a animada, nova: duas aberturas diferentes, uma atrás da outra.
+   *
+   * Com o hash no nome, mudar o desenho muda o endereço, e o iOS é obrigado a
+   * baixar. O `index.html` é reescrito junto, então os dois nunca desencontram.
+   */
+  const marca = createHash('sha256')
+    .update(splashSvg(1179, 2556, 'dark') + splashSvg(1179, 2556, 'light'))
+    .digest('hex').slice(0, 8);
+
+  // As de outro hash saem: 28 PNGs por versão viram peso morto no repositório.
+  const pasta = path.join(PUBLIC, 'splash');
+  for (const antigo of await readdir(pasta)) {
+    if (!antigo.includes(`.${marca}.`)) await rm(path.join(pasta, antigo));
+  }
+
   const links = [];
   for (const { w, h, dpr } of SPLASH) {
     for (const theme of ['light', 'dark']) {
-      const file = `${w}x${h}@${dpr}-${theme}.png`;
+      const file = `${w}x${h}@${dpr}-${theme}.${marca}.png`;
       await sharp(Buffer.from(splashSvg(w * dpr, h * dpr, theme)))
         .png({ compressionLevel: 9 })
         .toFile(path.join(PUBLIC, 'splash', file));
@@ -366,7 +387,7 @@ async function main() {
 
   console.log(
     `ícones: 5 arquivos · favicon: 2 · splash: ${SPLASH.length * 2} `
-    + `· links no index.html: ${links.length}`,
+    + `· links no index.html: ${links.length} · versão: ${marca}`,
   );
 }
 
