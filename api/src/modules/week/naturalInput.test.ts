@@ -194,3 +194,138 @@ describe('o que o parser diz que entendeu', () => {
     expect(r.matched.map((m) => m.kind)).toContain('repetição');
   });
 });
+
+/**
+ * Formatos que o parser NÃO entendia, e os três erros que ele cometia calado.
+ *
+ * Os três primeiros `describe` são regressão de bug, não cobertura nova: cada um
+ * gravava um valor errado sem reclamar, que é a pior espécie.
+ */
+describe('parseNaturalInput — hora em qualquer formato', () => {
+  const HOJE = '2026-12-10';
+  const formas: [string, string][] = [
+    ['academia 15h', '15:00'],
+    ['academia 15:00', '15:00'],
+    ['academia as 15 horas', '15:00'],
+    ['academia às 15hs', '15:00'],
+    ['academia 15h30', '15:30'],
+    ['academia 15:30', '15:30'],
+    ['reunião meio-dia', '12:00'],
+    ['plantão meia-noite', '00:00'],
+  ];
+
+  for (const [frase, hora] of formas) {
+    it(`"${frase}" → ${hora}`, () => {
+      const p = parseNaturalInput(frase, HOJE);
+      expect(p.startTime).toBe(hora);
+      // O título nunca fica com pedaço da hora dentro.
+      expect(p.title).not.toMatch(/\d/);
+    });
+  }
+
+  it('"3 da tarde" é 15:00, não 03:00', () => {
+    const p = parseNaturalInput('almoço 3 da tarde', HOJE);
+    expect(p.startTime).toBe('15:00');
+    expect(p.title).toBe('almoço');
+  });
+
+  it('"6 da manhã" não leva turno', () => {
+    expect(parseNaturalInput('corrida 6 da manhã', HOJE).startTime).toBe('06:00');
+  });
+
+  it('"9 da noite" é 21:00', () => {
+    expect(parseNaturalInput('estudar 9 da noite', HOJE).startTime).toBe('21:00');
+  });
+
+  it('período sem hora vira palpite, e não sobra no título', () => {
+    const p = parseNaturalInput('limpar a casa todo sábado de manhã', HOJE);
+    expect(p.startTime).toBe('08:00');
+    expect(p.title).toBe('limpar a casa');
+  });
+});
+
+describe('parseNaturalInput — a data vem antes da hora', () => {
+  const HOJE = '2026-12-10';
+
+  it('"dia 20 as 9h" não vira das 20:00 às 09:00', () => {
+    const p = parseNaturalInput('dentista dia 20 as 9h', HOJE);
+    expect(p.startTime).toBe('09:00');
+    expect(p.endTime).toBeUndefined();
+    expect(p.date).toBe('2026-12-20');
+    expect(p.title).toBe('dentista');
+  });
+
+  it('"15/01 às 8h" não vira das 01:00 às 08:00', () => {
+    const p = parseNaturalInput('médico 15/01 às 8h', HOJE);
+    expect(p.startTime).toBe('08:00');
+    expect(p.endTime).toBeUndefined();
+    expect(p.date).toBe('2027-01-15');
+    expect(p.title).toBe('médico');
+  });
+
+  it('"dia 5" que já passou no mês cai no mês seguinte', () => {
+    expect(parseNaturalInput('dentista dia 5', '2026-12-10').date).toBe('2027-01-05');
+  });
+
+  it('"todo dia 5" continua sendo regra mensal, não data', () => {
+    const p = parseNaturalInput('pagar aluguel todo dia 5', HOJE);
+    expect(p.recurrenceType).toBe('monthly_date');
+    expect(p.monthlyDay).toBe(5);
+    expect(p.date).toBeUndefined();
+  });
+});
+
+describe('parseNaturalInput — mensal por dia-da-semana', () => {
+  const HOJE = '2026-12-10';
+
+  it('"toda primeira segunda do mês"', () => {
+    const p = parseNaturalInput('reunião toda primeira segunda do mês', HOJE);
+    expect(p.recurrenceType).toBe('monthly_weekday');
+    expect(p.monthlyWeek).toBe(1);
+    expect(p.monthlyWeekday).toBe(1);
+    expect(p.weekdays).toEqual([]);
+    expect(p.title).toBe('reunião');
+  });
+
+  it('"última sexta do mês" usa -1, como o motor espera', () => {
+    const p = parseNaturalInput('retrospectiva última sexta do mês', HOJE);
+    expect(p.monthlyWeek).toBe(-1);
+    expect(p.monthlyWeekday).toBe(5);
+  });
+});
+
+describe('parseNaturalInput — sobras no título', () => {
+  const HOJE = '2026-12-10';
+
+  it('o "e" entre dois dias não fica pendurado', () => {
+    const p = parseNaturalInput('inglês segunda e quarta das 19h às 20h30', HOJE);
+    expect(p.title).toBe('inglês');
+    expect(p.weekdays).toEqual([1, 3]);
+    expect(p.endTime).toBe('20:30');
+  });
+
+  it('a pontuação de "importante:" não vira o título', () => {
+    const p = parseNaturalInput('importante: prova sexta 8h', HOJE);
+    expect(p.title).toBe('prova');
+    expect(p.important).toBe(true);
+  });
+});
+
+describe('parseNaturalInput — quinzenal sempre sai válido', () => {
+  const HOJE = '2026-12-10'; // quinta
+
+  it('"a cada 15 dias" sem dia usa o de hoje, senão a API recusa', () => {
+    const p = parseNaturalInput('terapia a cada 15 dias as 10h', HOJE);
+    expect(p.recurrenceType).toBe('biweekly');
+    expect(p.weekdays).toEqual([4]);
+  });
+
+  it('a frase inteira do pedido', () => {
+    const p = parseNaturalInput('hoje academia as 15h a cada 15 dias', HOJE);
+    expect(p.title).toBe('academia');
+    expect(p.startTime).toBe('15:00');
+    expect(p.recurrenceType).toBe('biweekly');
+    expect(p.weekdays).toEqual([4]);
+    expect(p.date).toBe('2026-12-10');
+  });
+});

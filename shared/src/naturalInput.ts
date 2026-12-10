@@ -81,19 +81,46 @@ const RE = {
   range: rx(String.raw`«(?:das?\s+)?(\d{1,2})(?:[:h](\d{2})|h)?\s*(?:-|–|[àa]s|at[ée]|a)\s*(\d{1,2})(?:[:h](\d{2})|h)?»`),
   noon: rx('«meio[- ]dia»'),
   midnight: rx('«meia[- ]noite»'),
-  hour: rx(String.raw`«(?:[àa]s\s+)?(\d{1,2})(?::(\d{2})|h(\d{2})?)»`),
+  /**
+   * As formas que as pessoas realmente escrevem: `15`, `15h`, `15h30`, `15:00`,
+   * `15 horas`, `15hs`, `15 h`. O `horas?|hs?` solto depois do espaço é o que
+   * aceita "as 15 horas" — sem ele só "15h" colado funcionava.
+   */
+  hour: rx(String.raw`«(?:[àa]s\s+)?(\d{1,2})\s*(?::(\d{2})|h(?:oras?)?(\d{2})?|\s+horas?|hs)»`),
+  /**
+   * "3 da tarde" = 15:00, num padrão só.
+   *
+   * Tem de ser um padrão só porque o número sozinho (\"3\") não é hora para o
+   * `hour` — ele exige `h` ou `:`. Em dois padrões, "3 da tarde" deixava o "3"
+   * no título e o item virava "almoço 3".
+   */
+  hourWithPart: rx(String.raw`«(?:[àa]s\s+)?(\d{1,2})(?:[:h](\d{2}))?\s*(?:h|horas?)?\s+d[ae]\s+(manh[ãa]|tarde|noite|madrugada)»`),
+  /** O período sozinho, quando a hora já foi lida: "às 15h da tarde". */
+  dayPart: rx(String.raw`«(?:d[ae]\s+)?(manh[ãa]|tarde|noite|madrugada)»`),
   yearly: rx('«(todo o? ?ano|anual(mente)?|todos os anos)»'),
   biweekly: rx('«(quinzenal(mente)?|a cada (quinze|15) dias|de (quinze|15) em (quinze|15) dias|toda quinzena)»'),
   monthly: rx('«(todo o? ?m[êe]s|mensal(mente)?|todos os meses)»'),
   daily: rx('«(todos os dias|todo dia|diariamente|di[áa]ri[oa])»'),
   weekly: rx('«(toda semana|todas as semanas|semanal(mente)?)»'),
   monthlyDay: rx(String.raw`«(?:todo\s+)?dia\s+(\d{1,2})»(?!\s*[:h]\d)`),
+  /**
+   * "toda primeira segunda do mês" — mensal por dia-da-semana.
+   *
+   * Ordinal e dia da semana colidem em português: em "primeira segunda" o
+   * "segunda" é o dia; em "segunda semana" é o ordinal. Por isso o padrão exige
+   * os três pedaços juntos (ordinal + dia + "do mês"), e é consumido ANTES da
+   * varredura de dias da semana — que senão levaria o "segunda" embora e deixaria
+   * "toda primeira do mês" no título.
+   */
+  monthlyWeekday: rx(String.raw`«(?:toda?\s+)?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|[úu]ltim[ao])\s+(domingos?|segundas?|ter[çc]as?|quartas?|quintas?|sextas?|s[áa]bados?)(?:-feiras?)?\s+(?:do|de cada)\s+m[êe]s»`),
   dayOfMonthByName: rx(String.raw`«(?:todo\s+)?(?:dia\s+)?(\d{1,2})\s+de\s+(${MONTHS.join('|')})»`),
   relative: rx('«(depois de amanh[ãa]|amanh[ãa]|hoje|ontem)»'),
   numericDate: rx(String.raw`«(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?»`),
   important: rx('«(importante|urgente)»'),
-  leadingFiller: rx('^\\s*«(toda|todo|todas as|todos os|[àa]s|no|na|em|de|do|da)»', 'giu'),
-  trailingFiller: rx('«(toda|todo|todas as|todos os|[àa]s|no|na|em|de|do|da)»\\s*$', 'giu'),
+  /** Só o período, sem hora: "todo sábado de manhã". */
+  bareDayPart: rx(String.raw`«d[ae]\s+(manh[ãa]|tarde|noite)»`),
+  leadingFiller: rx('^\\s*«(toda|todo|todas as|todos os|[àa]s|no|na|em|de|do|da|e)»', 'giu'),
+  trailingFiller: rx('«(toda|todo|todas as|todos os|[àa]s|no|na|em|de|do|da|e)»\\s*$', 'giu'),
 };
 
 /** Trecho reconhecido, com onde ele estava, para ser recortado do título depois. */
@@ -119,6 +146,67 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
     return re.exec(text);
   }
 
+  // ─── 0. datas, ANTES das horas ────────────────────────────────────────────
+  //
+  // Esta ordem é o conserto de dois erros que gravavam hora errada sem avisar:
+  //
+  //   "dentista dia 20 as 9h"  →  das 20:00 às 09:00
+  //   "médico 15/01 às 8h"     →  das 01:00 às 08:00
+  //
+  // O padrão de intervalo aceita hora sem `h` ("das 14 às 15"), então ele casava
+  // o "20" de "dia 20" e o "01" de "15/01" como se fossem horas. Reconhecendo a
+  // data primeiro, o trecho fica marcado como consumido e `take()` recusa a
+  // sobreposição — o intervalo nem chega a existir.
+  const byName = find(RE.dayOfMonthByName);
+  const hasYearly = RE.yearly.test(text);
+
+  // "3 de março" fica reservado para a regra anual; nos outros casos é data.
+  if (!hasYearly && byName && take(byName, 'data')) {
+    const d = Number(byName[1]);
+    const mo = monthIndex(byName[2]) + 1;
+    const iso = `${nextYearFor(today, mo, d)}-${pad(mo)}-${pad(d)}`;
+    if (isValidISODate(iso)) out.date = iso;
+  }
+
+  if (!out.date) {
+    const numeric = find(RE.numericDate);
+    if (numeric && take(numeric, 'data')) {
+      const d = Number(numeric[1]);
+      const mo = Number(numeric[2]);
+      const y = numeric[3]
+        ? Number(numeric[3].length === 2 ? `20${numeric[3]}` : numeric[3])
+        : nextYearFor(today, mo, d);
+      const iso = `${y}-${pad(mo)}-${pad(d)}`;
+      if (isValidISODate(iso)) out.date = iso;
+    }
+  }
+
+  // "dia 20" sozinho é uma data — o dia 20 que vem. Só vira regra mensal com
+  // "todo" ("todo dia 5") ou junto de "todo mês", e esses ficam para a seção 3.
+  if (!out.date && !hasYearly && !RE.monthly.test(text)) {
+    const dayOnly = find(RE.monthlyDay);
+    if (dayOnly && !/todo\s+dia/iu.test(dayOnly[0]) && take(dayOnly, 'data')) {
+      const d = Number(dayOnly[1]);
+      const iso = nextDateForDay(today, d);
+      if (iso) out.date = iso;
+    }
+  }
+
+  // "hoje", "amanhã". Consumido mesmo quando há recorrência: antes ficava no
+  // título ("hoje academia a cada 15 dias" virava o item "hoje academia"), e numa
+  // rotina a data é o começo dela, que é justamente o que "hoje" quer dizer.
+  const relative = find(RE.relative);
+  const relativeDate = relative && take(relative, 'data')
+    ? (() => {
+      const w = relative[1].toLowerCase();
+      return w.startsWith('depois') ? addDaysISO(today, 2)
+        : w.startsWith('amanh') ? addDaysISO(today, 1)
+          : w === 'ontem' ? addDaysISO(today, -1)
+            : today;
+    })()
+    : undefined;
+  if (relativeDate && !out.date) out.date = relativeDate;
+
   // ─── 1. intervalo de horas, antes da hora solta (que casaria só o começo) ──
   const range = find(RE.range);
   if (range && isHour(range[1]) && isHour(range[3])
@@ -131,7 +219,13 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
 
   // ─── 2. hora ──────────────────────────────────────────────────────────────
   if (!out.startTime) {
-    if (take(find(RE.noon), 'hora')) out.startTime = '12:00';
+    // "3 da tarde" primeiro: casa número + período de uma vez.
+    const withPart = find(RE.hourWithPart);
+    if (withPart && isHour(withPart[1]) && take(withPart, 'hora')) {
+      // O turno vai aqui, e não no bloco de `dayPart` abaixo: aquele depende de
+      // `take` e o trecho já está consumido, então ele nunca rodaria.
+      out.startTime = shiftToDayPart(hhmm(withPart[1], withPart[2]), withPart[3]);
+    } else if (take(find(RE.noon), 'hora')) out.startTime = '12:00';
     else if (take(find(RE.midnight), 'hora')) out.startTime = '00:00';
     else {
       const t = find(RE.hour);
@@ -139,10 +233,25 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
     }
   }
 
+  // "3 da tarde" → 15:00. Aplica-se depois de a hora ter sido lida, porque o
+  // período corrige a hora em vez de substituí-la. Só mexe em 1–11: "15 da
+  // tarde" já é inequívoco, e somar 12 daria 27.
+  if (out.startTime) {
+    const part = find(RE.dayPart);
+    if (part && take(part, 'hora')) out.startTime = shiftToDayPart(out.startTime, part[1]);
+  } else {
+    // Sem hora nenhuma, "de manhã" vira um palpite visível no formulário. Deixar
+    // no título seria pior: viraria um item chamado "limpar a casa de manhã".
+    const bare = find(RE.bareDayPart);
+    if (bare && take(bare, 'hora')) {
+      const p = bare[1].toLowerCase();
+      out.startTime = p.startsWith('manh') ? '08:00' : p === 'tarde' ? '14:00' : '20:00';
+    }
+  }
+
   // ─── 3. repetição ─────────────────────────────────────────────────────────
-  const byName = find(RE.dayOfMonthByName);
   const monthlyDay = find(RE.monthlyDay);
-  const hasYearly = RE.yearly.test(text);
+  const monthlyWeekday = find(RE.monthlyWeekday);
   const hasMonthly = RE.monthly.test(text);
 
   if (hasYearly && byName) {
@@ -152,6 +261,12 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
       out.yearlyMonth = monthIndex(byName[2]) + 1;
       take(find(RE.yearly), 'repetição');
     }
+  } else if (monthlyWeekday && take(monthlyWeekday, 'repetição')) {
+    // "toda primeira segunda do mês". Consumido aqui, antes da varredura de dias
+    // da semana, senão ela levaria o "segunda" e sobraria "primeira do mês".
+    out.recurrenceType = 'monthly_weekday';
+    out.monthlyWeek = ordinalToWeek(monthlyWeekday[1]);
+    out.monthlyWeekday = weekdayIndex(monthlyWeekday[2]);
   } else if (take(find(RE.biweekly), 'repetição')) {
     out.recurrenceType = 'biweekly';
   } else if (hasMonthly) {
@@ -183,33 +298,6 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
   }
   out.weekdays.sort((a, b) => a - b);
 
-  // ─── 5. data ──────────────────────────────────────────────────────────────
-  if (!out.recurrenceType) {
-    const rel = find(RE.relative);
-    const numeric = find(RE.numericDate);
-
-    if (rel && take(rel, 'data')) {
-      const w = rel[1].toLowerCase();
-      out.date = w.startsWith('depois') ? addDaysISO(today, 2)
-        : w.startsWith('amanh') ? addDaysISO(today, 1)
-          : w === 'ontem' ? addDaysISO(today, -1)
-            : today;
-    } else if (numeric && take(numeric, 'data')) {
-      const d = Number(numeric[1]);
-      const mo = Number(numeric[2]);
-      const y = numeric[3]
-        ? Number(numeric[3].length === 2 ? `20${numeric[3]}` : numeric[3])
-        : nextYearFor(today, mo, d);
-      const iso = `${y}-${pad(mo)}-${pad(d)}`;
-      if (isValidISODate(iso)) out.date = iso;
-    } else if (byName && take(byName, 'data')) {
-      const d = Number(byName[1]);
-      const mo = monthIndex(byName[2]) + 1;
-      const iso = `${nextYearFor(today, mo, d)}-${pad(mo)}-${pad(d)}`;
-      if (isValidISODate(iso)) out.date = iso;
-    }
-  }
-
   // ─── 6. importante ────────────────────────────────────────────────────────
   if (take(find(RE.important), 'importante')) out.important = true;
 
@@ -225,6 +313,15 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
     // Palpite menos surpreendente, e aparece marcado no formulário para ser trocado.
     out.weekdays = [parseISODate(today).getDay()];
   }
+
+  // Quinzenal sem dia é inválido para a API (`biweekly` exige `weekdays`), e
+  // "academia a cada 15 dias" não diz o dia. O de hoje é o palpite certo: a
+  // pessoa está cadastrando agora, e aparece marcado para ser trocado.
+  if (out.recurrenceType === 'biweekly' && out.weekdays.length === 0) {
+    out.weekdays = [parseISODate(out.date ?? today).getDay()];
+  }
+
+  if (out.recurrenceType === 'monthly_weekday') out.weekdays = [];
 
   if (out.recurrenceType === 'monthly_date' || out.recurrenceType === 'yearly') {
     out.weekdays = [];
@@ -257,8 +354,57 @@ function pad(n: number | string): string {
   return String(n).padStart(2, '0');
 }
 
+/** "primeira" → 1 · "última" → -1, que é como o motor representa a última do mês. */
+function ordinalToWeek(word: string): number {
+  const w = word.toLowerCase();
+  if (w.startsWith('últim') || w.startsWith('ultim')) return -1;
+  if (w.startsWith('primeir')) return 1;
+  if (w.startsWith('segund')) return 2;
+  if (w.startsWith('terceir')) return 3;
+  return 4;
+}
+
+/** Nome do dia → índice, com domingo em 0, como no `Date.getDay()`. */
+function weekdayIndex(name: string): number {
+  const n = name.toLowerCase();
+  if (n.startsWith('domingo')) return 0;
+  if (n.startsWith('segunda')) return 1;
+  if (n.startsWith('ter')) return 2;
+  if (n.startsWith('quarta')) return 3;
+  if (n.startsWith('quinta')) return 4;
+  if (n.startsWith('sexta')) return 5;
+  return 6;
+}
+
+/**
+ * "3 da tarde" → 15:00.
+ *
+ * Só mexe em 1–11: "15 da tarde" já é inequívoco, e somar 12 daria 27. Meia-noite
+ * dita como "12 da madrugada" vira 00:00.
+ */
+function shiftToDayPart(time: string, part: string): string {
+  const h = Number(time.slice(0, 2));
+  const p = part.toLowerCase();
+  if ((p === 'tarde' || p === 'noite') && h >= 1 && h <= 11) {
+    return `${pad(h + 12)}${time.slice(2)}`;
+  }
+  if (p.startsWith('madrugada') && h === 12) return `00${time.slice(2)}`;
+  return time;
+}
+
 function monthIndex(name: string): number {
   return MONTHS.findIndex((m) => new RegExp(`^${m}$`, 'iu').test(name));
+}
+
+/** "dia 20" é o dia 20 que vem: este mês se ainda não passou, senão o que vem. */
+function nextDateForDay(today: string, day: number): string | null {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const thisMonth = `${year}-${pad(month)}-${pad(day)}`;
+  if (isValidISODate(thisMonth) && thisMonth >= today) return thisMonth;
+  const nextMonth = month === 12 ? `${year + 1}-01` : `${year}-${pad(month + 1)}`;
+  const candidate = `${nextMonth}-${pad(day)}`;
+  return isValidISODate(candidate) ? candidate : null;
 }
 
 /**
@@ -280,7 +426,10 @@ function cutSpans(text: string, spans: Span[]): string {
   // Repete porque "reunião de quarta" deixa "de" e "academia na terça de" deixa dois.
   for (let i = 0; i < 3; i++) {
     s = s.replace(RE.trailingFiller, '').replace(RE.leadingFiller, '')
-      .replace(/\s*[,;–-]\s*$/g, '').replace(/\s+/g, ' ').trim();
+      .replace(/\s*[,;:–-]\s*$/g, '')
+      // "importante: prova" deixava ": prova" — a pontuação da frente também sai.
+      .replace(/^\s*[,;:.–-]+\s*/g, '')
+      .replace(/\s+/g, ' ').trim();
   }
   return s;
 }

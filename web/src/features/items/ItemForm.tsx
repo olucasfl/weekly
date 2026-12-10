@@ -182,6 +182,11 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
       if (parsed.endTime) next.endTime = parsed.endTime;
       if (parsed.monthlyDay != null) next.monthlyDay = parsed.monthlyDay;
       if (parsed.yearlyMonth != null) next.yearlyMonth = parsed.yearlyMonth;
+      // Sem estes dois, "toda primeira segunda do mês" marcava a recorrência
+      // mensal-por-dia-da-semana e deixava QUAL semana e QUAL dia em branco — e
+      // a API recusa, com razão. O parser reconhecia e o formulário descartava.
+      if (parsed.monthlyWeek != null) next.monthlyWeek = parsed.monthlyWeek;
+      if (parsed.monthlyWeekday != null) next.monthlyWeekday = parsed.monthlyWeekday;
       if (parsed.important) next.important = true;
       if (next.type === 'RECURRING' && next.recurrenceType === 'biweekly' && !next.biweeklyAnchor) {
         next.biweeklyAnchor = mondayOfISO(next.date);
