@@ -329,3 +329,71 @@ describe('parseNaturalInput — quinzenal sempre sai válido', () => {
     expect(p.date).toBe('2026-12-10');
   });
 });
+
+/**
+ * Datas relativas com número (F1, dez/2026).
+ *
+ * Antes disto, "trabalho daqui 2 dias as 15h" criava um item CHAMADO "trabalho
+ * daqui 2 dias", sem data nenhuma. A hora era lida, o que tornava o estrago
+ * discreto: parecia que tinha funcionado.
+ *
+ * TODAY é quarta, 10/06/2026.
+ */
+describe('daqui a N dias, semanas, meses', () => {
+  it('"trabalho daqui 2 dias as 15h" — o caso que o usuário reportou', () => {
+    const r = p('trabalho daqui 2 dias as 15h');
+    expect(r.title).toBe('trabalho');
+    expect(r.date).toBe('2026-06-12');
+    expect(r.startTime).toBe('15:00');
+  });
+
+  it('aceita "daqui a", "em" e "dentro de" com o mesmo sentido', () => {
+    for (const frase of ['x daqui a 3 dias', 'x em 3 dias', 'x dentro de 3 dias']) {
+      expect(p(frase).date, frase).toBe('2026-06-13');
+    }
+  });
+
+  it('conta número por extenso', () => {
+    expect(p('prova daqui a tres dias').date).toBe('2026-06-13');
+    expect(p('prova daqui a três dias').date).toBe('2026-06-13');
+    expect(p('prova em duas semanas').date).toBe('2026-06-24');
+  });
+
+  it('semanas são 7 dias, meses são meses', () => {
+    expect(p('x daqui 2 semanas').date).toBe('2026-06-24');
+    expect(p('x daqui 2 meses').date).toBe('2026-08-10');
+    expect(p('x daqui 1 ano').date).toBe('2027-06-10');
+  });
+
+  it('"semana que vem" é a segunda da semana seguinte, não hoje+7', () => {
+    // De quarta 10/06, hoje+7 seria quarta 17/06. Quem diz "semana que vem"
+    // está apontando para a SEMANA, e ela começa na segunda, 15/06.
+    expect(p('reunião semana que vem').date).toBe('2026-06-15');
+    expect(p('reunião na próxima semana').date).toBe('2026-06-15');
+  });
+
+  it('"mês que vem" e "ano que vem"', () => {
+    expect(p('x mês que vem').date).toBe('2026-07-10');
+    expect(p('x próximo mês').date).toBe('2026-07-10');
+    expect(p('x ano que vem').date).toBe('2027-06-10');
+  });
+
+  it('o trecho inteiro sai do título', () => {
+    expect(p('dentista daqui a 10 dias as 9h').title).toBe('dentista');
+    expect(p('viagem no próximo mês').title).toBe('viagem');
+    expect(p('entrega em 15 dias').title).toBe('entrega');
+  });
+
+  it('NÃO rouba o "15 dias" do quinzenal — é o que o prefixo protege', () => {
+    const r = p('academia a cada 15 dias segunda 7h');
+    expect(r.recurrenceType).toBe('biweekly');
+    expect(r.date).toBeUndefined();
+    expect(r.title).toBe('academia');
+  });
+
+  it('mês curto gruda no último dia, em vez de transbordar', () => {
+    // 31/01 + 1 mês é 28/02. O Date do JS daria 03/03 calado.
+    expect(parseNaturalInput('x daqui 1 mes', '2026-01-31').date).toBe('2026-02-28');
+    expect(parseNaturalInput('x daqui 1 mes', '2028-01-31').date).toBe('2028-02-29');
+  });
+});

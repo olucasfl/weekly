@@ -14,7 +14,7 @@
  * no dia 5; "todo dia" sozinho é diário. Se o genérico casasse primeiro, o 5 viraria
  * parte do título.
  */
-import { addDaysISO, isValidISODate, parseISODate, todayISO } from './dates.js';
+import { addDaysISO, isValidISODate, mondayOfISO, parseISODate, todayISO } from './dates.js';
 
 export type Recurrence =
   | 'weekly' | 'biweekly' | 'monthly_date' | 'monthly_weekday' | 'yearly';
@@ -115,6 +115,16 @@ const RE = {
   monthlyWeekday: rx(String.raw`«(?:toda?\s+)?(primeir[ao]|segund[ao]|terceir[ao]|quart[ao]|[úu]ltim[ao])\s+(domingos?|segundas?|ter[çc]as?|quartas?|quintas?|sextas?|s[áa]bados?)(?:-feiras?)?\s+(?:do|de cada)\s+m[êe]s»`),
   dayOfMonthByName: rx(String.raw`«(?:todo\s+)?(?:dia\s+)?(\d{1,2})\s+de\s+(${MONTHS.join('|')})»`),
   relative: rx('«(depois de amanh[ãa]|amanh[ãa]|hoje|ontem)»'),
+  /*
+   * "daqui 2 dias", "em 3 semanas", "dentro de um mês".
+   *
+   * O prefixo é obrigatório, e é ele que separa isto de recorrência: "a cada 15
+   * dias" é quinzenal e "em 15 dias" é uma data. Sem exigir `daqui|em|dentro de`,
+   * o padrão comeria o "15 dias" do quinzenal e o transformaria num evento solto.
+   */
+  offset: rx(String.raw`«(?:daqui\s+a?\s*|em\s+|dentro\s+d[eo]\s+)(\d{1,3}|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|vinte|trinta)\s+(dias?|semanas?|m[êe]s(?:es)?|anos?)»`),
+  /** "semana que vem", "próximo mês", "ano que vem". */
+  nextPeriod: rx(String.raw`«(?:n[ao]\s+)?(?:pr[óo]xim[ao]\s+(semana|m[êe]s|ano)|(semana|m[êe]s|ano)\s+que\s+vem)»`),
   numericDate: rx(String.raw`«(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?»`),
   important: rx('«(importante|urgente)»'),
   /** Só o período, sem hora: "todo sábado de manhã". */
@@ -191,6 +201,35 @@ export function parseNaturalInput(raw: string, today: string = todayISO()): Pars
       if (iso) out.date = iso;
     }
   }
+
+  /*
+   * Deslocamentos: "daqui 2 dias", "em 3 semanas", "semana que vem".
+   *
+   * Vem ANTES de `relative` porque "daqui a um dia" contém "dia", e porque o
+   * trecho inteiro precisa sair do título — era ele que fazia o item nascer
+   * chamado "trabalho daqui 2 dias".
+   */
+  const offset = find(RE.offset);
+  let offsetDate: string | undefined;
+  if (offset && take(offset, 'data')) {
+    const n = numberFromWord(offset[1]);
+    const unit = offset[2].toLowerCase();
+    offsetDate = unit.startsWith('dia') ? addDaysISO(today, n)
+      : unit.startsWith('semana') ? addDaysISO(today, n * 7)
+        : unit.startsWith('ano') ? addMonthsToISO(today, n * 12)
+          : addMonthsToISO(today, n);
+  }
+
+  const period = find(RE.nextPeriod);
+  if (!offsetDate && period && take(period, 'data')) {
+    const unit = (period[1] ?? period[2]).toLowerCase();
+    // "semana que vem" é a SEGUNDA da semana seguinte, não "hoje + 7": quem diz
+    // isso está apontando para a semana, e a semana começa na segunda.
+    offsetDate = unit.startsWith('semana') ? addDaysISO(mondayOfISO(today), 7)
+      : unit.startsWith('ano') ? addMonthsToISO(today, 12)
+        : addMonthsToISO(today, 1);
+  }
+  if (offsetDate) out.date = offsetDate;
 
   // "hoje", "amanhã". Consumido mesmo quando há recorrência: antes ficava no
   // título ("hoje academia a cada 15 dias" virava o item "hoje academia"), e numa
@@ -397,6 +436,32 @@ function monthIndex(name: string): number {
 }
 
 /** "dia 20" é o dia 20 que vem: este mês se ainda não passou, senão o que vem. */
+/** "três" → 3. Números por extenso até os que alguém escreveria numa frase. */
+const WORD_NUM: Record<string, number> = {
+  um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4, cinco: 5,
+  seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13,
+  catorze: 14, quatorze: 14, quinze: 15, vinte: 20, trinta: 30,
+};
+
+function numberFromWord(raw: string): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : (WORD_NUM[raw.toLowerCase()] ?? 1);
+}
+
+/**
+ * Soma meses a uma data ISO, **grudando no último dia** quando o mês destino é
+ * mais curto: 31/01 + 1 mês é 28/02, não 03/03. O `Date` do JS transborda
+ * calado, e "daqui um mês" virando o dia 3 do mês seguinte é o tipo de erro que
+ * ninguém confere depois.
+ */
+function addMonthsToISO(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const alvo = new Date(Date.UTC(y, m - 1 + n, 1));
+  const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  const dia = String(Math.min(d, ultimo)).padStart(2, '0');
+  return `${alvo.getUTCFullYear()}-${String(alvo.getUTCMonth() + 1).padStart(2, '0')}-${dia}`;
+}
+
 function nextDateForDay(today: string, day: number): string | null {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
