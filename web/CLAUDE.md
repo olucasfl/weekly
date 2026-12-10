@@ -259,6 +259,28 @@ sistema e DM Sans não está na máquina de build.
 > Diferença medida entre o PNG e a animada, pixel a pixel: **12,6/255 no claro
 > e 10,4/255 no escuro** (4,2% e 2,0% dos canais acima de 40). O que sobra é
 > fonte, as partículas que piscam e a barrinha de progresso.
+### Rolagem horizontal (dez/2026)
+
+Um elemento 6px mais largo que a tela faz a **página inteira** rolar de lado:
+o título sai pela esquerda, a barra de baixo desliza e os botões param de
+responder onde aparecem. Dois casos, os dois encontrados por varredura:
+
+- A fileira de ações do dia. **Só no dia de HOJE** ela tem três botões —
+  "Criar", "Usar algo que já existe" e "Encerrar o dia" somam 467px, e num
+  iPhone de 393 estouravam 74. Nos outros dias são dois e cabia; por isso
+  passou despercebido. Agora a fileira quebra linha.
+- `.seg` é `inline-flex`, que se dimensiona pelo conteúdo e **não respeita o
+  pai sozinho**. Ganhou `max-width: 100%`, e abaixo de 360px as abas apertam
+  o respiro lateral.
+
+> A regra do `@media` tem de vir **depois** da regra base no arquivo: media
+> query não soma especificidade, então `.seg-tab` escrito antes perdia a
+> disputa para o `.seg-tab` escrito depois, e o ajuste simplesmente não valia.
+
+> Para conferir: medir `scrollWidth - clientWidth` do `documentElement` em
+> cada tela e largura, e culpar o elemento mais profundo cuja borda direita
+> passa da viewport. Cobertura atual: 5 telas × 3 modos da semana × 320, 360,
+> 393 e 430px.
 ## 7. Convenções
 
 - UI e rotas em pt-BR.

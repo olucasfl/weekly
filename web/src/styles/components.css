@@ -874,6 +874,9 @@
   display: inline-flex;
   gap: 2px;
   padding: 5px;
+  /* `inline-flex` se dimensiona pelo conteúdo e não respeita o pai sozinho:
+     sem isto, rótulo comprido empurra a página inteira para o lado. */
+  max-width: 100%;
   border-radius: var(--r-pill);
   background: var(--surface);
   box-shadow: var(--shadow-1);
@@ -914,6 +917,16 @@
   background: color-mix(in srgb, currentColor 16%, transparent);
   font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Em telas de 320px (iPhone SE) "Tudo · Rotinas · Eventos" com os contadores
+ * passava 6px da largura, e 6px bastam para a página toda rolar de lado.
+ * Aperta o respiro lateral das abas em vez de cortar rótulo ou pôr rolagem
+ * dentro de um controle de três botões.
+ */
+@media (max-width: 360px) {
+  .seg-tab { padding: 0 var(--sp-3); }
 }
 
 @media (hover: hover) and (pointer: fine) {

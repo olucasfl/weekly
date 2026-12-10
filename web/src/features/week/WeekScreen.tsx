@@ -424,7 +424,19 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
                   )}
 
                   {!isLoading && (
-                    <div className="row" style={{ marginTop: 'var(--sp-5)', gap: 'var(--sp-3)' }}>
+                    /*
+                      `flexWrap`: no dia de HOJE esta fileira tem três botões, e
+                      "Criar" + "Usar algo que já existe" + "Encerrar o dia" somam
+                      467px. Num iPhone de 393 isso empurrava a PÁGINA INTEIRA para
+                      o lado: dava para arrastar a tela na horizontal, o título
+                      saía pela esquerda e os botões respondiam fora do lugar. Nos
+                      outros dias são dois botões e o estouro não acontecia — por
+                      isso passou despercebido.
+                    */
+                    <div
+                      className="row"
+                      style={{ marginTop: 'var(--sp-5)', gap: 'var(--sp-3)', flexWrap: 'wrap' }}
+                    >
                       <Button
                         variant="secondary"
                         icon={<Plus size={18} />}
