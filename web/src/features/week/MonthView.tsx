@@ -9,6 +9,7 @@
  * contagem exata de um dia é coisa do dia, não da visão do mês.
  */
 import { useMemo } from 'react';
+import { occurrenceColor } from '../../lib/occurrenceColor';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { IconButton, Skeleton } from '../../components/ui';
 import { useRange } from '../../lib/hooks';
@@ -42,7 +43,7 @@ export function MonthView({ month, today, filterCat, onSelectDay, onChangeMonth 
     for (const o of occurrences) {
       if (filterCat && o.categoryId !== filterCat) continue;
       const list = map.get(o.date) ?? [];
-      list.push({ color: o.category?.color ?? 'var(--text-faint)', done: o.done });
+      list.push({ color: occurrenceColor(o) ?? 'var(--text-faint)', done: o.done });
       map.set(o.date, list);
     }
     return map;

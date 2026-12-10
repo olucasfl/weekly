@@ -14,6 +14,7 @@
  * segundo não é lugar para redefinir "toda terça" sem querer.
  */
 import { useRef, useState } from 'react';
+import { occurrenceColor } from '../../lib/occurrenceColor';
 import { Plus } from 'lucide-react';
 import { ItemSkeleton } from '../../components/ui';
 import { formatTimeRange, orderedDayNames } from '../../lib/date';
@@ -120,7 +121,7 @@ export function TimeGridView({
                     o.readOnly ? 'is-locked' : '',
                     dragging?.taskId === o.taskId && dragging?.date === o.date ? 'is-dragging' : '',
                   ].filter(Boolean).join(' ')}
-                  style={o.category ? { borderLeftColor: o.category.color } : undefined}
+                  style={occurrenceColor(o) ? { borderLeftColor: occurrenceColor(o) } : undefined}
                   aria-pressed={o.done}
                   onPointerDown={(e) => onPointerDown(e, o)}
                   onPointerMove={(e) => onPointerMove(e, o)}

@@ -39,6 +39,9 @@
   /* #FF6B4A dava 2,55:1 sobre --bg; o arco de hoje é ícone funcional e precisa de
      3:1. Este tom mantém o coral e passa com folga (3,26:1). */
   --coral:         #E35B3C;
+  /* Evento sem categoria. Vermelho de verdade, não o coral (que é o arco de
+     hoje): os dois lado a lado têm de se distinguir. 5,01:1 sobre o branco. */
+  --event:         #D62828;
 
   /* semântica */
   --ok:        #0E9A86;  --ok-soft:   #DCF5F0;  --ok-ink:   #0A6F62;
@@ -105,6 +108,7 @@
   --accent-ink:    #B9ADFF;
   --on-accent:     #1A1330;
   --coral:         #FF8468;
+  --event:         #FF5A5F;
 
   --ok:        #3FD1B8;  --ok-soft:   #0F2E29;  --ok-ink:   #6FE0CC;
   --warn:      #E8B33F;  --warn-soft: #302612;  --warn-ink: #F2C96F;

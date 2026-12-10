@@ -15,6 +15,7 @@ import { IconButton } from '../../components/ui';
 import { formatTimeRange, formatDayMonth } from '../../lib/date';
 import { tap } from '../../lib/motion';
 import { SWIPE_COMMIT, useSwipe } from '../../lib/swipe';
+import { occurrenceColor } from '../../lib/occurrenceColor';
 import type { Occurrence } from '../../lib/types';
 
 export type ItemCardProps = {
@@ -64,7 +65,7 @@ export function ItemCard({
   });
   const committing = Math.abs(swipe.dx) > 120 * SWIPE_COMMIT;
 
-  const color = item.category?.color;
+  const color = occurrenceColor(item);
   const steps = item.isMultiDay ? undefined : item.steps;
   const hasSteps = !!steps && steps.length > 0;
   const stepsDone = steps?.filter((s) => s.done).length ?? 0;

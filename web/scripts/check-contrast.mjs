@@ -67,6 +67,9 @@ const PAIRS = [
   ['ok', 'surface', 3],
   ['warn', 'surface', 3],
   ['err', 'surface', 3],
+  // barra do evento sem categoria: elemento gráfico, 3:1
+  ['event', 'surface', 3],
+  ['event', 'bg', 3],
 
   // categorias sobre a soft delas
   ['cat-saude', 'cat-saude-soft', 3],
