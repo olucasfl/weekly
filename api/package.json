@@ -17,6 +17,7 @@
     "@fastify/jwt": "^8.0.0",
     "@fastify/rate-limit": "^9.1.0",
     "@fastify/sensible": "^4.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/client": "^6.0.0",
     "argon2": "^0.40.0",
     "date-holidays": "^3.40.1",

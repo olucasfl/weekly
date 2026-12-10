@@ -19,6 +19,7 @@ import { notesRoutes } from './modules/notes/notes.routes.js';
 import { goalsRoutes } from './modules/goals/goals.routes.js';
 import { studyTimerRoutes } from './modules/study-timer/study-timer.routes.js';
 import { integrationsRoutes, publicIntegrationRoutes } from './modules/integrations/integrations.routes.js';
+import { mcpRemoteRoutes } from './modules/integrations/mcpRemote.routes.js';
 import { resolveToken } from './modules/integrations/integrations.service.js';
 import { asZodError, zodMessage } from './lib/zodError.js';
 
@@ -56,7 +57,11 @@ export async function buildApp() {
    * token em si, conferido dentro da rota; token ausente ou de integração
    * desligada responde 404.
    */
-  const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/];
+  // `/mcp` entra aqui não por ser público, mas porque precisa recusar em
+  // JSON-RPC: um cliente MCP não entende `{statusCode, message}`, e é o 401
+  // dele que dispara o pedido de credencial. A conferência do token acontece
+  // dentro da rota, com o mesmo `resolveToken` das outras integrações.
+  const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/, /^\/mcp$/];
 
   app.addHook('preHandler', async (request, reply) => {
     const path = request.url.split('?')[0];
@@ -168,6 +173,7 @@ export async function buildApp() {
   // PUBLIC_PATHS acima): quem as chama é o app de calendário do celular ou um
   // script de widget, que não têm sessão nenhuma.
   await app.register(publicIntegrationRoutes);
+  await app.register(mcpRemoteRoutes);
 
 
   app.get('/health', async () => {

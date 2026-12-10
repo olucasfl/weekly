@@ -1,6 +1,6 @@
 import { buildWeekOccurrences, type TaskLike, type OccurrenceItem } from '../../../../shared/src/recurrence.js';
 import { getCompletionsForRange, getStepCompletionsForRange } from '../completions/completions.service.js';
-import { getStepsForTaskIds } from '../tasks/tasks.service.js';
+import { getExtraOccurrencesForUser, getStepsForTaskIds, listTasks } from '../tasks/tasks.service.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
 // `today` entra sempre explícito (T2). O default é a data LOCAL do processo, nunca
@@ -117,4 +117,66 @@ export async function getWeekOccurrences(
           : undefined,
       };
     });
+}
+
+/**
+ * Carrega a semana (ou a faixa) de um usuário, pronta para devolver.
+ *
+ * Isto morava dentro de `week.routes.ts`. Saiu de lá quando o MCP remoto
+ * precisou da mesma coisa: ler as tasks, juntar os dias extras e chamar o
+ * motor. Duplicar significaria que um `readOnly` esquecido de um lado
+ * apareceria num canal e não no outro — que é exatamente o bug que o I6 já
+ * custou uma vez.
+ */
+export async function loadWeek(userId: string, start: string, end: string) {
+  const [tasks, extraOccurrences] = await Promise.all([
+    listTasks(userId, undefined, true),
+    getExtraOccurrencesForUser(userId, start, end),
+  ]);
+
+  const extraByTaskId = new Map<string, string[]>();
+  for (const eo of extraOccurrences) {
+    const list = extraByTaskId.get(eo.taskId) ?? [];
+    list.push(eo.date);
+    extraByTaskId.set(eo.taskId, list);
+  }
+
+  return getWeekOccurrences(
+    userId,
+    tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      type: task.type as 'RECURRING' | 'SCHEDULED',
+      weekdays: task.weekdays,
+      date: task.date ?? undefined,
+      endDate: task.endDate ?? undefined,
+      startTime: task.startTime,
+      endTime: task.endTime ?? undefined,
+      reminder: task.reminder,
+      reminderMin: task.reminderMin,
+      active: task.active,
+      categoryId: task.categoryId ?? undefined,
+      category: task.category ?? undefined,
+      recurrenceType: task.recurrenceType,
+      biweeklyAnchor: task.biweeklyAnchor ?? undefined,
+      monthlyDay: task.monthlyDay ?? undefined,
+      monthlyWeekday: task.monthlyWeekday ?? undefined,
+      monthlyWeek: task.monthlyWeek ?? undefined,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      yearlyMonth: (task as any).yearlyMonth ?? undefined,
+      deletedAt: task.deletedAt ?? undefined,
+      pausedUntil: task.pausedUntil ?? undefined,
+      notes: task.notes ?? undefined,
+      // I6: sem estes dois, o cartão de feriado chegava ao front como item
+      // comum — com lápis, lixeira e caixa de marcar. Este mapeamento reconstrói
+      // a task campo a campo, então tudo que não está escrito aqui some.
+      readOnly: task.readOnly ?? false,
+      externalSource: task.externalSource ?? 'manual',
+      extraDays: extraByTaskId.get(task.id) ?? [],
+    })),
+    start,
+    undefined,
+    end,
+  );
+
 }
