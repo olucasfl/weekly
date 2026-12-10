@@ -56,7 +56,7 @@ export type HolidayRow = {
 export function holidaysForYear(
   year: number,
   scope: HolidayOptions['scope'],
-  place: { uf?: string | null; city?: string | null } = {},
+  place: { uf?: string | null; city?: string | null; custom?: { date: string; name: string }[] } = {},
 ): HolidayRow[] {
   // `new Holidays('BR', uf, city)` acumula: nacional + estadual + municipal. Uma
   // sigla que a biblioteca não conheça faria o construtor devolver um objeto sem
@@ -95,6 +95,35 @@ export function holidaysForYear(
     if (anterior && (anterior.optional === optional || !anterior.optional)) continue;
     if (anterior) out.splice(out.indexOf(anterior), 1);
     const linha = { date, name: h.name, optional };
+    seen.set(date, linha);
+    out.push(linha);
+  }
+
+  /*
+   * Os feriados que a pessoa acrescentou entram por último e GANHAM de qualquer
+   * linha da biblioteca na mesma data.
+   *
+   * Quem digitou "8 de dezembro, Padroeira" sabe da sua cidade mais do que uma
+   * base genérica — se as duas discordam, a pessoa está certa. E ganhar importa
+   * na prática: sem isso, um feriado próprio que caísse sobre um ponto
+   * facultativo nacional seria descartado pelo dedupe, e ele digitaria de novo
+   * sem entender por que não aparece.
+   */
+  for (const c of place.custom ?? []) {
+    const m = /^(\d{2})-(\d{2})$/.exec(c.date.trim());
+    if (!m) continue;
+    const mes = Number(m[1]);
+    const dia = Number(m[2]);
+    if (mes < 1 || mes > 12 || dia < 1 || dia > 31) continue;
+    const date = `${year}-${m[1]}-${m[2]}`;
+    // 31/02 não existe: o Date normalizaria para março e o feriado apareceria
+    // no dia errado, calado.
+    const d = new Date(`${date}T12:00:00`);
+    if (Number.isNaN(d.getTime()) || d.getUTCDate() !== dia) continue;
+
+    const anterior = seen.get(date);
+    if (anterior) out.splice(out.indexOf(anterior), 1);
+    const linha = { date, name: c.name.trim() || 'Feriado', optional: false };
     seen.set(date, linha);
     out.push(linha);
   }

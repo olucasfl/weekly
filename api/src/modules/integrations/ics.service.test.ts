@@ -215,3 +215,48 @@ describe('feriados por estado e município', () => {
     expect(new Set(datas).size).toBe(datas.length);
   });
 });
+
+describe('feriados que a pessoa acrescenta', () => {
+  const oito = [{ date: '12-08', name: 'Padroeira da cidade' }];
+
+  it('8 de dezembro entra, e em todo ano pedido', () => {
+    for (const ano of [2026, 2027, 2028]) {
+      const r = holidaysForYear(ano, 'national', { custom: oito });
+      const achado = r.find((h) => h.date === `${ano}-12-08`);
+      expect(achado?.name).toBe('Padroeira da cidade');
+      expect(achado?.optional).toBe(false);
+    }
+  });
+
+  it('ganha da biblioteca quando cai na mesma data', () => {
+    // 25 de dezembro é Natal na lib; o nome da pessoa prevalece.
+    const r = holidaysForYear(2027, 'national', {
+      custom: [{ date: '12-25', name: 'Natal, do meu jeito' }],
+    });
+    const natais = r.filter((h) => h.date === '2027-12-25');
+    expect(natais).toHaveLength(1);
+    expect(natais[0].name).toBe('Natal, do meu jeito');
+  });
+
+  /*
+   * 31 de fevereiro não existe, e `new Date('2027-02-31')` não reclama: ele
+   * rola para 3 de março. O feriado apareceria no dia errado, sem erro nenhum
+   * na tela — o pior tipo de defeito.
+   */
+  it('data impossível é descartada, não rolada para o mês seguinte', () => {
+    const r = holidaysForYear(2027, 'national', {
+      custom: [{ date: '02-31', name: 'Não existe' }, { date: '13-01', name: 'Nem este' }],
+    });
+    expect(r.some((h) => h.name === 'Não existe')).toBe(false);
+    expect(r.some((h) => h.name === 'Nem este')).toBe(false);
+    expect(r.some((h) => h.date === '2027-03-03')).toBe(false);
+  });
+
+  it('29 de fevereiro entra só no ano bissexto', () => {
+    const bissexto = [{ date: '02-29', name: 'Bissexto' }];
+    expect(holidaysForYear(2028, 'national', { custom: bissexto })
+      .some((h) => h.date === '2028-02-29')).toBe(true);
+    expect(holidaysForYear(2027, 'national', { custom: bissexto })
+      .some((h) => h.name === 'Bissexto')).toBe(false);
+  });
+});

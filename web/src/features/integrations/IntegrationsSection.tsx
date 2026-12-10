@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useIntegrations, useSetIntegration, useHolidayPlaces } from '../../lib/hooks';
 import { PlacePicker, placeLabel } from './PlacePicker';
+import { CustomHolidays, type CustomHoliday } from './CustomHolidays';
 import { Badge, ListSkeleton, LoadFailed, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import type { Integration } from '../../lib/types';
@@ -263,9 +264,10 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
 
 /* ─── feriados ────────────────────────────────────────────────────────────── */
 
-function HolidaysBlock({ integration, onChange }: BlockProps) {
+function HolidaysBlock({ integration, onChange, busy }: BlockProps) {
   const o = integration.options as {
     scope: string; years: string; uf?: string | null; city?: string | null;
+    custom?: CustomHoliday[];
   };
   const { data: places } = useHolidayPlaces();
   const lugar = placeLabel(places, { uf: o.uf, city: o.city });
@@ -341,6 +343,22 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
                 { value: 'current', label: `Só ${ANO_ATUAL}` },
                 { value: 'current+next', label: `${ANO_ATUAL} e ${ANO_QUE_VEM}` },
               ]}
+            />
+          </Labelled>
+
+          {/*
+            Os feriados municipais que nenhuma base tem. Ficam por último porque
+            são a exceção: a maioria resolve tudo com estado e escopo, e quem
+            precisa de 8 de dezembro já veio procurando.
+          */}
+          <Labelled
+            label="Feriados da sua cidade"
+            hint="Não existe lista pública dos feriados municipais do Brasil. Os que a sua cidade tem e não apareceram, acrescente aqui."
+          >
+            <CustomHolidays
+              value={o.custom ?? []}
+              busy={busy}
+              onChange={(custom) => onChange({ options: { custom } })}
             />
           </Labelled>
         </div>

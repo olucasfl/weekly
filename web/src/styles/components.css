@@ -2575,11 +2575,103 @@
 .place-picker { display: grid; gap: var(--s3); }
 .place-picker__note { font-size: 0.86rem; line-height: 1.45; }
 
-/* Boas-vindas: a pergunta da cidade. */
-.onboard-city { display: grid; gap: var(--s3); margin-block: var(--s4); }
-.onboard-city__icon { color: var(--accent); margin: 0; }
-.onboard-city__actions {
-  display: flex; gap: var(--s2); justify-content: flex-end;
-  margin-top: var(--s4);
+/* ─── Boas-vindas: a pergunta da cidade ───────────────────────────────────
+   Tudo centrado e numa coluna só. A primeira versão tinha o alfinete solto numa
+   linha à esquerda, o campo colado no rótulo e os botões espremidos no canto —
+   num celular aquilo não lia como pergunta, lia como formulário quebrado. */
+.onboard-city {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--sp-5);
+  padding-block: var(--sp-4) var(--sp-2);
 }
-.onboard-city__foot { font-size: 0.84rem; margin-top: var(--s3); }
+
+/* O alfinete num disco, para ser um sinal e não um caractere perdido. */
+.onboard-city__badge {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0;
+  border-radius: 50%;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.onboard-city__lead {
+  margin: 0;
+  max-width: 34ch;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* Os campos ocupam a largura; só o TEXTO é centrado. Um <select> centralizado
+   com o rótulo deslocado fica difícil de mirar com o polegar. */
+.onboard-city > .reveal:nth-child(3) { width: 100%; }
+.onboard-city .place-picker { text-align: left; }
+
+.onboard-city__foot {
+  margin: 0;
+  max-width: 36ch;
+  font-size: var(--fs-body-s);
+  line-height: 1.5;
+}
+
+/* ─── Feriados próprios da cidade ──────────────────────────────────────────
+   Dia e mês em dois <select>, e não um <input type="date">: o feriado repete
+   todo ano, e um campo de data pediria um ano que não significa nada aqui —
+   quem digitasse 2026 veria o feriado sumir em 2027. */
+.custom-hol { display: grid; gap: var(--sp-3); }
+
+.custom-hol__list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--line);
+}
+
+.custom-hol__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  background: var(--surface);
+}
+
+.custom-hol__when {
+  flex: 0 0 auto;
+  font-size: var(--fs-body-s);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-hol__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.custom-hol__add { display: grid; gap: var(--sp-2); }
+
+/* No celular os três campos empilham em duas linhas; a partir de 560px cabem
+   lado a lado sem espremer o nome, que é o que mais precisa de espaço. */
+.custom-hol__date {
+  display: grid;
+  grid-template-columns: 5rem 1fr auto;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+@media (max-width: 380px) {
+  .custom-hol__date { grid-template-columns: 1fr 1fr; }
+  .custom-hol__date > button { grid-column: 1 / -1; }
+}

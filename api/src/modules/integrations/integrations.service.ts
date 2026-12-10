@@ -48,6 +48,17 @@ export type HolidayOptions = {
    */
   city?: string | null;
   /**
+   * Feriados que a pessoa acrescenta à mão, no formato `MM-DD`.
+   *
+   * Existem porque não há lista pública confiável dos 5.570 municípios: 8 de
+   * dezembro é feriado em muitas cidades e em nenhuma base aberta. Guardados sem
+   * o ano, porque feriado municipal repete todo ano — guardar `2026-12-08`
+   * faria sumir em 2027, que é exatamente o erro que o padrão `current` já
+   * cometeu uma vez.
+   */
+  custom?: { date: string; name: string }[];
+
+  /**
    * Se já perguntamos onde a pessoa mora. Fica aqui, e não no aparelho, para a
    * pergunta não voltar em cada celular ou navegador novo.
    */
