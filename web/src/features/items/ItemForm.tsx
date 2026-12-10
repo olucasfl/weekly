@@ -20,10 +20,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { GripVertical, Plus, Sparkles, X } from 'lucide-react';
 import { describeParsed, parseNaturalInput } from '@shared/naturalInput';
 import { Sheet } from '../../components/Sheet';
+import { CategoryPicker } from '../../components/CategoryPicker';
 import {
   Badge, Button, Chip, Field, Input, Select, SwitchRow, Textarea,
 } from '../../components/ui';
-import { useCategories, useSaveItem } from '../../lib/hooks';
+import { useSaveItem } from '../../lib/hooks';
 import { addDaysISO, mondayOfISO, orderedDayNames, orderedWeekdays, todayISO } from '../../lib/date';
 import { DAY_NAMES, MONTH_NAMES_FULL, REMINDER_OPTIONS, COUNTDOWN_OPTIONS } from '../../lib/constants';
 import type { Item, ItemDraft, Recurrence } from '../../lib/types';
@@ -119,7 +120,6 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
   const [titleError, setTitleError] = useState<string | null>(null);
   const pristine = useRef(base);
 
-  const { data: categories = [] } = useCategories(open);
   const save = useSaveItem(onError);
 
   useEffect(() => {
@@ -458,23 +458,18 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             </Field>
           </div>
 
-          {/* F2: categoria também em evento */}
+          {/* F2: categoria também em evento. Virou botão que abre (dez/2026),
+              pelo mesmo motivo da Semana — e aqui com um ganho a mais: dá para
+              criar a categoria sem abandonar o formulário pela metade. */}
           <div className="col" style={{ gap: 'var(--sp-3)' }}>
             <span className="form-label">Categoria</span>
-            <div className="filter-row">
-              <Chip on={draft.categoryId === null} onClick={() => set('categoryId', null)}>
-                Nenhuma
-              </Chip>
-              {categories.map((c) => (
-                <Chip
-                  key={c.id}
-                  dot={c.color}
-                  on={draft.categoryId === c.id}
-                  onClick={() => set('categoryId', c.id)}
-                >
-                  {c.name}
-                </Chip>
-              ))}
+            <div>
+              <CategoryPicker
+                variant="pick"
+                value={draft.categoryId ?? null}
+                onChange={(id) => set('categoryId', id)}
+                onError={onError}
+              />
             </div>
           </div>
         </div>

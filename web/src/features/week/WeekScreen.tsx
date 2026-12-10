@@ -12,6 +12,7 @@
  *  §9   no PC, uma coluna por dia + painel do dia ao lado. Não é grade de horas.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { CategoryPicker } from '../../components/CategoryPicker';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, CheckCheck, ChevronLeft, ChevronRight, LayoutGrid, List, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
@@ -20,7 +21,7 @@ import { Sheet } from '../../components/Sheet';
 import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
 import { DayRitual, ritualModeFor, type RitualMode } from './DayRitual';
 import {
-  Button, Chip, Empty, IconButton, Kbd, ListSkeleton, Segmented,
+  Button, Empty, IconButton, Kbd, ListSkeleton, Segmented,
 } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { ItemCard } from '../items/ItemCard';
@@ -274,20 +275,17 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
           </div>
         </div>
 
-        {/* F6: o filtro por categoria, que já existia no código e nunca aparecia */}
+        {/* F6: o filtro por categoria. Virou botão que abre (dez/2026): a faixa
+            de pílulas crescia com o número de categorias e empurrava a semana
+            para fora da tela. */}
         {categories.length > 0 && mode !== 'month' && (
-          <div className="filter-row" style={{ marginBottom: 'var(--sp-5)' }}>
-            <Chip on={filterCat === null} onClick={() => setFilterCat(null)}>Tudo</Chip>
-            {categories.map((c) => (
-              <Chip
-                key={c.id}
-                dot={c.color}
-                on={filterCat === c.id}
-                onClick={() => setFilterCat(filterCat === c.id ? null : c.id)}
-              >
-                {c.name}
-              </Chip>
-            ))}
+          <div style={{ marginBottom: 'var(--sp-5)' }}>
+            <CategoryPicker
+              variant="filter"
+              value={filterCat}
+              onChange={setFilterCat}
+              onError={(m) => toast.error(m)}
+            />
           </div>
         )}
 
