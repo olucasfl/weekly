@@ -28,7 +28,27 @@ const TABS = [
 
 type Caixa = { x: number; y: number; w: number; h: number };
 
-const ultima: Record<string, Caixa | undefined> = {};
+/*
+ * ONDE A PÍLULA ESTAVA, E O TRAJETO QUE ELA AINDA DEVE.
+ *
+ * A barra REMONTA a cada navegação — cada tela desenha a própria `AppNav`, e
+ * entre uma e outra ainda passa pela `ScreenFallback`, que desenha mais uma.
+ * São dois ou três elementos diferentes para um movimento só.
+ *
+ * A primeira versão guardava apenas a última caixa. O primeiro elemento a
+ * montar consumia a animação e era descartado meio quadro depois; o que ficava
+ * na tela já via `antes === alvo` e aparecia parado no destino. Medido: zero
+ * animações 40ms após o toque, pílula já no lugar certo. Ou seja, funcionava e
+ * não se via.
+ *
+ * Agora o trajeto é guardado com a HORA em que começou. Quem montar depois
+ * recomeça a mesma animação e adianta para o ponto em que ela ia
+ * (`currentTime`), em vez de voltar ao início ou desistir.
+ */
+const DUR_PILULA = 220;
+
+const ultima: Record<string, { caixa: Caixa; path: string } | undefined> = {};
+const trajeto: Record<string, { de: Caixa; em: number } | undefined> = {};
 
 function Indicador({ slot }: { slot: string }) {
   const { pathname } = useLocation();
@@ -49,8 +69,13 @@ function Indicador({ slot }: { slot: string }) {
       if (!a || a.width === 0 || p.width === 0) { el.style.opacity = '0'; return; }
 
       const alvo: Caixa = { x: a.left - p.left, y: a.top - p.top, w: a.width, h: a.height };
-      const antes = ultima[slot];
-      ultima[slot] = alvo;
+
+      // Rota nova abre um trajeto; remontagem na MESMA rota herda o que já havia.
+      const anterior = ultima[slot];
+      if (!anterior || anterior.path !== pathname) {
+        trajeto[slot] = anterior ? { de: anterior.caixa, em: performance.now() } : undefined;
+      }
+      ultima[slot] = { caixa: alvo, path: pathname };
 
       /*
        * O LUGAR CERTO PRIMEIRO, o trajeto depois.
@@ -73,18 +98,41 @@ function Indicador({ slot }: { slot: string }) {
       el.style.transform = `translate(${alvo.x}px, ${alvo.y}px)`;
       el.style.opacity = '1';
 
-      if (!comGesto || !antes) return;
-      if (antes.x === alvo.x && antes.w === alvo.w) return;
+      const t = trajeto[slot];
+
+      /*
+       * Num trajeto, a pílula tem de JÁ ESTAR VISÍVEL quando sai.
+       *
+       * Ela remonta a cada navegação, então nasce em `opacity: 0` e o CSS a
+       * esvai em 160ms — bem em cima dos 220ms da viagem. O resultado era uma
+       * pílula pálida atravessando a barra: parecia que ela aparecia no lugar
+       * novo, não que tinha ido até lá. Aqui o fundido é desligado por um
+       * quadro, e o que se vê é o movimento.
+       *
+       * Sem trajeto (primeira pintura, virar o aparelho), o fundido fica: é
+       * uma pílula surgindo do nada, e surgir seco é pior.
+       */
+      if (t) {
+        el.style.transition = 'none';
+        void el.offsetWidth;
+        el.style.transition = '';
+      }
+      if (!comGesto || !t) return;
+      if (t.de.x === alvo.x && t.de.w === alvo.w) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       if (typeof el.animate !== 'function') return;
 
-      el.animate(
+      const decorrido = performance.now() - t.em;
+      if (decorrido >= DUR_PILULA) return; // outro elemento já percorreu tudo
+
+      const anim = el.animate(
         [
-          { transform: `translate(${antes.x}px, ${antes.y}px)`, width: `${antes.w}px` },
+          { transform: `translate(${t.de.x}px, ${t.de.y}px)`, width: `${t.de.w}px` },
           { transform: `translate(${alvo.x}px, ${alvo.y}px)`, width: `${alvo.w}px` },
         ],
-        { duration: 220, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+        { duration: DUR_PILULA, easing: 'cubic-bezier(.22, 1, .36, 1)' },
       );
+      if (decorrido > 0) anim.currentTime = decorrido;
     };
 
     medir(true);

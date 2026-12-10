@@ -495,8 +495,23 @@
    ancestral vira bloco de contenção e faria a barra fixa pular a cada troca.
    Por isso a barra fica parada e só o conteúdo entra — que é o que se quer. */
 
-.screen-anim .shell__main {
-  animation: screen-in var(--dur-screen) var(--ease-out) both;
+/*
+ * A TELA ENTRA EM PARTES, NÃO EM BLOCO.
+ *
+ * Antes o `main` inteiro aparecia de uma vez. Opacidade num retângulo de tela
+ * cheia, em 320ms, é quase invisível: não se vê nada CHEGANDO, se vê um
+ * clarão. "As coisas não vêm aos poucos" foi exatamente isso.
+ *
+ * Agora cada bloco do topo — cabeçalho, abas, busca, lista — entra 45ms depois
+ * do anterior. O percurso inteiro cabe em ~400ms, e o olho acompanha a
+ * montagem em vez de encontrar a tela pronta.
+ *
+ * A animação vai nos FILHOS do `main`, nunca num ancestral da `.bottom-nav`:
+ * um `transform` em ancestral vira bloco de contenção e a barra fixa pularia
+ * a cada troca de tela.
+ */
+.screen-anim .shell__main > * {
+  animation: screen-in var(--dur-base) var(--ease-out) both;
 }
 
 @keyframes screen-in {
@@ -504,6 +519,30 @@
   to   { opacity: 1; transform: none; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .screen-anim .shell__main > *:nth-child(2)     { animation-delay:  45ms; }
+  .screen-anim .shell__main > *:nth-child(3)     { animation-delay:  90ms; }
+  .screen-anim .shell__main > *:nth-child(4)     { animation-delay: 135ms; }
+  .screen-anim .shell__main > *:nth-child(5)     { animation-delay: 180ms; }
+  .screen-anim .shell__main > *:nth-child(n + 6) { animation-delay: 215ms; }
+}
+
+/*
+ * Movimento reduzido não é "nada acontece".
+ *
+ * A regra antiga era `animation: none`, e quem liga Reduzir Movimento no
+ * iPhone ficava sem transição nenhuma — o app parecia quebrado, não calmo. A
+ * preferência é contra DESLOCAMENTO; um esmaecer continua legível e não
+ * provoca enjoo. Então some o translate e o escalonamento, fica o fundido.
+ */
+@keyframes screen-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .screen-anim .shell__main { animation: none; }
+  .screen-anim .shell__main > * {
+    animation-name: screen-fade;
+    animation-duration: var(--dur-fast);
+  }
 }

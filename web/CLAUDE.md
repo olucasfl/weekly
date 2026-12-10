@@ -147,11 +147,19 @@ Três peças:
 - **`ScreenFallback`** desenha a `AppNav` junto com o esqueleto, então a barra
   nunca sai do lugar. Espera **140ms** antes de aparecer: pedaço em cache
   resolve antes e nada pisca; pedaço lento mostra que o app está vivo.
-- **`.screen-anim .shell__main`** anima a entrada (`--dur-screen`). A animação
-  vai no `main`, **nunca num ancestral da `.bottom-nav`**: um `transform` em
-  ancestral vira bloco de contenção e faria a barra fixa pular a cada troca. A
-  `key` é a SEÇÃO — `/`, `/dia`, `/semana`, `/mes` e `/novo` contam como uma
-  só, senão andar de dia remontaria a WeekScreen e refaria os pedidos.
+- **Os FILHOS de `.shell__main`** entram em cascata, 45ms um depois do outro
+  (`--dur-base` cada). Animar o `main` inteiro não resolvia: opacidade num
+  retângulo de tela cheia é um clarão, não uma chegada — "as coisas não vêm
+  aos poucos" foi essa queixa. A animação vai nos filhos, **nunca num
+  ancestral da `.bottom-nav`**: um `transform` em ancestral vira bloco de
+  contenção e a barra fixa pularia a cada troca. A `key` é a SEÇÃO — `/`,
+  `/dia`, `/semana`, `/mes` e `/novo` contam como uma só, senão andar de dia
+  remontaria a WeekScreen e refaria os pedidos.
+
+> **Movimento reduzido não é "nada acontece".** A regra era `animation:
+> none`, e quem liga Reduzir Movimento no iPhone ficava sem transição
+> nenhuma — o app parecia quebrado, não calmo. A preferência é contra
+> DESLOCAMENTO: agora some o translate e o escalonamento, e fica o fundido.
 - **`.nav-ind`**, uma pílula única que anda entre as abas (antes cada aba
   acendia a sua, e a cor trocava de lugar sem percorrer o caminho).
 
@@ -162,6 +170,15 @@ Três peças:
 > tinha saído. Do jeito atual, se a animação não rodar, o pior caso é não ter o
 > gesto. A posição anterior vive num `Record` fora do componente, porque a
 > barra remonta a cada navegação e precisa saber de onde veio.
+
+> **E o trajeto guarda a HORA em que começou.** Só a caixa não bastava: o
+> primeiro elemento a montar (o da `ScreenFallback`) consumia a animação e era
+> descartado meio quadro depois; o que ficava na tela via `antes === alvo` e
+> nascia parado no destino. Medido: zero animações 40ms após o toque. Agora
+> quem monta depois recomeça a mesma animação e adianta para onde ela ia
+> (`currentTime`). A pílula também **desliga o fundido** quando há trajeto:
+> nascendo em `opacity: 0` com 160ms de transição, ela atravessava a barra
+> pálida e parecia aparecer no lugar novo em vez de ir até lá.
 
 ## 4. Estado e dados
 
