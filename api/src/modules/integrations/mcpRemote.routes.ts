@@ -30,7 +30,27 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
+import { createTask, listTasks, updateTask } from '../tasks/tasks.service.js';
+import { listCategories } from '../categories/categories.service.js';
+import { markCompletion, skipOccurrence } from '../completions/completions.service.js';
 import { todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
+
+/** Toda tool devolve texto; o modelo lê JSON melhor do que prosa. */
+function asText(value: unknown) {
+  return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+/**
+ * Recusa de escrita no escopo `read`.
+ *
+ * A trava é aqui, no servidor, e não na descrição da tool: o modelo não é a
+ * autoridade sobre o que ele pode fazer. Com "só ler" ligado, a tool existe no
+ * catálogo e responde que não — em vez de sumir — para o Claude saber explicar
+ * à pessoa por que não fez, em vez de inventar que fez.
+ */
+const RECUSA = asText({
+  erro: 'Este acesso é só de leitura. Para criar ou alterar, mude a integração para "Ler e escrever" na tela de Integrações do Weekly.',
+});
 
 /** O token vem no cabeçalho; devolve o dono e o escopo, ou null. */
 async function userFromHeader(header: string | undefined) {
@@ -49,17 +69,103 @@ async function userFromHeader(header: string | undefined) {
  * usuário daquela chamada. Um servidor só, de vida longa, teria de descobrir de
  * quem é cada requisição — e aí um token vazaria para a conversa de outro.
  */
-function buildServer(userId: string) {
+function buildServer(userId: string, canWrite: boolean) {
   const server = new McpServer({ name: 'weekly', version: '1.0.0' });
+
+  /* ─── 1. a semana ───────────────────────────────────────────────────────── */
 
   server.tool(
     'weekly_get_week',
-    'Lê as ocorrências de uma semana com o estado de cada uma: feito, pulado, etapas. É daqui que se responde "o que tenho hoje?".',
-    { weekStart: z.string().optional().describe('Segunda-feira da semana, YYYY-MM-DD. Omitido: a semana atual.') },
-    async ({ weekStart }) => {
+    'Lê as ocorrências de uma semana (ou faixa de datas) com o estado de cada uma: feito, pulado, etapas. É daqui que se responde "o que tenho hoje?" e "por que esta rotina não apareceu?".',
+    {
+      weekStart: z.string().optional().describe('Primeiro dia da faixa, YYYY-MM-DD. Omitido: a semana atual.'),
+      to: z.string().optional().describe('Último dia da faixa, YYYY-MM-DD. Sem ele, são 7 dias.'),
+    },
+    async ({ weekStart, to }) => {
       const start = weekStart ?? weekStartISO(todayISO());
-      const week = await loadWeek(userId, start, weekEndISO(start));
-      return { content: [{ type: 'text' as const, text: JSON.stringify(week, null, 2) }] };
+      return asText(await loadWeek(userId, start, to ?? weekEndISO(start)));
+    },
+  );
+
+  /* ─── 2. os itens, que são a REGRA e não os dias ─────────────────────────── */
+
+  server.tool(
+    'weekly_list_items',
+    'Lista as rotinas e eventos cadastrados, com a regra de recorrência de cada um. Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
+    {},
+    async () => asText(await listTasks(userId)),
+  );
+
+  /* ─── 3. categorias ──────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_list_categories',
+    'Lista as categorias, com id e cor. Chame antes de criar itens em massa: categoryId precisa de um id que exista.',
+    {},
+    async () => asText(await listCategories(userId)),
+  );
+
+  /* ─── 4. criar ───────────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_create_item',
+    'Cria uma rotina (recorrente) ou um evento (data única). Para cadastro em massa, chame uma vez por item. Cada recorrência exige os campos que usa — a API recusa e diz em português qual falta.',
+    {
+      title: z.string(),
+      type: z.enum(['RECURRING', 'SCHEDULED']).describe('RECURRING = rotina que repete. SCHEDULED = evento com data.'),
+      startTime: z.string().describe('HH:MM. Use 00:00 quando a hora não importa.'),
+      endTime: z.string().optional(),
+      date: z.string().optional().describe('YYYY-MM-DD. Obrigatório em SCHEDULED; em RECURRING é a data de início.'),
+      endDate: z.string().optional(),
+      recurrenceType: z.enum(['weekly', 'biweekly', 'monthly_date', 'monthly_weekday', 'yearly']).optional(),
+      weekdays: z.array(z.number().min(0).max(6)).optional().describe('0=domingo … 6=sábado. Para weekly e biweekly.'),
+      biweeklyAnchor: z.string().optional().describe('YYYY-MM-DD de uma segunda de referência, para biweekly.'),
+      monthlyDay: z.number().optional(),
+      monthlyWeekday: z.number().optional(),
+      monthlyWeek: z.number().optional().describe('1 a 5, ou -1 para a última do mês.'),
+      yearlyMonth: z.number().optional(),
+      categoryId: z.string().optional(),
+      notes: z.string().optional(),
+      important: z.boolean().optional(),
+    },
+    async (input) => {
+      if (!canWrite) return RECUSA;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return asText(await createTask(userId, input as any));
+    },
+  );
+
+  /* ─── 5. editar ──────────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_update_item',
+    'Edita um item que já existe. Manda só os campos que mudam, com os mesmos nomes de weekly_create_item.',
+    {
+      id: z.string(),
+      patch: z.record(z.unknown()),
+    },
+    async ({ id, patch }) => {
+      if (!canWrite) return RECUSA;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return asText(await updateTask(userId, id, patch as any));
+    },
+  );
+
+  /* ─── 6. marcar ──────────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_mark',
+    'Marca uma ocorrência como feita, não feita ou pulada. "Pulada" é diferente de "não feita": ela continua aparecendo no dia, com um sinal, e não conta contra o progresso.',
+    {
+      taskId: z.string(),
+      date: z.string().describe('YYYY-MM-DD — o dia da ocorrência, não a data do item.'),
+      done: z.boolean().optional(),
+      skipped: z.boolean().optional(),
+    },
+    async ({ taskId, date, done, skipped }) => {
+      if (!canWrite) return RECUSA;
+      if (skipped !== undefined) return asText(await skipOccurrence(userId, taskId, date, skipped));
+      return asText(await markCompletion(userId, taskId, date, done ?? false));
     },
   );
 
@@ -80,7 +186,7 @@ export async function mcpRemoteRoutes(app: FastifyInstance) {
       });
     }
 
-    const server = buildServer(auth.userId);
+    const server = buildServer(auth.userId, auth.canWrite);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
 
     reply.raw.on('close', () => {

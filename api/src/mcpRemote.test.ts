@@ -46,11 +46,14 @@ describe('/mcp — handshake', () => {
  * handshake e o catálogo de tools são os reais, passando pelo Fastify com
  * `reply.hijack()`, que é justamente a parte que podia não funcionar.
  */
+/** Mutável para o mesmo arquivo testar os dois escopos. */
+const ESCOPO = { atual: 'read' };
+
 vi.mock('./modules/integrations/integrations.service.js', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   resolveToken: async (kind: string, token: string) =>
     (kind === 'mcp' && token === 'x'.repeat(40)
-      ? { userId: 'user-1', kind: 'mcp', enabled: true, options: { access: 'read' } }
+      ? { userId: 'user-1', kind: 'mcp', enabled: true, options: { access: ESCOPO.atual } }
       : null),
 }));
 
@@ -95,6 +98,94 @@ describe('/mcp — protocolo', () => {
     const tools = payload.result.tools as { name: string; description: string }[];
     expect(tools.map((t) => t.name)).toContain('weekly_get_week');
     expect(tools[0].description).toMatch(/ocorrências/i);
+    await app.close();
+  });
+});
+
+/** Chama uma tool e devolve o texto que ela produziu. */
+async function callTool(name: string, args: Record<string, unknown> = {}) {
+  const app = await buildApp();
+  const res = await app.inject({
+    method: 'POST', url: '/mcp', headers: BOM,
+    payload: { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } },
+  });
+  const body = res.body.includes('data: ')
+    ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+    : res.json();
+  await app.close();
+  return body;
+}
+
+describe('/mcp — as seis tools', () => {
+  it('anuncia exatamente as seis, com os mesmos nomes do servidor local', async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    const nomes = (body.result.tools as { name: string }[]).map((t) => t.name).sort();
+    expect(nomes).toEqual([
+      'weekly_create_item', 'weekly_get_week', 'weekly_list_categories',
+      'weekly_list_items', 'weekly_mark', 'weekly_update_item',
+    ]);
+    await app.close();
+  });
+
+  it('toda tool tem descrição — é por ela que o modelo escolhe', async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    for (const t of body.result.tools as { name: string; description?: string }[]) {
+      expect(t.description, `${t.name} sem descrição`).toBeTruthy();
+      expect(t.description!.length).toBeGreaterThan(40);
+    }
+    await app.close();
+  });
+});
+
+describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
+  it('criar é recusado, e a recusa explica como liberar', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_create_item', {
+      title: 'não deve existir', type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20',
+    });
+    const texto = body.result.content[0].text;
+    expect(texto).toMatch(/só de leitura/i);
+    expect(texto).toMatch(/Ler e escrever/);
+  });
+
+  it('marcar também é recusado', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_mark', { taskId: 'x', date: '2026-12-10', done: true });
+    expect(body.result.content[0].text).toMatch(/só de leitura/i);
+  });
+
+  it('editar também é recusado', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { title: 'novo' } });
+    expect(body.result.content[0].text).toMatch(/só de leitura/i);
+  });
+
+  it('a tool continua no catálogo mesmo sem permissão, para o Claude saber explicar', async () => {
+    ESCOPO.atual = 'read';
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 5, method: 'tools/list', params: {} },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    expect((body.result.tools as { name: string }[]).map((t) => t.name))
+      .toContain('weekly_create_item');
     await app.close();
   });
 });

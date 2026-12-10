@@ -357,15 +357,17 @@ function McpBlock({ integration, onChange }: BlockProps) {
     <Opener
       icon={<Terminal size={18} />}
       title="Conversar com o Claude"
-      summary="Cadastrar e consultar conversando, no computador"
+      summary="Cadastrar e consultar conversando, pelo app do Claude"
       enabled={integration.enabled}
     >
       <p className="integration__text">
-        Liga um servidor MCP que roda <strong>no seu computador</strong> e fala com o
-        Weekly. Dá para cadastrar em conversa, consultar e marcar itens pelo Claude no
-        desktop. Serve principalmente para <strong>cadastrar vários de uma vez</strong>:
-        você cola a grade inteira e ele cria item por item. Não funciona pelo celular, e
-        não faz nada sozinho: só responde enquanto você conversa.
+        Dá acesso ao Weekly de dentro do app do Claude — no celular, no computador ou no
+        navegador. Serve principalmente para <strong>cadastrar vários de uma vez</strong>:
+        você cola a grade inteira e ele cria item por item, perguntando o que faltar.
+      </p>
+      <p className="integration__text">
+        Usa a <strong>sua assinatura do Claude</strong>, sem custo à parte. E não faz nada
+        sozinho: só responde enquanto você conversa.
       </p>
 
       <SwitchRow
