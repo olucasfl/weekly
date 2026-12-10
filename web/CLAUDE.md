@@ -90,6 +90,7 @@ próxima vez dela é sempre hoje ou depois.
 > "Apagar todos" na seção Passados (`DELETE /tasks/scheduled/past`), que faz
 > soft-delete em lote. O botão saiu na refatoração; a rota continua lá e hoje
 > ninguém a chama.
+
 A WeekScreen tem **três modos**, na mesma rota: Dia (lista), **Horários** e Mês.
 
 **Horários** (`TimeGridView`) é uma grade de horas de verdade: régua à esquerda,
