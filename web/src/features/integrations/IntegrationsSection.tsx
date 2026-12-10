@@ -125,7 +125,15 @@ function lastSeen(iso: string | null): string {
 
 type BlockProps = {
   integration: Integration;
-  onChange: (patch: { enabled?: boolean; rotate?: boolean; options?: Record<string, unknown>; dropCategories?: boolean }) => void;
+  /*
+   * `aoResponder` existe por causa do token do MCP, que o servidor devolve UMA
+   * vez — na resposta de ligar ou de trocar. Sem um caminho de volta até o bloco,
+   * essa resposta era descartada e o token não aparecia nunca.
+   */
+  onChange: (
+    patch: { enabled?: boolean; rotate?: boolean; options?: Record<string, unknown>; dropCategories?: boolean },
+    aoResponder?: (res: Integration) => void,
+  ) => void;
   busy: boolean;
 };
 
@@ -375,7 +383,7 @@ function McpBlock({ integration, onChange }: BlockProps) {
         on={integration.enabled}
         onChange={(next) => {
           setShown(null);
-          onChange({ enabled: next });
+          onChange({ enabled: next }, (res) => setShown(res.token));
         }}
       >
         <div className="integration__body">
@@ -405,7 +413,11 @@ function McpBlock({ integration, onChange }: BlockProps) {
           ) : (
             <p className="integration__text">
               O token já foi criado e não é mostrado de novo. Perdeu?{' '}
-              <button type="button" className="link-btn" onClick={() => onChange({ rotate: true })}>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => onChange({ rotate: true }, (res) => setShown(res.token))}
+              >
                 Gerar um novo
               </button>.
             </p>
@@ -438,9 +450,10 @@ export function IntegrationsSection() {
   const by = (kind: Integration['kind']) => data.find((d) => d.kind === kind)!;
 
   const handler = (kind: Integration['kind']) =>
-    (patch: Parameters<BlockProps['onChange']>[0]) => {
+    (patch: Parameters<BlockProps['onChange']>[0], aoResponder?: (res: Integration) => void) => {
       set.mutate({ kind, ...patch }, {
         onSuccess: (res) => {
+          aoResponder?.(res);
           if (patch.enabled === false) toast.show('Desligado');
           else if (patch.rotate) toast.show('Novo endereço gerado — o antigo parou de valer');
           else if (patch.enabled) toast.show(res.kind === 'holidays' ? 'Feriados adicionados' : 'Ligado');
