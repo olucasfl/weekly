@@ -47,6 +47,8 @@ src/
     motion.ts        # tap(), keepFocusVisible()
     naturalInput.ts  # "academia seg e qua 7h" → rascunho de item
   components/        # AppNav, Sheet, ScopeDialog, Toast, WeekRing, ui.tsx, …
+                     # SplashScreen.tsx — a splash animada; o PNG do iOS
+                     # (scripts/gen-assets.mjs) é o PRIMEIRO QUADRO dela
   features/<nome>/   # 1 pasta por tela
 ```
 
