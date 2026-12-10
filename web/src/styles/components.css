@@ -2619,59 +2619,46 @@
   line-height: 1.5;
 }
 
-/* ─── Feriados próprios da cidade ──────────────────────────────────────────
-   Dia e mês em dois <select>, e não um <input type="date">: o feriado repete
-   todo ano, e um campo de data pediria um ano que não significa nada aqui —
-   quem digitasse 2026 veria o feriado sumir em 2027. */
-.custom-hol { display: grid; gap: var(--sp-3); }
-
-.custom-hol__list {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-radius: var(--r-md);
-  overflow: hidden;
-  background: var(--line);
-}
-
-.custom-hol__row {
+/* ─── Formulário de item: as fileiras que não podem rolar de lado ──────────
+   `.filter-row` (Agenda, Metas) rola de propósito: são filtros, e o que não
+   couber é opcional. Na Repetição não é — a opção escondida à direita era
+   "Anual", e nada na tela dizia que havia mais. Aqui as pílulas QUEBRAM. */
+.repeat-row {
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
-  background: var(--surface);
-}
-
-.custom-hol__when {
-  flex: 0 0 auto;
-  font-size: var(--fs-body-s);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.custom-hol__name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-
-.custom-hol__add { display: grid; gap: var(--sp-2); }
-
-/* No celular os três campos empilham em duas linhas; a partir de 560px cabem
-   lado a lado sem espremer o nome, que é o que mais precisa de espaço. */
-.custom-hol__date {
-  display: grid;
-  grid-template-columns: 5rem 1fr auto;
+  flex-wrap: wrap;
   gap: var(--sp-2);
-  align-items: center;
 }
 
-@media (max-width: 380px) {
-  .custom-hol__date { grid-template-columns: 1fr 1fr; }
-  .custom-hol__date > button { grid-column: 1 / -1; }
+/* Um par de datas não cabe em duas colunas num celular: "10 de dez. de 2026"
+   não entra em 150px, e o campo recorta a data no meio. O par de horas cabe,
+   e separá-lo seria pior — "Começa" e "Termina" só se leem juntos. */
+@media (max-width: 560px) {
+  .field-pair--wide { grid-template-columns: 1fr; }
 }
+.field-pair--tight { grid-template-columns: 1fr 1fr; }
+
+/* ─── Os blocos do formulário ──────────────────────────────────────────────
+   Era uma lista corrida de doze campos, sem nenhuma pausa: a pessoa não via
+   onde terminava "o que é" e começava "quando". Uma linha e um título por
+   bloco bastam — caixa com borda em volta de cada um empilharia moldura sobre
+   moldura dentro de uma folha que já é uma. */
+.form-sec { display: grid; gap: var(--sp-4); }
+
+.form-sec + .form-sec {
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+
+.form-sec__title {
+  font-size: var(--fs-body-s);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin: 0;
+}
+
+/* O rodapé é fixo e cobre o fim do corpo; sem esta folga, "Mais opções" ficava
+   atrás dos botões e era impossível tocar. */
+.sheet__body { padding-bottom: var(--sp-8); }

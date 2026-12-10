@@ -315,8 +315,9 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
           </div>
         )}
 
-        {/* ─── essencial ─────────────────────────────────────────────── */}
-        <div className="stack">
+        {/* ─── o que é ──────────────────────────────────────────────── */}
+        <section className="form-sec">
+          <h3 className="form-sec__title">O item</h3>
           <Field label="O quê" error={titleError ?? undefined}>
             {({ id: fid, invalid, describedBy }) => (
               <Input
@@ -331,9 +332,18 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             )}
           </Field>
 
+        </section>
+
+        {/* ─── quando ───────────────────────────────────────────────── */}
+        <section className="form-sec">
+          <h3 className="form-sec__title">Quando</h3>
+
           <div className="col" style={{ gap: 'var(--sp-3)' }}>
             <span className="form-label">Repetição</span>
-            <div className="filter-row">
+            {/* `repeat-row` e não `filter-row`: aquela rola de lado, e aqui a
+                opção escondida à direita era "Anual" — uma escolha que a pessoa
+                não encontrava porque nada indicava que havia mais. */}
+            <div className="repeat-row">
               {REPEAT_LABELS.map(([value, label]) => (
                 <Chip
                   key={value}
@@ -350,7 +360,7 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
 
           {/* os campos que a repetição comanda */}
           {repeat === 'none' && (
-            <div className="field-pair">
+            <div className="field-pair field-pair--wide">
               <Field label="Quando">
                 {({ id: fid }) => (
                   <Input id={fid} type="date" value={draft.date}
@@ -443,7 +453,7 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             </Field>
           )}
 
-          <div className="field-pair">
+          <div className="field-pair field-pair--tight">
             <Field label="Começa">
               {({ id: fid }) => (
                 <Input id={fid} type="time" value={draft.startTime}
@@ -458,21 +468,26 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             </Field>
           </div>
 
+        </section>
+
+        {/* ─── como aparece ─────────────────────────────────────────── */}
+        <section className="form-sec">
+          <h3 className="form-sec__title">Categoria</h3>
+
           {/* F2: categoria também em evento. Virou botão que abre (dez/2026),
               pelo mesmo motivo da Semana — e aqui com um ganho a mais: dá para
-              criar a categoria sem abandonar o formulário pela metade. */}
-          <div className="col" style={{ gap: 'var(--sp-3)' }}>
-            <span className="form-label">Categoria</span>
-            <div>
+              criar a categoria sem abandonar o formulário pela metade.
+              O rótulo interno saiu: o título do bloco já diz isto, e dois
+              "Categoria" empilhados eram ruído. */}
+          <div>
               <CategoryPicker
                 variant="pick"
                 value={draft.categoryId ?? null}
                 onChange={(id) => set('categoryId', id)}
                 onError={onError}
               />
-            </div>
           </div>
-        </div>
+        </section>
 
         {/* ─── U2: mais opções ───────────────────────────────────────── */}
         <div className="stack">
