@@ -2931,3 +2931,42 @@
   gap: var(--sp-3);
   margin-top: var(--sp-4);
 }
+
+/*
+ * ─── a Agenda em grade ──────────────────────────────────────────────────
+ *
+ * Um cartão por linha desperdiçava a largura: o conteúdo de cada um é curto
+ * (título, uma linha de quando, dois botões) e vinte e tantos itens viravam
+ * uma rolagem longa de faixas quase vazias. Duas colunas é o padrão.
+ *
+ * Abaixo de 380px não cabem duas sem partir o título em três linhas, então
+ * volta a uma. Acima de 1200px cabem quatro.
+ *
+ * `minmax(0, 1fr)` e não `1fr`: o mínimo automático de uma coluna de grade
+ * é `auto`, e um título sem espaço para quebrar empurraria a coluna e
+ * estouraria a grade para fora da tela.
+ */
+.agenda-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+@media (max-width: 380px) {
+  .agenda-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 820px) {
+  .agenda-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1200px) {
+  .agenda-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/*
+ * Numa coluna o cartão fica abaixo dos 320px da container query que revela as
+ * ações, e no PC — onde hover existe — elas sumiriam até passar o mouse.
+ * Editar e apagar é o que esta tela faz; ficam sempre à vista.
+ */
+.agenda-grid .item__actions { display: flex; }

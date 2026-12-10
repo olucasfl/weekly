@@ -225,7 +225,7 @@ export function AgendaScreen() {
         )}
 
         {!isLoading && proximos.length > 0 && (
-          <div className="stack">{proximos.map(cartao)}</div>
+          <div className="agenda-grid">{proximos.map(cartao)}</div>
         )}
 
         {!isLoading && passados.length > 0 && (
@@ -246,7 +246,7 @@ export function AgendaScreen() {
             </button>
 
             {passadosAbertos && (
-              <div className="stack past__list">{passados.map(cartao)}</div>
+              <div className="agenda-grid past__list">{passados.map(cartao)}</div>
             )}
           </section>
         )}

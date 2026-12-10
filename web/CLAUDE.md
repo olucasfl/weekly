@@ -85,6 +85,16 @@ vez que o item cai, e evento passado tem data no passado — sem o grupo ele ia
 para o topo, acima do que ainda vai acontecer. Rotina nunca cai nesse grupo: a
 próxima vez dela é sempre hoje ou depois.
 
+A lista é uma **grade** (`.agenda-grid`), não uma coluna: duas por padrão,
+uma abaixo de 380px, três a partir de 820 e quatro a partir de 1200. O
+conteúdo de um cartão é curto — título, uma linha de quando, dois botões — e
+em coluna única vinte e tantos itens viravam uma rolagem longa de faixas
+quase vazias.
+
+> Numa coluna estreita o cartão fica **abaixo dos 320px** da container query
+> que revela `.item__actions`, e no PC elas sumiriam até passar o mouse. A
+> grade as mantém à vista: editar e apagar é o que esta tela faz.
+
 > Se um evento passado não aparece **nem no grupo**, ele não está sendo
 > escondido: está com `deletedAt`. Até ago/2026 a tela de Eventos tinha um botão
 > "Apagar todos" na seção Passados (`DELETE /tasks/scheduled/past`), que faz
