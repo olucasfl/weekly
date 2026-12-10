@@ -49,7 +49,7 @@ export function CityOnboarding() {
     set.mutate({
       kind: 'holidays',
       enabled: true,
-      options: { asked: true, uf: p.uf ?? null, city: p.city ?? null },
+      options: { asked: true, uf: p.uf ?? null, ibge: p.ibge ?? null },
     });
   }
 

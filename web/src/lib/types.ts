@@ -139,8 +139,7 @@ export type ItemDraft = {
  * capitais no país inteiro. A tela precisa saber disso para não prometer o que
  * não vai entregar.
  */
-export type HolidayPlace = {
-  uf: string;
-  nome: string;
-  cidades: { codigo: string; nome: string }[];
-};
+export type HolidayPlace = { uf: string; nome: string };
+
+/** `temFeriado: false` = a cidade existe, mas a base não tem feriado dela. */
+export type HolidayCity = { id: number; nome: string; temFeriado: boolean };

@@ -14,7 +14,7 @@ import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle, CalendarDays, Check, ChevronDown, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
 } from 'lucide-react';
-import { useIntegrations, useSetIntegration, useHolidayPlaces } from '../../lib/hooks';
+import { useIntegrations, useSetIntegration, useHolidayCities, useHolidayPlaces } from '../../lib/hooks';
 import { PlacePicker, placeLabel } from './PlacePicker';
 import { Badge, ListSkeleton, LoadFailed, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
@@ -265,10 +265,11 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
 
 function HolidaysBlock({ integration, onChange, busy }: BlockProps) {
   const o = integration.options as {
-    scope: string; years: string; uf?: string | null; city?: string | null;
+    scope: string; years: string; uf?: string | null; ibge?: number | null;
   };
   const { data: places } = useHolidayPlaces();
-  const lugar = placeLabel(places, { uf: o.uf, city: o.city });
+  const { data: cidades } = useHolidayCities(o.uf);
+  const lugar = placeLabel(places, cidades, { uf: o.uf, ibge: o.ibge });
 
   return (
     <Opener
@@ -299,8 +300,8 @@ function HolidaysBlock({ integration, onChange, busy }: BlockProps) {
               : 'Sem o estado, entram só os 12 feriados nacionais.'}
           >
             <PlacePicker
-              value={{ uf: o.uf, city: o.city }}
-              onChange={(p) => onChange({ options: { uf: p.uf, city: p.city } })}
+              value={{ uf: o.uf, ibge: o.ibge }}
+              onChange={(p) => onChange({ options: { uf: p.uf, ibge: p.ibge } })}
             />
           </Labelled>
           <Labelled

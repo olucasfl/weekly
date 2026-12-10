@@ -8,7 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api } from './api';
 import { invalidationGroups, qk } from './queryKeys';
-import type { Category, Dashboard, Goal, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
+import type { Category, Dashboard, Goal, HolidayCity, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
 import { weekEndISO } from './date';
 
 /* ─── leitura ─────────────────────────────────────────────────────────────── */
@@ -380,7 +380,22 @@ export function useHolidayPlaces() {
     gcTime: Infinity,
   });
 }
+
 
+/**
+ * Os municípios de um estado. Só busca depois de o estado estar escolhido:
+ * são 5.570 no país, e baixar todos para escolher um seria 260 KB de dado
+ * móvel por nada. Cacheado para sempre, pela mesma razão dos estados.
+ */
+export function useHolidayCities(uf: string | null | undefined) {
+  return useQuery({
+    queryKey: qk.integrations.cities(uf ?? ''),
+    queryFn: () => api<HolidayCity[]>(`/integrations/holidays/cities/${uf}`),
+    enabled: Boolean(uf),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
 export function useSetIntegration() {
   const qc = useQueryClient();
   return useMutation({

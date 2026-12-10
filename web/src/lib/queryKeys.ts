@@ -48,6 +48,7 @@ export const qk = {
   integrations: {
     all: ['integrations'] as const,
     places: ['integrations','holiday-places'] as const,
+    cities: (uf: string) => ['integrations','holiday-cities',uf] as const,
   },
 
   dashboard: {

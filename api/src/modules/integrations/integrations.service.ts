@@ -45,8 +45,12 @@ export type HolidayOptions = {
    * O município. A `date-holidays` só tem dados municipais de duas cidades no
    * Brasil inteiro (São Paulo e Rio de Janeiro) — para as outras isto é só o
    * rótulo que a tela mostra, e os feriados entram até o nível estadual.
+   */  /**
+   * O município, pelo código do IBGE. Substituiu o `city` de texto que ia para
+   * a `date-holidays`: ela conhece 6 municípios, a tabela derivada conhece
+   * 3.828. Um `city` guardado antes fica como JSON sem uso — ninguém o lê.
    */
-  city?: string | null;
+  ibge?: number | null;
   /**
    * Se já perguntamos onde a pessoa mora. Fica aqui, e não no aparelho, para a
    * pergunta não voltar em cada celular ou navegador novo.

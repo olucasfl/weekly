@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildIcs, type IcsOccurrence } from './ics.service.js';
 import { DEFAULTS, type IcsOptions } from './integrations.service.js';
-import { holidaysForYear } from './holidays.service.js';
+import { holidayCities, holidayPlaces, holidaysForYear } from './holidays.service.js';
 
 /**
  * O `.ics` e os feriados (Etapa 4).
@@ -180,6 +180,11 @@ describe('holidaysForYear', () => {
   });
 });
 
+/** Códigos do IBGE, não nomes: é o que a tabela e as opções guardam. */
+const SAO_PAULO = 3550308;
+const RIO = 3304557;
+const RECIFE = 2611606;
+
 describe('feriados por estado e município', () => {
   it('o estado acrescenta feriados que o nacional não tem', () => {
     const nacional = holidaysForYear(2027, 'national');
@@ -190,7 +195,7 @@ describe('feriados por estado e município', () => {
 
   it('o município acrescenta sobre o estado', () => {
     const sp = holidaysForYear(2027, 'national', { uf: 'SP' });
-    const capital = holidaysForYear(2027, 'national', { uf: 'SP', city: 'SP' });
+    const capital = holidaysForYear(2027, 'national', { uf: 'SP', ibge: SAO_PAULO });
     // Aniversário da cidade de São Paulo, 25 de janeiro.
     expect(capital.some((h) => h.date === '2027-01-25')).toBe(true);
     expect(sp.some((h) => h.date === '2027-01-25')).toBe(false);
@@ -205,14 +210,68 @@ describe('feriados por estado e município', () => {
   it('sigla desconhecida não derruba o nacional', () => {
     const nacional = holidaysForYear(2027, 'national');
     expect(holidaysForYear(2027, 'national', { uf: 'XX' })).toHaveLength(nacional.length);
-    expect(holidaysForYear(2027, 'national', { uf: 'SP', city: 'Itu' }).length)
+    expect(holidaysForYear(2027, 'national', { uf: 'SP', ibge: 99 }).length)
       .toBeGreaterThanOrEqual(nacional.length);
   });
 
   it('uma data nunca sai duas vezes — o externalId é por dia', () => {
-    const todas = holidaysForYear(2027, 'national+optional', { uf: 'RJ', city: 'RJ' });
+    const todas = holidaysForYear(2027, 'national+optional', { uf: 'RJ', ibge: RIO });
     const datas = todas.map((h) => h.date);
     expect(new Set(datas).size).toBe(datas.length);
+  });
+
+  /*
+   * A armadilha da tabela derivada, e a razão de ela existir: unir 2024, 2025 e
+   * 2026 fixaria Sexta-feira Santa e Corpus Christi em datas de anos passados.
+   * São Paulo ganharia Paixão em 29/03 E em 03/04, as duas erradas, todo ano.
+   * O gerador tira as móveis por data e por nome; este teste é a tranca.
+   */
+  it('a cidade não traz data móvel fixada', () => {
+    const sp = holidaysForYear(2027, 'national', { uf: 'SP', ibge: SAO_PAULO });
+    const municipais = sp.filter((h) => /sexta|corpus|carnaval|paix|cinzas/i.test(h.name));
+    // A Páscoa de 2027 é 28/03; Paixão, 26/03. Nenhuma data de 2024 ou 2026.
+    expect(municipais.every((h) => h.date !== '2027-03-29' && h.date !== '2027-04-03')).toBe(true);
+  });
+
+  /*
+   * O caso que começou tudo: 8 de dezembro não existe em base nacional nenhuma,
+   * e a `date-holidays` não o tem em escopo algum. 810 cidades o têm.
+   */
+  it('pega o 8 de dezembro de quem o tem', () => {
+    const recife = holidaysForYear(2027, 'national', { uf: 'PE', ibge: RECIFE });
+    expect(recife.some((h) => h.date === '2027-12-08')).toBe(true);
+  });
+
+  it('a mesma cidade vale para qualquer ano — a data é fixa', () => {
+    for (const ano of [2027, 2028, 2031]) {
+      const sp = holidaysForYear(ano, 'national', { uf: 'SP', ibge: SAO_PAULO });
+      expect(sp.some((h) => h.date === `${ano}-01-25`)).toBe(true);
+    }
+  });
+
+  /*
+   * Mesmo medo de sempre: escolher um lugar e receber MENOS. Um código que a
+   * tabela não conhece tem de ser silêncio sobre o estado, nunca um corte nele.
+   */
+  it('código fora da tabela não tira nada', () => {
+    const sp = holidaysForYear(2027, 'national', { uf: 'SP' });
+    expect(holidaysForYear(2027, 'national', { uf: 'SP', ibge: 1 })).toHaveLength(sp.length);
+  });
+
+  it('feriado nacional ganha do municipal no mesmo dia', () => {
+    const comCidade = holidaysForYear(2027, 'national+optional', { uf: 'SP', ibge: SAO_PAULO });
+    const datas = comCidade.map((h) => h.date);
+    expect(new Set(datas).size).toBe(datas.length);
+  });
+
+  it('a lista de cidades marca quem tem feriado próprio', () => {
+    const pe = holidayCities('PE');
+    expect(pe.length).toBeGreaterThan(100);
+    expect(pe.find((c) => c.id === RECIFE)?.temFeriado).toBe(true);
+  });
+
+  it('os estados vêm da biblioteca, com os 27', () => {
+    expect(holidayPlaces()).toHaveLength(27);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 } from './integrations.service.js';
 import { buildIcs, collectForIcs } from './ics.service.js';
 import { requireUser } from '../../lib/routes.js';
-import { holidayPlaces, removeHolidays, syncHolidays } from './holidays.service.js';
+import { holidayCities, holidayPlaces, removeHolidays, syncHolidays } from './holidays.service.js';
 import { buildWidgetPayload } from './widget.service.js';
 
 const kindSchema = z.enum(['ics', 'widget', 'mcp', 'holidays']);
@@ -43,6 +43,20 @@ export const integrationsRoutes: FastifyPluginAsyncZod = async (app) => {
     const userId = requireUser(request, reply);
     if (!userId) return reply;
     return holidayPlaces();
+  });
+
+  /**
+   * Os municípios de um estado. Por estado e não todos de uma vez: a lista
+   * inteira são 260 KB para escolher uma cidade, e no celular isso se paga em
+   * dado móvel. Cada item diz se tem feriado próprio na base — a tela precisa
+   * poder avisar antes, em vez de a pessoa ligar e não ver nada acontecer.
+   */
+  app.get('/holidays/cities/:uf', {
+    schema: { params: z.object({ uf: z.string().length(2) }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return holidayCities(request.params.uf.toUpperCase());
   });
 
   app.patch('/:kind', {

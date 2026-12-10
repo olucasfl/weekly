@@ -2,6 +2,8 @@ import Holidays from 'date-holidays';
 import { prisma } from '../../lib/prisma.js';
 import { todayISO } from '../../../../shared/src/dates.js';
 import type { HolidayOptions } from './integrations.service.js';
+import { MUNICIPAL } from './data/municipal.data.js';
+import { MUNICIPIOS } from './data/municipios.data.js';
 
 /**
  * Feriados brasileiros (I5).
@@ -32,20 +34,29 @@ const COLOR_OPTIONAL = '#B07A07';
  */
 const KNOWN_UFS = new Set(Object.keys(new Holidays().getStates('BR') ?? {}));
 
-/** Estados e, onde a biblioteca tem, os municípios. Serve à tela de escolha. */
+/** Os estados, para a tela de escolha. Lidos da biblioteca, não digitados. */
 export function holidayPlaces() {
-  const hd = new Holidays();
-  const estados = hd.getStates('BR') ?? {};
+  const estados = new Holidays().getStates('BR') ?? {};
   return Object.entries(estados)
-    .map(([uf, nome]) => ({
-      uf,
-      nome: String(nome),
-      cidades: Object.entries(hd.getRegions('BR', uf) ?? {})
-        .map(([codigo, nomeCidade]) => ({ codigo, nome: String(nomeCidade) })),
-    }))
+    .map(([uf, nome]) => ({ uf, nome: String(nome) }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+/**
+ * Os municípios de um estado, com a marca de quem tem feriado próprio na base.
+ *
+ * Vêm por estado e não todos de uma vez: 5.570 numa resposta só são 260 KB que
+ * o celular baixa para escolher UMA cidade. Por estado, o maior (MG) tem 853.
+ *
+ * `temFeriado: false` é informação, não falha: a base cobre 3.828 dos 5.570, e
+ * a tela precisa poder dizer "a sua cidade não está aqui" em vez de ligar a
+ * opção e não mostrar nada, que é indistinguível de estar quebrado.
+ */
+export function holidayCities(uf: string) {
+  return MUNICIPIOS
+    .filter((m) => m.uf === uf)
+    .map((m) => ({ id: m.id, nome: m.nome, temFeriado: MUNICIPAL[String(m.id)] !== undefined }));
+}
 export type HolidayRow = {
   date: string;
   name: string;
@@ -56,7 +67,7 @@ export type HolidayRow = {
 export function holidaysForYear(
   year: number,
   scope: HolidayOptions['scope'],
-  place: { uf?: string | null; city?: string | null } = {},
+  place: { uf?: string | null; ibge?: number | null } = {},
 ): HolidayRow[] {
   // `new Holidays('BR', uf, city)` acumula: nacional + estadual + municipal. Uma
   // sigla que a biblioteca não conheça faria o construtor devolver um objeto sem
@@ -65,14 +76,7 @@ export function holidaysForYear(
   const hd = new Holidays('BR');
   if (place.uf && KNOWN_UFS.has(place.uf)) {
     const comUf = new Holidays('BR', place.uf);
-    if (comUf.getHolidays(year)?.length) {
-      const cidades = comUf.getRegions('BR', place.uf) ?? {};
-      if (place.city && Object.keys(cidades).includes(place.city)) {
-        hd.init('BR', place.uf, place.city);
-      } else {
-        hd.init('BR', place.uf);
-      }
-    }
+    if (comUf.getHolidays(year)?.length) hd.init('BR', place.uf);
   }
   const rows = hd.getHolidays(year) as { date: string; name: string; type: string }[];
   const out: HolidayRow[] = [];
@@ -99,6 +103,27 @@ export function holidaysForYear(
     out.push(linha);
   }
 
+  /*
+   * Os feriados da CIDADE, da tabela derivada (ver scripts/gen-holidays.mjs).
+   *
+   * Não saem da `date-holidays`: ela tem só 6 municípios do Brasil inteiro. A
+   * tabela tem 3.828, com a data em `MM-DD` porque feriado municipal é fixo —
+   * medido em três anos da base, não suposto.
+   *
+   * Entram por último e só onde o dia está livre: se a data já tem feriado
+   * nacional ou estadual, aquele vale. Duas linhas no mesmo dia virariam duas
+   * Tasks com o mesmo `externalId` e uma sobrescreveria a outra em silêncio.
+   */
+  if (place.ibge) {
+    for (const entrada of MUNICIPAL[String(place.ibge)] ?? []) {
+      const corte = entrada.indexOf('|');
+      const date = `${year}-${entrada.slice(0, corte)}`;
+      if (seen.has(date)) continue;
+      const linha = { date, name: entrada.slice(corte + 1), optional: false };
+      seen.set(date, linha);
+      out.push(linha);
+    }
+  }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 

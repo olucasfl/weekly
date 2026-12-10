@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **145 testes** (ver §8) |
+| `npm test` | vitest — **198 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 145 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 198 testes.
 
 ## 2. Estrutura
 
@@ -105,7 +105,7 @@ email. Credencial errada é 401, sempre.
 | `/push` | GET /public-key, POST /subscribe, DELETE /subscribe, PATCH /timezone | VAPID; nova subscription remove as antigas do mesmo usuário |
 | `/dashboard` | GET /?start= · **GET /item/:taskId** | `/item` é streak + mapa do ano de UMA rotina (F7); fora do `/dashboard` porque expande um ano |
 | `/study-timer` | GET/POST/PATCH/DELETE /session, POST /session/pause, /session/resume, GET /history | liberado por usuário; quem não tem recebe **404**, não 403 |
-| `/integrations` | GET /, **GET /holidays/places**, PATCH /:kind | autenticado; liga/desliga e troca token (§6). `/holidays/places` lista estados e capitais **lidos da própria `date-holidays`**, nunca de uma lista à mão |
+| `/integrations` | GET /, **GET /holidays/places**, **GET /holidays/cities/:uf**, PATCH /:kind | autenticado; liga/desliga e troca token (§6). `/places` são os 27 estados, lidos da `date-holidays`. `/cities/:uf` são os municípios daquele estado, da tabela derivada, cada um com `temFeriado` — por estado e não todos, que seriam 260 KB para escolher uma cidade |
 | *(raiz, por token)* | GET /calendar/:token.ics, GET /widget?token= | **404** sem token válido (§6) |
 
 ## 5. Env vars (`api/.env`, ver `.env.example`)
@@ -129,9 +129,36 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 | Integração | O que é | Onde |
 |---|---|---|
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
-| Feriados | `date-holidays`, offline. Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`city`**: a lib tem os 27 estados (26 acrescentam feriado) e só **6 capitais**; para as outras cidades não há dado municipal, e a tela diz isso | `integrations/holidays.service.ts` |
+| Feriados | Offline, sem chave. Nacionais e estaduais vêm da `date-holidays`; os **municipais** de uma tabela derivada (§6.1). Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`ibge`** | `integrations/holidays.service.ts` |
 | Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
 | MCP | Token de serviço + servidor local em `../mcp/` (stdio, 6 tools) | `../mcp/README.md` |
+
+### 6.1 A tabela de feriados municipais
+
+`src/modules/integrations/data/` tem dois arquivos **gerados** — não os edite à mão. Para
+refazê-los: `node scripts/gen-holidays.mjs` (baixa da rede; só você roda, não o build).
+
+| Arquivo | O quê |
+|---|---|
+| `municipal.data.ts` | `{ '<ibge>': ['MM-DD|Nome'] }` — **3.828 municípios**, 8.065 datas |
+| `municipios.data.ts` | os **5.570** do IBGE, para a tela de escolha |
+
+**Por que uma tabela e não uma API.** Não existe API gratuita, sem chave, com o interior: a que
+cobre os 5.571 deixa o interior nos planos pagos, e a `date-holidays` tem 6 municípios no país.
+Mas feriado municipal é data FIXA, e isso foi **medido**: comparando 2024, 2025 e 2026 da base
+aberta, 3.308 dos 3.826 municípios (86%) têm as mesmas datas nos três anos, e só 3 divergem por
+completo. Então `MM-DD` vale para qualquer ano, sem rede e sem chave.
+
+> **A armadilha, que quase passou.** A base guarda Sexta-feira Santa e Corpus Christi como
+> feriado municipal, com a data daquele ano. Unir os três anos fixaria São Paulo com Paixão em
+> 29/03 **e** 03/04, as duas erradas, todo ano. O gerador tira as móveis **por data** (as que
+> caem num feriado da `date-holidays` naquele ano) e depois **por nome** (a base escreve
+> "Corpus-Christi", "Corpus Crhisti"). Nada se perde: esses dias já vêm da biblioteca,
+> calculados a partir da Páscoa certa. O teste `a cidade não traz data móvel fixada` é a tranca.
+
+**O que isto não é.** Fonte oficial. A origem compila "diversas fontes públicas", não o Diário
+Oficial de cada câmara, e cobre 69% dos municípios. A tela diz as duas coisas, na cidade, no
+momento em que a pessoa escolhe — ver `PlacePicker`.
 
 **Item `readOnly`** (hoje só feriado): sem lápis nem lixeira no front, fora do `/dashboard`, fora do
 streak e fora do push. `/week` precisa devolver `readOnly` — aquele mapeamento reconstrói a task
@@ -150,7 +177,7 @@ deixaria Tasks e Goals sem categoria.
 
 ## 8. Testes
 
-`npm test` roda 145. Nenhum toca o banco.
+`npm test` roda 198. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|
