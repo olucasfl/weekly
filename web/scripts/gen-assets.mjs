@@ -160,87 +160,101 @@ function faviconSvg() {
  * Sem animação aqui, de propósito — PNG não anima, e um APNG não é aceito em
  * `apple-touch-startup-image`.
  */
-function splashSvg(w, h, theme) {
-  const S = Math.min(w, h);
+/*
+ * O ÍCONE, em base64, para entrar dentro do SVG.
+ *
+ * A splash animada mostra `/weekly-512.png` na placa; esta desenhava um anel
+ * no mesmo lugar. Era essa, e só essa, a diferença entre as duas — mesmos
+ * cartões, mesmos rótulos, mesmas cores, até as mesmas inclinações. Mas é a
+ * peça do meio, a que o olho procura, então o iPhone abria uma imagem e
+ * trocava por outra meio segundo depois: as "duas splashes".
+ */
+let ICONE = null;
+
+/*
+ * A SPLASH ESTÁTICA DO iOS É O PRIMEIRO QUADRO DA ANIMADA.
+ *
+ * Isto estava escrito na spec e não era verdade. A `SplashScreen` põe o ícone
+ * do app na placa do meio; esta desenhava um ANEL no mesmo lugar, e os cartões
+ * saíam mais largos e mais baixos. O iPhone abria uma imagem e trocava por
+ * outra meio segundo depois — as "duas splashes" de que o usuário reclamou.
+ *
+ * Agora as medidas não são estimadas: foram LIDAS do DOM da animada rodando a
+ * 393×852 (`getBoundingClientRect`), e entram aqui em px de CSS multiplicados
+ * pelo `dpr`. Mexeu numa? Meça de novo, não ajuste no olho.
+ *
+ * O que não dá para igualar: a fonte. O `sharp` rasteriza com as fontes do
+ * sistema, e DM Sans não está instalada na máquina de build — o texto sai numa
+ * sem-serifa próxima. Some em meio segundo de tela, e o resto bate.
+ */
+function splashSvg(w, h, theme, dpr = 3) {
+  const k = dpr;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-  // O mesmo gradiente do splash animado. No escuro ele é mais fundo: a tela abre
-  // no escuro e um roxo claro na cara às 23h é agressão, não marca.
+  // No escuro o gradiente é mais fundo: a tela abre no escuro e um roxo claro
+  // na cara às 23h é agressão, não marca.
   const g = theme === 'light'
     ? ['#130728', '#2D1065', '#5B21B6', '#7C3AED']
     : ['#08031A', '#180939', '#331578', '#451990'];
 
   const font = 'DM Sans, Helvetica Neue, Helvetica, Arial, sans-serif';
+  const S = Math.min(w, h);
 
-  /* ── bloco central: ícone, palavra, assinatura ── */
-  const tile = S * 0.255;
-  const tileR = tile * 0.265;
-  const titleSize = S * 0.125;
-  const subSize = S * 0.0305;
-  const gap1 = S * 0.058;
-  const gap2 = S * 0.020;
+  /* ── bloco central ──
+     logo 96×96 raio 26 · "Weekly" 2.6rem · "WEEKLY PLANNER" 0.82rem.
+     As caixas de linha (66,5 e 21) vêm do line-height 1.6 do projeto: usar o
+     tamanho da fonte no lugar delas desalinhava o bloco inteiro em 33px. */
+  const tile = 96 * k;
+  const tileR = 26 * k;
+  const fTitulo = 41.6 * k;
+  const fSub = 13.12 * k;
+  const grupoH = (96 + 22 + 66.5 + 7 + 21) * k;
 
-  const grupoH = tile + gap1 + titleSize + gap2 + subSize;
   const topo = h / 2 - grupoH / 2;
   const cx = w / 2;
   const tileX = cx - tile / 2;
   const tileCy = topo + tile / 2;
 
-  /* ── o anel dentro da placa, na proporção do guia §3.1 ── */
-  const raio = tile * 0.265;
-  const traco = raio * (5.5 / 17);
-  const dash = arcDash(raio, traco);
-  const volta = 2 * Math.PI * raio;
-  const arcos = [];
-  for (let i = 0; i < 7; i++) {
-    const cor = i === 4 ? C.coral : i < 4 ? '#FFFFFF' : '#FFFFFF66';
-    arcos.push(
-      `<circle cx="${cx.toFixed(1)}" cy="${tileCy.toFixed(1)}" r="${raio.toFixed(2)}" fill="none" `
-      + `stroke="${cor}" stroke-width="${traco.toFixed(2)}" stroke-linecap="round" `
-      + `stroke-dasharray="${dash.toFixed(2)} ${volta.toFixed(2)}" `
-      + `transform="rotate(${(-90 + i * (360 / 7)).toFixed(3)} ${cx.toFixed(1)} ${tileCy.toFixed(1)})"/>`,
-    );
-  }
+  // Linha de base = topo da caixa + meia-entrelinha + ascendente (~0,76em).
+  const baseTitulo = topo + (96 + 22) * k + ((66.5 - 41.6) / 2 + 41.6 * 0.76) * k;
+  const baseSub = topo + (96 + 22 + 66.5 + 7) * k + ((21 - 13.12) / 2 + 13.12 * 0.76) * k;
 
-  /* ── os quatro cartões, com os mesmos rótulos do animado ── */
-  const pw = S * 0.405;
-  const ph = S * 0.113;
-  const pr = ph * 0.26;
-  const rotulo = S * 0.0345;
-  const legenda = S * 0.0275;
+  /* ── os quatro cartões ── */
+  const pw = 138 * k;   // medidos: 134 a 140, conforme o texto de cada um
+  const ph = 58.6 * k;
+  const pr = 13 * k;
 
   function cartao(x, y, rot, label, sub, cor) {
-    const dot = ph * 0.105;
-    const dx = x + ph * 0.30;
-    const dy = y + ph / 2;
-    const tx = dx + ph * 0.26;
-    const box = ph * 0.33;
-    const bx = x + pw - box - ph * 0.26;
-    const by = y + (ph - box) / 2;
+    const cxc = x + pw / 2;
+    const cyc = y + ph / 2;
+    const dotCx = x + 18 * k;      // 1 de borda + 13 de padding + metade de 8
+    const tx = x + 31 * k;         // + 8 do ponto + 9 de gap
+    const box = 19 * k;
+    const bx = x + pw - 33 * k;
     return `
-  <g transform="rotate(${rot} ${(x + pw / 2).toFixed(1)} ${(y + ph / 2).toFixed(1)})">
+  <g transform="rotate(${rot} ${cxc.toFixed(1)} ${cyc.toFixed(1)})">
     <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}"
-          rx="${pr.toFixed(1)}" fill="#FFFFFF14" stroke="#FFFFFF24" stroke-width="${(S * 0.0022).toFixed(2)}"/>
-    <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${(dot * 2.1).toFixed(1)}" fill="${cor}" opacity="0.22"/>
-    <circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${dot.toFixed(1)}" fill="${cor}"/>
-    <text x="${tx.toFixed(1)}" y="${(dy - ph * 0.045).toFixed(1)}" fill="#FFFFFFED"
-          font-family="${font}" font-weight="700" font-size="${rotulo.toFixed(1)}">${esc(label)}</text>
-    <text x="${tx.toFixed(1)}" y="${(dy + ph * 0.285).toFixed(1)}" fill="#FFFFFF70"
-          font-family="${font}" font-weight="400" font-size="${legenda.toFixed(1)}">${esc(sub)}</text>
-    <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${box.toFixed(1)}" height="${box.toFixed(1)}"
-          rx="${(box * 0.28).toFixed(1)}" fill="${cor}22" stroke="${cor}66" stroke-width="${(S * 0.002).toFixed(2)}"/>
-    <polyline points="${(bx + box * 0.24).toFixed(1)},${(by + box * 0.52).toFixed(1)} ${(bx + box * 0.43).toFixed(1)},${(by + box * 0.71).toFixed(1)} ${(bx + box * 0.77).toFixed(1)},${(by + box * 0.3).toFixed(1)}"
-              fill="none" stroke="${cor}" stroke-width="${(box * 0.13).toFixed(2)}"
+          rx="${pr.toFixed(1)}" fill="#FFFFFF14" stroke="#FFFFFF1F" stroke-width="${k.toFixed(2)}"/>
+    <circle cx="${dotCx.toFixed(1)}" cy="${cyc.toFixed(1)}" r="${(8 * k).toFixed(1)}" fill="${cor}" opacity="0.20"/>
+    <circle cx="${dotCx.toFixed(1)}" cy="${cyc.toFixed(1)}" r="${(4 * k).toFixed(1)}" fill="${cor}"/>
+    <text x="${tx.toFixed(1)}" y="${(y + 23.4 * k).toFixed(1)}" fill="#FFFFFFED"
+          font-family="${font}" font-weight="700" font-size="${(12.64 * k).toFixed(1)}">${esc(label)}</text>
+    <text x="${tx.toFixed(1)}" y="${(y + 43.1 * k).toFixed(1)}" fill="#FFFFFF6B"
+          font-family="${font}" font-weight="400" font-size="${(10.24 * k).toFixed(1)}">${esc(sub)}</text>
+    <rect x="${bx.toFixed(1)}" y="${(cyc - box / 2).toFixed(1)}" width="${box.toFixed(1)}" height="${box.toFixed(1)}"
+          rx="${(5 * k).toFixed(1)}" fill="${cor}22" stroke="${cor}55" stroke-width="${k.toFixed(2)}"/>
+    <polyline points="${(bx + box * 0.24).toFixed(1)},${(cyc - box * 0.02).toFixed(1)} ${(bx + box * 0.42).toFixed(1)},${(cyc + box * 0.16).toFixed(1)} ${(bx + box * 0.76).toFixed(1)},${(cyc - box * 0.24).toFixed(1)}"
+              fill="none" stroke="${cor}" stroke-width="${(1.9 * k).toFixed(2)}"
               stroke-linecap="round" stroke-linejoin="round"/>
   </g>`;
   }
 
-  const m = S * 0.028;
+  // As posições são as da animada: % da tela para o canto, px para o tamanho.
   const cartoes = [
-    cartao(m, h * 0.145, -8, 'Exercitar', 'Seg · Ter · Qui', '#A78BFA'),
-    cartao(w - pw - m, h * 0.192, 6, 'Estudar', 'Toda semana', '#60A5FA'),
-    cartao(m, h * 0.745, -5, 'Reunião', 'Hoje · 14h', '#F43F5E'),
-    cartao(w - pw - m, h * 0.792, 7, 'Academia', 'Sáb · Dom', '#34D399'),
+    cartao(0.03 * w, 0.14 * h, -8, 'Exercitar', 'Seg · Ter · Qui', '#A78BFA'),
+    cartao(w - 0.03 * w - pw, 0.18 * h, 6, 'Estudar', 'Toda semana', '#60A5FA'),
+    cartao(0.02 * w, h - 0.24 * h - ph, -5, 'Reunião', 'Hoje · 14h', '#F43F5E'),
+    cartao(w - 0.02 * w - pw, h - 0.21 * h - ph, 7, 'Academia', 'Sáb · Dom', '#34D399'),
   ].join('');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
@@ -254,33 +268,33 @@ function splashSvg(w, h, theme) {
     <radialGradient id="b1"><stop offset="0" stop-color="#8B5CF6" stop-opacity="0.42"/><stop offset="0.65" stop-color="#8B5CF6" stop-opacity="0"/></radialGradient>
     <radialGradient id="b2"><stop offset="0" stop-color="#A78BFA" stop-opacity="0.28"/><stop offset="0.65" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
     <radialGradient id="b3"><stop offset="0" stop-color="#6366F1" stop-opacity="0.22"/><stop offset="0.65" stop-color="#6366F1" stop-opacity="0"/></radialGradient>
-    <radialGradient id="halo"><stop offset="0" stop-color="#A78BFA" stop-opacity="0.50"/><stop offset="0.7" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
-    <linearGradient id="placa" x1="0" y1="0" x2="0.3" y2="1">
-      <stop offset="0" stop-color="#7C5CFF"/>
-      <stop offset="1" stop-color="${C.plate}"/>
-    </linearGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#A78BFA" stop-opacity="0.42"/><stop offset="0.7" stop-color="#A78BFA" stop-opacity="0"/></radialGradient>
+    <clipPath id="placaRecorte">
+      <rect x="${tileX.toFixed(1)}" y="${topo.toFixed(1)}" width="${tile.toFixed(1)}"
+            height="${tile.toFixed(1)}" rx="${tileR.toFixed(1)}"/>
+    </clipPath>
   </defs>
 
   <rect width="${w}" height="${h}" fill="url(#bg)"/>
   <circle cx="${(w * 0.92).toFixed(0)}" cy="${(h * 0.08).toFixed(0)}" r="${(S * 0.62).toFixed(0)}" fill="url(#b1)"/>
   <circle cx="${(w * 0.06).toFixed(0)}" cy="${(h * 0.88).toFixed(0)}" r="${(S * 0.55).toFixed(0)}" fill="url(#b2)"/>
   <circle cx="${(w * 0.52).toFixed(0)}" cy="${(h * 0.50).toFixed(0)}" r="${(S * 0.40).toFixed(0)}" fill="url(#b3)"/>
+
+  <circle cx="${cx.toFixed(1)}" cy="${(h / 2).toFixed(1)}" r="${(90 * k).toFixed(1)}" fill="none" stroke="#A78BFA38" stroke-width="${(1.5 * k).toFixed(2)}"/>
+  <circle cx="${cx.toFixed(1)}" cy="${(h / 2).toFixed(1)}" r="${(140 * k).toFixed(1)}" fill="none" stroke="#A78BFA20" stroke-width="${(1.5 * k).toFixed(2)}"/>
 ${cartoes}
 
-  <circle cx="${cx.toFixed(1)}" cy="${tileCy.toFixed(1)}" r="${(tile * 1.15).toFixed(1)}" fill="url(#halo)"/>
-  <circle cx="${cx.toFixed(1)}" cy="${tileCy.toFixed(1)}" r="${(tile * 0.93).toFixed(1)}" fill="none" stroke="#FFFFFF1A" stroke-width="${(S * 0.0024).toFixed(2)}"/>
-  <circle cx="${cx.toFixed(1)}" cy="${tileCy.toFixed(1)}" r="${(tile * 1.22).toFixed(1)}" fill="none" stroke="#FFFFFF12" stroke-width="${(S * 0.002).toFixed(2)}"/>
+  <circle cx="${cx.toFixed(1)}" cy="${tileCy.toFixed(1)}" r="${(tile * 1.05).toFixed(1)}" fill="url(#halo)"/>
+  <image href="${ICONE}" x="${tileX.toFixed(1)}" y="${topo.toFixed(1)}"
+         width="${tile.toFixed(1)}" height="${tile.toFixed(1)}"
+         clip-path="url(#placaRecorte)" preserveAspectRatio="xMidYMid slice"/>
 
-  <rect x="${tileX.toFixed(1)}" y="${topo.toFixed(1)}" width="${tile.toFixed(1)}" height="${tile.toFixed(1)}"
-        rx="${tileR.toFixed(1)}" fill="url(#placa)"/>
-  ${arcos.join('\n  ')}
-
-  <text x="${cx.toFixed(1)}" y="${(topo + tile + gap1 + titleSize * 0.76).toFixed(1)}" fill="#FFFFFF"
-        font-family="${font}" font-weight="800" font-size="${titleSize.toFixed(1)}"
-        letter-spacing="${(-titleSize * 0.045).toFixed(2)}" text-anchor="middle">Weekly</text>
-  <text x="${cx.toFixed(1)}" y="${(topo + tile + gap1 + titleSize + gap2 + subSize).toFixed(1)}" fill="#FFFFFF7A"
-        font-family="${font}" font-weight="400" font-size="${subSize.toFixed(1)}"
-        letter-spacing="${(subSize * 0.11).toFixed(2)}" text-anchor="middle">WEEKLY PLANNER</text>
+  <text x="${cx.toFixed(1)}" y="${baseTitulo.toFixed(1)}" fill="#FFFFFF"
+        font-family="${font}" font-weight="800" font-size="${fTitulo.toFixed(1)}"
+        letter-spacing="${(-fTitulo * 0.045).toFixed(2)}" text-anchor="middle">Weekly</text>
+  <text x="${cx.toFixed(1)}" y="${baseSub.toFixed(1)}" fill="#FFFFFF7A"
+        font-family="${font}" font-weight="400" font-size="${fSub.toFixed(1)}"
+        letter-spacing="${(fSub * 0.11).toFixed(2)}" text-anchor="middle">WEEKLY PLANNER</text>
 </svg>`;
 }
 
@@ -345,8 +359,12 @@ async function main() {
    * Com o hash no nome, mudar o desenho muda o endereço, e o iOS é obrigado a
    * baixar. O `index.html` é reescrito junto, então os dois nunca desencontram.
    */
+  // O ícone entra embutido: o SVG vai para o `sharp` como texto, sem disco.
+  ICONE = 'data:image/png;base64,'
+    + (await readFile(path.join(PUBLIC, 'weekly-512.png'))).toString('base64');
+
   const marca = createHash('sha256')
-    .update(splashSvg(1179, 2556, 'dark') + splashSvg(1179, 2556, 'light'))
+    .update(splashSvg(1179, 2556, 'dark', 3) + splashSvg(1179, 2556, 'light', 3))
     .digest('hex').slice(0, 8);
 
   // As de outro hash saem: 28 PNGs por versão viram peso morto no repositório.
@@ -359,7 +377,7 @@ async function main() {
   for (const { w, h, dpr } of SPLASH) {
     for (const theme of ['light', 'dark']) {
       const file = `${w}x${h}@${dpr}-${theme}.${marca}.png`;
-      await sharp(Buffer.from(splashSvg(w * dpr, h * dpr, theme)))
+      await sharp(Buffer.from(splashSvg(w * dpr, h * dpr, theme, dpr)))
         .png({ compressionLevel: 9 })
         .toFile(path.join(PUBLIC, 'splash', file));
       links.push(

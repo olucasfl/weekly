@@ -208,6 +208,30 @@ título da tela.
 > worker nem `caches.delete()` a alcançam: só remover e adicionar de novo à tela
 > inicial. O que esta mudança resolve é a versão nova CHEGAR ao aparelho.
 
+### As duas splashes (dez/2026)
+
+A spec dizia que o PNG do iOS é o primeiro quadro da `SplashScreen`. **Não
+era.** Duas diferenças, e as duas visíveis:
+
+1. A animada põe `/weekly-512.png` na placa do meio; o PNG desenhava um **anel**
+   no mesmo lugar. É a peça que o olho procura.
+2. A animada usava **sempre** o gradiente claro, e o PNG tem variante escura que
+   o iOS escolhe pelo `prefers-color-scheme`. No escuro, o aparelho abria fundo
+   e a tela clareava meio segundo depois.
+
+Agora o ícone entra embutido em base64 no SVG, e a `SplashScreen` escolhe o
+fundo pelo `prefers-color-scheme` — **não** pelo tema do app, porque é o
+`prefers-color-scheme` que o `media` dos `<link>` usa.
+
+As medidas do PNG foram **lidas do DOM** da animada a 393×852, e entram em px
+de CSS vezes o `dpr`. Antes eram frações da largura, e os cartões saíam 159×44
+onde os de verdade são 139×59. Mexeu numa medida? Meça de novo, não ajuste no
+olho. O que não dá para igualar é a fonte: o `sharp` rasteriza com as do
+sistema e DM Sans não está na máquina de build.
+
+> Diferença medida entre o PNG e a animada, pixel a pixel: **12,6/255 no claro
+> e 10,4/255 no escuro** (4,2% e 2,0% dos canais acima de 40). O que sobra é
+> fonte, as partículas que piscam e a barrinha de progresso.
 ## 7. Convenções
 
 - UI e rotas em pt-BR.

@@ -1,5 +1,22 @@
 import { useEffect, useState } from 'react';
 
+/*
+ * Os dois fundos, iguais aos de `scripts/gen-assets.mjs`.
+ *
+ * Esta tela usava SÓ o claro. A splash estática do iOS tem as duas variantes e
+ * o iOS escolhe pelo `prefers-color-scheme` — então, no escuro, o aparelho
+ * abria o fundo fundo e meio segundo depois esta tela clareava tudo. Parecia
+ * (e era) uma segunda splash.
+ *
+ * A escolha é pelo `prefers-color-scheme`, NÃO pelo tema do app: é o que o
+ * `media` dos <link> usa. Quem força o app no claro com o sistema no escuro
+ * recebe a estática escura, e esta tem de acompanhar.
+ */
+const FUNDO = [
+  'linear-gradient(160deg, #130728 0%, #2d1065 40%, #5b21b6 80%, #7c3aed 100%)',
+  'linear-gradient(160deg, #08031A 0%, #180939 40%, #331578 80%, #451990 100%)',
+];
+
 export function isPWA() {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -74,6 +91,8 @@ function PillCard({ label, sub, color }: { label: string; sub: string; color: st
 
 export function SplashScreen({ onDone }: { onDone: () => void }) {
   const [phase, setPhase] = useState<'in' | 'out'>('in');
+  const escuro = typeof window !== 'undefined'
+    && window.matchMedia('(prefers-color-scheme: dark)').matches;
 
   useEffect(() => {
     const t1 = setTimeout(() => setPhase('out'), 2300);
@@ -84,7 +103,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'linear-gradient(160deg, #130728 0%, #2d1065 40%, #5b21b6 80%, #7c3aed 100%)',
+      background: FUNDO[escuro ? 1 : 0],
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
       overflow: 'hidden',
