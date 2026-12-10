@@ -12,12 +12,55 @@
  */
 import { useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, CalendarDays, Check, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
+  AlertTriangle, CalendarDays, Check, ChevronDown, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
 } from 'lucide-react';
 import { useIntegrations, useSetIntegration } from '../../lib/hooks';
 import { Badge, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import type { Integration } from '../../lib/types';
+
+/**
+ * Uma integração fechada: ícone, nome, uma frase e o estado.
+ *
+ * O conteúdo só existe no DOM quando está aberta. Não é `display: none` — o
+ * bloco do `.ics` tem oito controles, e deixar os quatro blocos montados e
+ * escondidos é pagar por uma tela inteira que ninguém pediu para ver.
+ *
+ * `summary` é a frase curta da linha fechada; a explicação longa fica dentro,
+ * em `children`. Uma não repete a outra.
+ */
+function Opener({
+  icon, title, summary, enabled, children,
+}: {
+  icon: ReactNode;
+  title: string;
+  summary: string;
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section className={`card integration${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="integration__opener"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="integration__icon" aria-hidden>{icon}</span>
+        <span className="integration__ident">
+          <span className="integration__name">{title}</span>
+          <span className="integration__summary">{summary}</span>
+        </span>
+        {enabled && <Badge tone="info">ligado</Badge>}
+        <ChevronDown size={16} className="integration__chevron" aria-hidden />
+      </button>
+
+      {open && <div className="integration__drawer">{children}</div>}
+    </section>
+  );
+}
 
 /**
  * Um rótulo com dica em cima do controle.
@@ -96,20 +139,17 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
   };
 
   return (
-    <section className="card integration">
-      <header className="integration__head">
-        <CalendarDays size={18} aria-hidden />
-        <div className="col">
-          <h3>Calendário do celular</h3>
-          <p className="integration__text">
-            Assina o Weekly no app de calendário do iPhone ou do Android. Suas rotinas e
-            eventos aparecem lá junto com o resto — inclusive no widget de calendário que
-            o celular já tem. É <strong>só leitura</strong>: editar no calendário não muda
-            nada aqui.
-          </p>
-        </div>
-        {integration.enabled && <Badge tone="info">ligado</Badge>}
-      </header>
+    <Opener
+      icon={<CalendarDays size={18} />}
+      title="Calendário do celular"
+      summary="Ver o Weekly no calendário do iPhone ou do Android"
+      enabled={integration.enabled}
+    >
+      <p className="integration__text">
+        Suas rotinas e eventos aparecem lá junto com o resto — inclusive no widget de
+        calendário que o celular já tem. É <strong>só leitura</strong>: editar no
+        calendário não muda nada aqui.
+      </p>
 
       <SwitchRow
         label="Ligar a assinatura"
@@ -205,7 +245,7 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
           />
         </div>
       </SwitchRow>
-    </section>
+    </Opener>
   );
 }
 
@@ -215,19 +255,16 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
   const o = integration.options as { scope: string; years: string };
 
   return (
-    <section className="card integration">
-      <header className="integration__head">
-        <Flag size={18} aria-hidden />
-        <div className="col">
-          <h3>Feriados</h3>
-          <p className="integration__text">
-            Põe os feriados nacionais na sua agenda, com categoria e cor próprias.
-            Feriado não manda notificação e não entra no progresso do dia — ele só
-            aparece, para você saber que o dia é diferente.
-          </p>
-        </div>
-        {integration.enabled && <Badge tone="info">ligado</Badge>}
-      </header>
+    <Opener
+      icon={<Flag size={18} />}
+      title="Feriados"
+      summary="Os feriados nacionais na sua agenda"
+      enabled={integration.enabled}
+    >
+      <p className="integration__text">
+        Entram com categoria e cor próprias. Feriado não manda notificação e não entra
+        no progresso do dia — ele só aparece, para você saber que o dia é diferente.
+      </p>
 
       <SwitchRow
         label="Mostrar feriados"
@@ -259,7 +296,7 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
           </Labelled>
         </div>
       </SwitchRow>
-    </section>
+    </Opener>
   );
 }
 
@@ -267,20 +304,18 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
 
 function WidgetBlock({ integration, onChange, busy }: BlockProps) {
   return (
-    <section className="card integration">
-      <header className="integration__head">
-        <LayoutGrid size={18} aria-hidden />
-        <div className="col">
-          <h3>Widget na tela de início</h3>
-          <p className="integration__text">
-            Um endereço que devolve o seu dia em JSON — hoje, o próximo item, o
-            percentual e a sequência. O Scriptable (iPhone) ou o KWGT (Android) leem
-            esse endereço e desenham o widget do jeito que você quiser. Os scripts de
-            exemplo estão na pasta <code>widgets/</code> do projeto.
-          </p>
-        </div>
-        {integration.enabled && <Badge tone="info">ligado</Badge>}
-      </header>
+    <Opener
+      icon={<LayoutGrid size={18} />}
+      title="Widget na tela de início"
+      summary="O seu dia na tela inicial do celular"
+      enabled={integration.enabled}
+    >
+      <p className="integration__text">
+        Um endereço que devolve o seu dia em JSON — hoje, o próximo item, o percentual
+        e a sequência. O Scriptable (iPhone) ou o KWGT (Android) leem esse endereço e
+        desenham o widget do jeito que você quiser. Os scripts de exemplo estão na
+        pasta <code>widgets/</code> do projeto.
+      </p>
 
       <SwitchRow
         label="Ligar o endereço do widget"
@@ -306,7 +341,7 @@ function WidgetBlock({ integration, onChange, busy }: BlockProps) {
           )}
         </div>
       </SwitchRow>
-    </section>
+    </Opener>
   );
 }
 
@@ -319,20 +354,19 @@ function McpBlock({ integration, onChange }: BlockProps) {
   const [shown, setShown] = useState<string | null>(null);
 
   return (
-    <section className="card integration">
-      <header className="integration__head">
-        <Terminal size={18} aria-hidden />
-        <div className="col">
-          <h3>Conversar com o Claude</h3>
-          <p className="integration__text">
-            Liga um servidor MCP que roda <strong>no seu computador</strong> e fala com o
-            Weekly. Dá para cadastrar em conversa, consultar e marcar itens pelo Claude no
-            desktop. Não funciona pelo celular, e não faz nada sozinho: só responde
-            enquanto você conversa.
-          </p>
-        </div>
-        {integration.enabled && <Badge tone="info">ligado</Badge>}
-      </header>
+    <Opener
+      icon={<Terminal size={18} />}
+      title="Conversar com o Claude"
+      summary="Cadastrar e consultar conversando, no computador"
+      enabled={integration.enabled}
+    >
+      <p className="integration__text">
+        Liga um servidor MCP que roda <strong>no seu computador</strong> e fala com o
+        Weekly. Dá para cadastrar em conversa, consultar e marcar itens pelo Claude no
+        desktop. Serve principalmente para <strong>cadastrar vários de uma vez</strong>:
+        você cola a grade inteira e ele cria item por item. Não funciona pelo celular, e
+        não faz nada sozinho: só responde enquanto você conversa.
+      </p>
 
       <SwitchRow
         label="Ligar o acesso do Claude"
@@ -380,7 +414,7 @@ function McpBlock({ integration, onChange }: BlockProps) {
           </p>
         </div>
       </SwitchRow>
-    </section>
+    </Opener>
   );
 }
 
@@ -410,9 +444,14 @@ export function IntegrationsSection() {
 
   return (
     <div className="integrations">
+      {/*
+        Esta frase fica, e fica aberta. É a única da tela que vale para as quatro
+        e diz o que NÃO está acontecendo — esconder atrás de um clique seria
+        esconder justamente a garantia.
+      */}
       <p className="integration__text">
-        Tudo aqui começa desligado. Enquanto estiver desligado, não existe endereço
-        público nenhum — nem para quem souber procurar.
+        Tudo começa desligado. Enquanto estiver desligado, não existe endereço público
+        nenhum — nem para quem souber procurar.
       </p>
       <IcsBlock integration={by('ics')} onChange={handler('ics')} busy={set.isPending} />
       <HolidaysBlock integration={by('holidays')} onChange={handler('holidays')} busy={set.isPending} />

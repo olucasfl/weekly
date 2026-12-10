@@ -27,6 +27,7 @@ const AgendaScreen = lazy(() => import('./features/agenda/AgendaScreen').then((m
 const GoalsScreen = lazy(() => import('./features/goals/GoalsScreen').then((m) => ({ default: m.GoalsScreen })));
 const ProgressScreen = lazy(() => import('./features/progress/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
 const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
+const IntegrationsScreen = lazy(() => import('./features/integrations/IntegrationsScreen').then((m) => ({ default: m.IntegrationsScreen })));
 const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScreen').then((m) => ({ default: m.StudyTimerScreen })));
 const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
 import { SplashScreen, isPWA } from './components/SplashScreen';
@@ -145,6 +146,7 @@ export default function App() {
               <Route path="/metas" element={<ProtectedRoute><GoalsScreen /></ProtectedRoute>} />
               <Route path="/progresso" element={<ProtectedRoute><ProgressScreen /></ProtectedRoute>} />
               <Route path="/perfil" element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
+              <Route path="/integracoes" element={<ProtectedRoute><IntegrationsScreen /></ProtectedRoute>} />
               {/* atalho do manifest ("Nova rotina"): abre a Semana com o formulário
                   já aberto, em vez de largar a pessoa numa lista para procurar o botão */}
               <Route path="/novo" element={<ProtectedRoute><WeekScreen view="list" openForm /></ProtectedRoute>} />

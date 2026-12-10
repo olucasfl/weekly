@@ -6,8 +6,8 @@ import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { useAuthStore } from '../../store/auth';
 import { useThemeStore } from '../../store/theme';
-import { IntegrationsSection } from '../integrations/IntegrationsSection';
-import { Segmented } from '../../components/ui';
+import { Badge, Segmented } from '../../components/ui';
+import { useIntegrations } from '../../lib/hooks';
 import { setWeekStartsSunday, weekStartsSunday } from '../../lib/date';
 import { api } from '../../lib/api';
 
@@ -289,6 +289,11 @@ export function ProfileScreen() {
     staleTime: 30_000,
   });
 
+  // Só para o contador da linha de Integrações. A tela de /integracoes faz a
+  // mesma query; o cache do TanStack entrega a segunda de graça.
+  const { data: integrations } = useIntegrations();
+  const integrationsOn = integrations?.filter((i) => i.enabled).length ?? 0;
+
   const cancelEmailChangeMutation = useMutation({
     mutationFn: () => api('/auth/cancel-email-change', { method: 'POST', body: '{}' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile'] }),
@@ -439,16 +444,29 @@ export function ProfileScreen() {
               <ChevronRight size={15} color="var(--text-muted)" />
             </button>
           )}
-        </div>
 
-        {/* Integrações (Etapa 4) — tudo começa desligado, ver IntegrationsSection */}
-        <div className="card">
-          <div className="section-head">
-            <h2 className="section-head__title">
-              <Plug size={15} strokeWidth={2} /> Integrações
-            </h2>
-          </div>
-          <IntegrationsSection />
+          {/*
+            Integrações: uma linha, não um cartão.
+
+            Isto já foi a `<IntegrationsSection />` inteira embutida aqui — quatro
+            blocos abertos, cada um com seu parágrafo. Ocupava mais tela do que conta,
+            tema e notificações somados, para uma coisa que se mexe uma vez por ano.
+            Agora mora em /integracoes. O contador diz se há algo ligado sem obrigar
+            ninguém a entrar para descobrir.
+          */}
+          <button
+            className="profile-action-row"
+            onClick={() => navigate('/integracoes')}
+          >
+            <div className="row" style={{ gap: 10 }}>
+              <Plug size={15} strokeWidth={2} color="var(--brand)" />
+              <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Integrações</span>
+            </div>
+            <div className="row" style={{ gap: 8 }}>
+              {integrationsOn > 0 && <Badge tone="info">{integrationsOn} ligada{integrationsOn > 1 ? 's' : ''}</Badge>}
+              <ChevronRight size={15} color="var(--text-muted)" />
+            </div>
+          </button>
         </div>
 
         {/* Tema (V2) */}
