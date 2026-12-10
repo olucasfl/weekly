@@ -15,6 +15,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
+      // O registro é nosso (`lib/updates.ts`). O `registerSW.js` que o plugin
+      // injeta só chama `register()` — não trata atualização nenhuma — e com
+      // os dois no ar havia dois registros para o mesmo worker.
+      injectRegister: null,
       registerType: 'autoUpdate',
       strategies: 'injectManifest',
       srcDir: 'src',

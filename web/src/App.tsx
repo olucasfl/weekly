@@ -32,6 +32,7 @@ const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScr
 const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
 import { SplashScreen, isPWA } from './components/SplashScreen';
 import { OfflineBanner } from './components/OfflineBanner';
+import { UpdateBanner } from './components/UpdateBanner';
 import { CityOnboarding } from './features/integrations/CityOnboarding';
 import { PullToRefresh } from './components/PullToRefresh';
 
@@ -112,6 +113,7 @@ export default function App() {
           isBare ? 'shell--bare' : '',
           isWideScreen ? 'shell--wide' : '',
         ].filter(Boolean).join(' ')}>
+          <UpdateBanner />
           <OfflineBanner />
           {showSplash && (
             <SplashScreen onDone={() => {

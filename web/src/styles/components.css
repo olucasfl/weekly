@@ -2867,3 +2867,53 @@
 @media (prefers-reduced-motion: reduce) {
   .past__chev { transition: none; }
 }
+
+/* ─── "tem versão nova" ────────────────────────────────────────────────────
+   Barra fixa no alto, acima de tudo. Não é modal de propósito: a pessoa pode
+   estar com um formulário aberto, e atualizar recarrega a página. */
+
+.update-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  /* Logo abaixo do aviso de rede (10000) e acima de folha, scrim e menu. A 60
+     empatava com o .scrim: a barra ficava VISÍVEL E NÃO CLICÁVEL com uma folha
+     aberta, que é o pior estado — parece que o botão não funciona. */
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: calc(var(--sp-3) + env(safe-area-inset-top)) var(--sp-4) var(--sp-3);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+  box-shadow: var(--shadow-md);
+}
+
+.update-bar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.update-bar__action {
+  flex: 0 0 auto;
+  padding: var(--sp-2) var(--sp-4);
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--on-accent);
+  color: var(--accent);
+  font-size: var(--fs-body-s);
+  font-weight: 700;
+}
+
+.update-bar__action:disabled { opacity: .6; }
+
+.update-bar__spin { animation: update-spin 1s linear infinite; }
+
+@keyframes update-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .update-bar__spin { animation: none; }
+}

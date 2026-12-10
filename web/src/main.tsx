@@ -11,36 +11,20 @@ import './index.css';
 initTheme();
 
 /*
- * P6: troca de versão sem recarregar por cima do que a pessoa está fazendo.
+ * P6 + dez/2026: a troca de versão vive em `lib/updates.ts`.
  *
- * Antes era `controllerchange` → `location.reload()` seco. Se a nova versão subisse
- * enquanto você digitava um formulário, o app recarregava e o texto ia embora, sem
- * aviso nenhum. Agora a página só recarrega quando não há nada aberto para perder;
- * havendo, espera o próximo momento em que não houver.
+ * Aqui havia um `controllerchange` → recarregar quando não houvesse nada
+ * aberto para perder. A intenção estava certa e o efeito era nulo: nada no
+ * app mandava `SKIP_WAITING`, então nenhum worker novo ativava e esse evento
+ * nunca disparava. O app não atualizava, e o código que cuidava disso parecia
+ * estar cuidando.
+ *
+ * Agora quem decide é a pessoa, numa barra (`UpdateBanner`) — então não há
+ * mais o que adivinhar sobre formulário aberto.
  */
-if ('serviceWorker' in navigator) {
-  let pending = false;
+import { watchForUpdates } from './lib/updates';
 
-  /** Há algo que uma recarga destruiria? Folha aberta, modal, ou campo com texto. */
-  function busy(): boolean {
-    if (document.querySelector('.sheet, .modal')) return true;
-    const el = document.activeElement as HTMLInputElement | null;
-    return !!el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && !!el.value;
-  }
-
-  function reloadWhenIdle() {
-    if (!busy()) { window.location.reload(); return; }
-    window.setTimeout(reloadWhenIdle, 2000);
-  }
-
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (pending) return;
-    pending = true;
-    reloadWhenIdle();
-  });
-}
-
-
+watchForUpdates();
 
 const queryClient = new QueryClient({
   defaultOptions: {

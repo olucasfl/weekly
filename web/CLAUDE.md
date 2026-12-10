@@ -153,8 +153,32 @@ botão central de criar; no PC, `.top-nav`.
 string literal. A notificação traz `url` no payload e o clique abre `/dia/<data>` na aba já aberta,
 em vez de sempre a raiz. Sair da conta apaga o cache `api-cache`.
 
-Atualização de versão **não recarrega por cima de formulário aberto**: espera não haver folha, modal
-nem campo preenchido.
+### Troca de versão (`lib/updates.ts` + `UpdateBanner`)
+
+**O app não atualizava.** `strategies: 'injectManifest'` faz o plugin gerar um
+`registerSW.js` que só chama `register()` — não trata atualização, não manda
+`SKIP_WAITING`, não chama `update()`. O `registerType: 'autoUpdate'` não muda
+isso: com `injectManifest` o ciclo de vida é nosso. A versão nova instalava, ia
+para `waiting` e ficava lá; `controllerchange` nunca disparava, e o
+`reloadWhenIdle` que existia no `main.tsx` nunca rodava. Num app na tela
+inicial, que não se fecha, isso é "nunca atualiza".
+
+Agora: `injectRegister: null` (o registro é nosso), uma barra fixa avisa quando
+há versão em espera, e o botão aplica — `caches.delete('api-cache')`,
+`SKIP_WAITING`, recarrega na mesma URL. `localStorage` não é tocado, então
+ninguém é deslogado. Procura versão nova ao voltar para a frente
+(`visibilitychange`) e de hora em hora: um PWA instalado quase nunca faz um
+load completo.
+
+A barra fica em `z-index: 9999` e empurra o corpo pela própria altura. As duas
+coisas foram defeitos encontrados no teste: a 60 ela empatava com o `.scrim` e
+ficava visível e **não clicável** com uma folha aberta; sendo `fixed`, tampava o
+título da tela.
+
+> **A splash do iOS não está em cache nenhum que o app possa apagar.** O iOS
+> guarda a imagem junto com o ícone, na instalação do atalho. Nem service
+> worker nem `caches.delete()` a alcançam: só remover e adicionar de novo à tela
+> inicial. O que esta mudança resolve é a versão nova CHEGAR ao aparelho.
 
 ## 7. Convenções
 
