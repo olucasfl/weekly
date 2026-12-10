@@ -463,7 +463,11 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
             isLoading={isLoading}
             onSelectDay={goDay}
             onToggle={(taskId, date, done) => toggle.mutate({ taskId, date, done })}
-            onCreate={(date) => setForm({ draft: emptyDraft(date) })}
+            /* A hora do toque vai junto: tocar no vazio das 14h de quarta e o
+               formulário abrir às 00h seria descartar o que o gesto disse. */
+            onCreate={(date, hora) => setForm({
+              draft: { ...emptyDraft(date), ...(hora ? { startTime: hora } : null) },
+            })}
             onMove={(item, toDate) => moveOccurrence(item, toDate)}
           />
         )}

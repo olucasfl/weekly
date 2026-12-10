@@ -292,7 +292,7 @@ button,
 .scroller,
 .sheet__body,
 .month__grid,
-.grid-week,
+.tgrid__body,
 .filter-row,
 .modal {
   overscroll-behavior: contain;

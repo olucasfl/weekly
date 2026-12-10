@@ -79,6 +79,22 @@ recarregar não perde o lugar, e dá para mandar link de um dia.
 | `/foco`, `/foco/historico` | cronômetro de estudo (liberado por usuário) | sim |
 | `*` | NotFoundScreen | — |
 
+A WeekScreen tem **três modos**, na mesma rota: Dia (lista), **Horários** e Mês.
+
+**Horários** (`TimeGridView`) é uma grade de horas de verdade: régua à esquerda,
+sete colunas, e cada item é um bloco posicionado e dimensionado pelo horário.
+Cabe inteira em 375px — a semana toda sem rolar de lado. A régua cobre só as
+horas que a semana usa, com piso de seis. O que chega sem hora (00:00 e sem fim:
+feriado, data solta) vai para a faixa "dia" no topo, senão empilharia tudo na
+meia-noite. Quem se sobrepõe divide a largura **por grupo que se toca**, e a
+partir de três cascateia em vez de afinar — tira de 12px não se lê nem se toca.
+O título corta em uma linha: para ler inteiro existem Dia e Agenda; o que só
+esta tela dá é a FORMA da semana.
+
+Até dez/2026 esta aba era sete colunas em `scroll-snap`, cada uma com os cartões
+em ordem de hora — na prática a aba Dia com rolagem lateral, um dia e meio por
+vez. O nome prometia hora e entregava coluna.
+
 `ProtectedRoute` manda para `/auth` com `state.from`, e volta para lá depois do login. Também
 sincroniza o fuso do push (`PATCH /push/timezone`).
 
