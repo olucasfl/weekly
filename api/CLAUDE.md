@@ -177,6 +177,14 @@ deixaria Tasks e Goals sem categoria.
 
 ## 8. Testes
 
+> **`npm test` checa tipo antes de rodar** (`pretest` → `npm run typecheck`).
+> Não é zelo: o `vitest` NÃO checa tipo, e o `tsc` do build compilava os testes
+> junto — então um erro de tipo só em teste passava batido aqui e derrubava o
+> **deploy** no Render. Aconteceu uma vez (dez/2026, `b7b3d8e`).
+>
+> Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
+> Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
+> para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
 `npm test` roda 201. Nenhum toca o banco.
 
 | Arquivo | Protege |

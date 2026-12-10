@@ -19,7 +19,19 @@ process.env.DATABASE_URL = 'postgresql://ninguem@localhost:1/vazio';
 process.env.JWT_SECRET ??= 'teste';
 process.env.JWT_REFRESH_SECRET ??= 'teste';
 
-const listTasks = vi.fn(async () => []);
+/*
+ * O dublê é tipado com a assinatura de verdade. `vi.fn(async () => [])` infere
+ * parâmetros `[]`, e aí `calls[0][3]` não compila — o que derrubou um deploy:
+ * o `tsc` do api compila os testes junto, e `vitest` não checa tipo.
+ */
+type ArgsListTasks = [
+  userId: string,
+  type?: 'RECURRING' | 'SCHEDULED',
+  includeDeleted?: boolean,
+  opcoes?: { includeExternal?: boolean },
+];
+
+const listTasks = vi.fn(async (..._args: ArgsListTasks) => [] as unknown[]);
 
 vi.mock('./tasks.service.js', () => ({
   listTasks,
