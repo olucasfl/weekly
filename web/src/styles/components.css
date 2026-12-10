@@ -2133,9 +2133,8 @@
 .routine-row__go {
   flex: 0 0 auto;
   font-size: var(--fs-meta);
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity var(--dur-fast, 140ms) ease;
+  /* a cor e a visibilidade ficam na regra do fim do arquivo, com o resto da
+     tela de Progresso — aqui ficava o `opacity: 0` que escondia a dica. */
 }
 
 /* Sem hover (dedo), o afiche fica sempre visível: lá não há como descobrir que
@@ -2263,3 +2262,132 @@
 @media (prefers-reduced-motion: reduce) {
   .grid-item.is-dragging { opacity: 0.55; }
 }
+
+/* ─── Tela de Progresso ──────────────────────────────────────────────────────
+ *
+ * A queixa era "tá tudo muito junto" e "um blocão branco sem cor". As duas
+ * coisas tinham a mesma raiz: os cartões se encostavam e nada dentro deles
+ * tinha hierarquia visível, então a tela lia como um parágrafo só.
+ */
+
+.progress-page > * + * { margin-top: var(--sp-6); }
+
+@media (min-width: 900px) {
+  .progress-page > * + * { margin-top: var(--sp-7); }
+}
+
+/*
+ * A entrada escalonada.
+ *
+ * Os dados já chegavam aos poucos — o histórico são oito requisições
+ * independentes —, mas aparecer de repente não deixa isso visível. O atraso
+ * por bloco (`--i`) faz a tela se montar de cima para baixo, que é a ordem em
+ * que se lê.
+ *
+ * 60ms entre blocos: o bastante para perceber sequência, pouco o bastante para
+ * a tela inteira estar pronta em ~300ms. Mais que isso vira espera.
+ */
+.reveal {
+  animation: reveal 420ms var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* As barras crescem do chão, em vez de piscarem na altura final. */
+.bars__fill {
+  animation: bar-grow 520ms var(--ease-out) backwards;
+  transform-origin: bottom;
+}
+
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .bars__fill { animation: none; }
+}
+
+/* Contador ao lado do título da seção: diz o tamanho da lista antes de rolar. */
+.section-head__count {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+}
+
+.routine-search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  padding: 0 var(--sp-3);
+  min-height: 40px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+.routine-search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+
+.routine-search__input::placeholder { color: var(--text-muted); opacity: 1; }
+.routine-search__input:focus { outline: none; }
+.routine-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* A linha divisória é o que separava uma rotina da seguinte, e não existia. */
+.routine-list > li + li { border-top: 1px solid var(--line); }
+
+.routine-row__dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/*
+ * O "ver o ano" era `opacity: 0` até o hover — num celular não há hover, então
+ * a dica simplesmente não existia, e no PC ela piscava ao passar o mouse sem
+ * explicar nada. Agora fica sempre visível, em tom baixo, e só ganha a cor do
+ * acento quando o ponteiro chega.
+ */
+.routine-row__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 1;
+  color: var(--text-muted);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.routine-row:hover .routine-row__go,
+.routine-row:focus-visible .routine-row__go { color: var(--accent); }
+
+.routine-row:hover { background: var(--surface-2); }
+
+.routine-more {
+  width: 100%;
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+
+.routine-more:hover { background: var(--accent-soft); }

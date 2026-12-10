@@ -10,7 +10,7 @@
  */
 import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Flame, Target, TrendingUp } from 'lucide-react';
+import { ChevronRight, Flame, Search, Target, TrendingUp } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { Meter, Skeleton } from '../../components/ui';
@@ -20,7 +20,7 @@ import { useItems } from '../../lib/hooks';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/queryKeys';
 import { addDaysISO, formatDayMonth, formatWeekRange, isoWeekNumber, todayISO, weekStartOf } from '../../lib/date';
-import type { Dashboard } from '../../lib/types';
+import type { Dashboard, Item } from '../../lib/types';
 
 const HISTORY_WEEKS = 8;
 
@@ -55,7 +55,7 @@ export function ProgressScreen() {
     <>
       <AppNav />
 
-      <main className="shell__main">
+      <main className="shell__main progress-page">
         <header className="screen-head">
           <div className="screen-head__text">
             <div className="screen-head__eyebrow">
@@ -65,7 +65,7 @@ export function ProgressScreen() {
           </div>
         </header>
 
-        <section className="progress-hero">
+        <section className="progress-hero reveal" style={{ '--i': 0 } as React.CSSProperties}>
           <WeekRing
             size={148}
             variant="progress"
@@ -81,7 +81,7 @@ export function ProgressScreen() {
           </div>
         </section>
 
-        <div className="stat-row">
+        <div className="stat-row reveal" style={{ '--i': 1 } as React.CSSProperties}>
           <Stat
             icon={<Flame size={17} strokeWidth={2} aria-hidden />}
             label="Sequência"
@@ -101,7 +101,7 @@ export function ProgressScreen() {
         </div>
 
         {/* histórico — barras em texto acessível, sem biblioteca de gráfico */}
-        <section className="card">
+        <section className="card reveal" style={{ '--i': 2 } as React.CSSProperties}>
           <div className="section-head">
             <h2 className="section-head__title">Últimas 8 semanas</h2>
           </div>
@@ -128,7 +128,7 @@ export function ProgressScreen() {
         </section>
 
         {(dashboard?.byCategory?.length ?? 0) > 0 && (
-          <section className="card">
+          <section className="card reveal" style={{ '--i': 3 } as React.CSSProperties}>
             <div className="section-head">
               <h2 className="section-head__title">Por categoria</h2>
             </div>
@@ -151,25 +151,10 @@ export function ProgressScreen() {
         {/* F7: cada rotina, com a sequência dela. É a pergunta "fui constante
             NISTO?", que o streak global não responde. */}
         {routines.length > 0 && (
-          <section className="card">
-            <div className="section-head">
-              <h2 className="section-head__title">Suas rotinas</h2>
-            </div>
-            <ul className="stack">
-              {routines.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    className="routine-row"
-                    onClick={() => setStatsFor({ id: r.id, title: r.title })}
-                  >
-                    <span className="routine-row__name">{r.title}</span>
-                    <span className="routine-row__go" aria-hidden>ver o ano →</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <RoutineList
+            routines={routines}
+            onPick={(id, title) => setStatsFor({ id, title })}
+          />
         )}
 
         <GoalsCard weekStart={weekStart} />
@@ -185,6 +170,100 @@ export function ProgressScreen() {
     </>
   );
 }
+
+/**
+ * A lista de rotinas da tela de Progresso.
+ *
+ * Virou componente por causa de uma pergunta do usuário: "e se eu tiver 100
+ * rotinas?". Com a lista crua, 100 viram um scroll de dois metros num cartão
+ * branco sem nenhuma pista de onde se está.
+ *
+ * Três respostas, nesta ordem de importância:
+ *
+ * 1. **Busca**, que só aparece quando há o bastante para valer (acima de 8).
+ *    Abaixo disso, um campo vazio é mais ruído do que ajuda.
+ * 2. **Teto**, com um botão que revela o resto. Quem abre a tela quer um
+ *    panorama, não o inventário — e 8 linhas cabem na tela sem rolar.
+ * 3. **Cor da categoria** em cada linha, que é o que deixa a lista navegável
+ *    de relance em vez de um parágrafo de títulos.
+ *
+ * Não virtualizei: virtualização custa um componente novo e quebra Ctrl+F do
+ * navegador, e o teto já resolve o caso real. Se um dia 500 rotinas forem
+ * comuns aqui, a conta muda.
+ */
+const TETO = 8;
+
+function RoutineList({ routines, onPick }: {
+  routines: Item[];
+  onPick: (id: string, title: string) => void;
+}) {
+  const [busca, setBusca] = useState('');
+  const [tudo, setTudo] = useState(false);
+
+  const filtradas = busca.trim()
+    ? routines.filter((r) => r.title.toLowerCase().includes(busca.trim().toLowerCase()))
+    : routines;
+
+  // Buscando, mostra tudo que casou: esconder resultado de busca atrás de um
+  // botão é esconder justamente o que a pessoa pediu.
+  const visiveis = tudo || busca.trim() ? filtradas : filtradas.slice(0, TETO);
+  const escondidas = filtradas.length - visiveis.length;
+
+  return (
+    <section className="card reveal" style={{ '--i': 4 } as React.CSSProperties}>
+      <div className="section-head">
+        <h2 className="section-head__title">Suas rotinas</h2>
+        <span className="section-head__count tnum">{routines.length}</span>
+      </div>
+
+      {routines.length > TETO && (
+        <div className="routine-search">
+          <Search size={16} aria-hidden />
+          <input
+            className="routine-search__input"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar rotina"
+            aria-label="Buscar rotina"
+          />
+        </div>
+      )}
+
+      {filtradas.length === 0 && (
+        <p className="muted">Nenhuma rotina com esse nome.</p>
+      )}
+
+      <ul className="routine-list">
+        {visiveis.map((r) => (
+          <li key={r.id}>
+            <button
+              type="button"
+              className="routine-row"
+              onClick={() => onPick(r.id, r.title)}
+            >
+              <span
+                className="routine-row__dot"
+                style={{ background: r.category?.color ?? 'var(--line-strong, var(--line))' }}
+                aria-hidden
+              />
+              <span className="routine-row__name">{r.title}</span>
+              <span className="routine-row__go" aria-hidden>
+                ver o ano <ChevronRight size={14} />
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {escondidas > 0 && (
+        <button type="button" className="routine-more" onClick={() => setTudo(true)}>
+          Mostrar as outras {escondidas}
+        </button>
+      )}
+    </section>
+  );
+}
+
 
 function Stat({ icon, label, value, unit }: {
   icon: React.ReactNode;
