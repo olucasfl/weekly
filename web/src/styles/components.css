@@ -1070,17 +1070,74 @@
 
 /* ─── formulário ──────────────────────────────────────────────────────────── */
 
-/* F1: a linha de linguagem natural. Fica acima do formulário e preenche os campos
-   visíveis — nunca salva direto. */
+/* F1: a linha de linguagem natural. Fica acima do formulário e preenche os
+   campos visíveis — nunca salva direto.
+
+   O desenho tem duas tarefas que puxam para lados opostos: parecer um campo
+   onde se escreve, e parecer o lugar esperto da tela. A versão anterior
+   resolvia só a segunda — era um bloco lilás com o texto de exemplo na cor
+   `--accent-ink`, forte o bastante para ser lido como frase JÁ DIGITADA. Quem
+   abria o formulário via um campo preenchido que não dava para usar.
+
+   Agora o miolo é `--surface`, como todo campo do app, e o lilás virou a
+   moldura. O exemplo usa `--text-muted`, que é a cor de placeholder do resto
+   da interface — ele parece sugestão, não conteúdo. */
+
+.nl-field {
+  /* A moldura é um gradiente, e o padding de 1.5px é o que a deixa visível:
+     o miolo opaco por cima cobre o resto. Sai mais barato que `border-image`,
+     e permite animar sem repintar a borda. */
+  position: relative;
+  padding: 1.5px;
+  border-radius: calc(var(--r-md) + 2px);
+  background: linear-gradient(
+    110deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--accent) 45%, var(--line)) 28%,
+    var(--line) 50%,
+    color-mix(in srgb, var(--accent) 45%, var(--line)) 72%,
+    var(--accent) 100%
+  );
+  background-size: 220% 100%;
+  background-position: 0% 0;
+  transition: background-position 600ms var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+
+.nl-field:focus-within {
+  background-position: 100% 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
 .nl-row {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: 0 var(--sp-3) 0 var(--sp-5);
+  padding: 0 var(--sp-2) 0 var(--sp-4);
   min-height: var(--field-h);
   border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+/* O ícone ganha um berço, como os das Integrações: vira sinal de "isto aqui
+   entende o que você escrever", em vez de enfeite solto. */
+.nl-spark {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   background: var(--accent-soft);
-  color: var(--accent-ink);
+  color: var(--accent);
+}
+
+.nl-field:focus-within .nl-spark {
+  animation: nl-spark 1.8s var(--ease-out) infinite;
+}
+
+@keyframes nl-spark {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: .72; transform: scale(.94); }
 }
 
 .nl-input {
@@ -1092,7 +1149,27 @@
   font-size: var(--fs-field);
 }
 
-.nl-input::placeholder { color: var(--accent-ink); opacity: .62; }
+/* O foco é indicado pela MOLDURA (gradiente + halo), não por um anel em volta
+   do input. Com os dois, apareciam duas bordas arredondadas, uma dentro da
+   outra. Tirar o outline só é aceitável porque o estado de foco continua
+   evidente — e continua sendo o `:focus-within` que o desenha. */
+.nl-input:focus,
+.nl-input:focus-visible {
+  outline: none;
+}
+
+/* A diferença que resolve a queixa: placeholder na cor de placeholder, e não
+   na cor do acento. */
+.nl-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nl-field { transition: none; }
+  .nl-field:focus-within .nl-spark { animation: none; }
+}
+
 
 .field-pair {
   display: grid;

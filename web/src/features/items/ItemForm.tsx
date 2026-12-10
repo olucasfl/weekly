@@ -291,19 +291,21 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
         {/* ─── F1: linguagem natural ─────────────────────────────────── */}
         {!id && (
           <div className="col" style={{ gap: 'var(--sp-2)' }}>
-            <div className="nl-row">
-              <Sparkles size={18} aria-hidden />
-              <input
-                className="nl-input"
-                value={nl}
-                placeholder="academia terça 7h toda semana"
-                onChange={(e) => setNl(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyNatural(); } }}
-                aria-label="Descrever em uma frase"
-              />
-              <Button size="sm" variant="secondary" disabled={!nl.trim()} onClick={applyNatural}>
-                Usar
-              </Button>
+            <div className="nl-field">
+              <div className="nl-row">
+                <span className="nl-spark" aria-hidden><Sparkles size={16} /></span>
+                <input
+                  className="nl-input"
+                  value={nl}
+                  placeholder="Ex.: academia terça 7h toda semana"
+                  onChange={(e) => setNl(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyNatural(); } }}
+                  aria-label="Descrever em uma frase"
+                />
+                <Button size="sm" disabled={!nl.trim()} onClick={applyNatural}>
+                  Usar
+                </Button>
+              </div>
             </div>
             {preview && (
               <span className="field-hint">
