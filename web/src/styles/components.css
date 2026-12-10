@@ -2730,12 +2730,12 @@
 .ritual-row__when {
   flex: 0 0 auto;
   font-size: 0.82rem;
-  color: var(--muted);
+  color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
 
 /* Escolha de lugar: dois campos empilhados e a frase do que entra. */
-.place-picker { display: grid; gap: var(--s3); }
+.place-picker { display: grid; gap: var(--sp-3); }
 .place-picker__note { font-size: 0.86rem; line-height: 1.45; }
 
 /* ─── Boas-vindas: a pergunta da cidade ───────────────────────────────────
@@ -2825,3 +2825,45 @@
 /* O rodapé é fixo e cobre o fim do corpo; sem esta folga, "Mais opções" ficava
    atrás dos botões e era impossível tocar. */
 .sheet__body { padding-bottom: var(--sp-8); }
+
+/* ─── "Já passaram", no fim da Agenda ──────────────────────────────────────
+   A lista ordena pela próxima vez que o item cai, e evento passado tem data no
+   passado: ia para o topo, acima do que ainda vai acontecer. Fechado por
+   padrão, porque com um ano de uso ele é maior do que todo o resto. */
+
+.past { margin-top: var(--sp-6); }
+
+.past__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--text-dim);
+  font-size: var(--fs-body-s);
+  font-weight: 600;
+}
+
+.past__toggle:disabled { opacity: 1; cursor: default; }
+
+.past__chev { transition: transform var(--dur-base) var(--ease-inout); }
+.past__chev.is-open { transform: rotate(180deg); }
+
+.past__count {
+  margin-left: auto;
+  padding: 1px var(--sp-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: var(--fs-meta);
+}
+
+/* Esmaecido: está ali para ser encontrado, não para competir com o que vem. */
+.past__list { margin-top: var(--sp-4); opacity: .72; }
+
+@media (prefers-reduced-motion: reduce) {
+  .past__chev { transition: none; }
+}

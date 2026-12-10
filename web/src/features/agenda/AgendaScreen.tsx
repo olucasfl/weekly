@@ -9,7 +9,7 @@
  * lugar certo é aqui, onde as categorias são usadas — não no Perfil, que é conta.
  */
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
 import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
@@ -23,6 +23,7 @@ import {
 } from '../../lib/hooks';
 import { formatDayMonth, formatTimeRange, nextOccurrenceISO, todayISO } from '../../lib/date';
 import { CATEGORY_COLORS, DAY_NAMES, MONTH_NAMES_FULL } from '../../lib/constants';
+import { tap } from '../../lib/motion';
 import type { Category, Item, ItemDraft } from '../../lib/types';
 
 type Tab = 'all' | 'recurring' | 'scheduled';
@@ -35,6 +36,7 @@ export function AgendaScreen() {
   const [form, setForm] = useState<{ id?: string; draft: ItemDraft } | null>(null);
   const [delFor, setDelFor] = useState<Item | null>(null);
   const [manageCats, setManageCats] = useState(false);
+  const [verPassados, setVerPassados] = useState(false);
 
   const { data: items = [], isLoading } = useItems('all');
   const { data: categories = [] } = useCategories();
@@ -72,11 +74,75 @@ export function AgendaScreen() {
       });
   }, [items, tab, cat, q]);
 
+  /*
+   * O que já passou vai para um grupo próprio, no FIM.
+   *
+   * A lista ordena pela próxima vez que o item cai, e evento que já passou tem
+   * data no passado — ou seja, ia para o topo, acima do que ainda vai
+   * acontecer. Numa agenda é ao contrário: o passado não some, mas também não
+   * é a primeira coisa que se vê.
+   *
+   * Rotina nunca cai aqui: a próxima vez dela é sempre hoje ou depois. Quem
+   * não tem data nenhuma também não — fica entre os próximos, no fim deles,
+   * que é onde a ordenação já o punha.
+   */
+  const hoje = todayISO();
+  const { proximos, passados } = useMemo(() => {
+    const adiante: Item[] = [];
+    const atras: Item[] = [];
+    for (const i of filtered) {
+      const quando = nextOccurrenceISO(i, hoje);
+      (quando && quando < hoje ? atras : adiante).push(i);
+    }
+    // Do mais recente para o mais antigo: a semana passada interessa mais do
+    // que março.
+    atras.reverse();
+    return { proximos: adiante, passados: atras };
+  }, [filtered, hoje]);
+
+  // Sem nada à frente, o grupo abre sozinho: senão a tela fica em branco com um
+  // botão fechado no meio, que é pior do que não ter grupo nenhum.
+  const passadosAbertos = verPassados || proximos.length === 0;
+
   const counts = {
     all: items.length,
     recurring: items.filter((i) => i.type === 'RECURRING').length,
     scheduled: items.filter((i) => i.type === 'SCHEDULED').length,
   };
+
+  /* Um render só: os dois grupos desenham o mesmo cartão. */
+  const cartao = (item: Item) => (
+          <article key={item.id} className={`item${item.active ? '' : ' is-off'}`}>
+              {item.category && (
+                <span className="item__bar" style={{ background: item.category.color }} aria-hidden />
+              )}
+              <div className="item__body">
+                <div className="item__title">
+                  {item.title}
+                  {item.important && <Badge tone="info">importante</Badge>}
+                  {!item.active && <Badge>desligada</Badge>}
+                  {item.pausedUntil && <Badge>pausada</Badge>}
+                </div>
+                <div className="item__meta">
+                  <span>{describeItem(item)}</span>
+                  <span className="tnum">{formatTimeRange(item.startTime, item.endTime) || item.startTime}</span>
+                  {item.category && <span className="item__meta--full">{item.category.name}</span>}
+                  {item.steps && item.steps.length > 0 && (
+                    <span className="item__meta--full">{item.steps.length} etapas</span>
+                  )}
+                </div>
+              </div>
+              <div className="item__actions">
+                <IconButton label={`Editar ${item.title}`}
+                            onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
+                  <Pencil size={17} />
+                </IconButton>
+                <IconButton label={`Apagar ${item.title}`} danger onClick={() => setDelFor(item)}>
+                  <Trash2 size={17} />
+                </IconButton>
+              </div>
+            </article>
+  );
 
   function onPickScope(scope: Scope) {
     const item = delFor;
@@ -158,41 +224,31 @@ export function AgendaScreen() {
           />
         )}
 
-        {!isLoading && filtered.length > 0 && (
-          <div className="stack">
-            {filtered.map((item) => (
-              <article key={item.id} className={`item${item.active ? '' : ' is-off'}`}>
-                {item.category && (
-                  <span className="item__bar" style={{ background: item.category.color }} aria-hidden />
-                )}
-                <div className="item__body">
-                  <div className="item__title">
-                    {item.title}
-                    {item.important && <Badge tone="info">importante</Badge>}
-                    {!item.active && <Badge>desligada</Badge>}
-                    {item.pausedUntil && <Badge>pausada</Badge>}
-                  </div>
-                  <div className="item__meta">
-                    <span>{describeItem(item)}</span>
-                    <span className="tnum">{formatTimeRange(item.startTime, item.endTime) || item.startTime}</span>
-                    {item.category && <span className="item__meta--full">{item.category.name}</span>}
-                    {item.steps && item.steps.length > 0 && (
-                      <span className="item__meta--full">{item.steps.length} etapas</span>
-                    )}
-                  </div>
-                </div>
-                <div className="item__actions">
-                  <IconButton label={`Editar ${item.title}`}
-                              onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
-                    <Pencil size={17} />
-                  </IconButton>
-                  <IconButton label={`Apagar ${item.title}`} danger onClick={() => setDelFor(item)}>
-                    <Trash2 size={17} />
-                  </IconButton>
-                </div>
-              </article>
-            ))}
-          </div>
+        {!isLoading && proximos.length > 0 && (
+          <div className="stack">{proximos.map(cartao)}</div>
+        )}
+
+        {!isLoading && passados.length > 0 && (
+          <section className="past">
+            <button
+              type="button"
+              className="past__toggle"
+              aria-expanded={passadosAbertos}
+              disabled={proximos.length === 0}
+              onClick={() => { tap(); setVerPassados((v) => !v); }}
+            >
+              <ChevronDown
+                size={16} aria-hidden
+                className={`past__chev${passadosAbertos ? ' is-open' : ''}`}
+              />
+              Já passaram
+              <span className="past__count tnum">{passados.length}</span>
+            </button>
+
+            {passadosAbertos && (
+              <div className="stack past__list">{passados.map(cartao)}</div>
+            )}
+          </section>
         )}
       </main>
 

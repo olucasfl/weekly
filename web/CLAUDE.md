@@ -79,6 +79,17 @@ recarregar não perde o lugar, e dá para mandar link de um dia.
 | `/foco`, `/foco/historico` | cronômetro de estudo (liberado por usuário) | sim |
 | `*` | NotFoundScreen | — |
 
+Na **Agenda**, o que já passou fica num grupo "Já passaram" no FIM, fechado por
+padrão (abre sozinho se não houver nada à frente). A lista ordena pela próxima
+vez que o item cai, e evento passado tem data no passado — sem o grupo ele ia
+para o topo, acima do que ainda vai acontecer. Rotina nunca cai nesse grupo: a
+próxima vez dela é sempre hoje ou depois.
+
+> Se um evento passado não aparece **nem no grupo**, ele não está sendo
+> escondido: está com `deletedAt`. Até ago/2026 a tela de Eventos tinha um botão
+> "Apagar todos" na seção Passados (`DELETE /tasks/scheduled/past`), que faz
+> soft-delete em lote. O botão saiu na refatoração; a rota continua lá e hoje
+> ninguém a chama.
 A WeekScreen tem **três modos**, na mesma rota: Dia (lista), **Horários** e Mês.
 
 **Horários** (`TimeGridView`) é uma grade de horas de verdade: régua à esquerda,
