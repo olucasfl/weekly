@@ -80,6 +80,9 @@ function Labelled({ label, hint, children }: { label: string; hint?: string; chi
   );
 }
 
+const ANO_ATUAL = new Date().getFullYear();
+const ANO_QUE_VEM = ANO_ATUAL + 1;
+
 const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '');
 
 function icsUrl(token: string) { return `${API_BASE}/calendar/${token}.ics`; }
@@ -280,25 +283,43 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
         onChange={(next) => onChange({ enabled: next })}
       >
         <div className="integration__body">
-          <Labelled label="Quais">
+          <Labelled
+            label="Quais feriados entram"
+            hint="Nacionais são os 12 que valem no país inteiro. Os facultativos (carnaval, Corpus Christi, véspera de Natal) não são feriado por lei — muita gente trabalha neles."
+          >
             <Segmented
               ariaLabel="Quais feriados"
               value={o.scope as 'national' | 'national+optional'}
               onChange={(scope) => onChange({ options: { scope } })}
               items={[
-                { value: 'national', label: 'Nacionais' },
-                { value: 'national+optional', label: '+ facultativos' },
+                { value: 'national', label: 'Só os nacionais' },
+                { value: 'national+optional', label: 'Nacionais e facultativos' },
               ]}
             />
           </Labelled>
-          <Labelled label="Quando">
+          <Labelled
+            label="De quais anos"
+            /*
+             * Os rótulos trazem o ANO, não "este" e "o próximo".
+             *
+             * Com o rótulo abstrato, em dezembro a tela dizia "Este ano" e o dia
+             * 1º de janeiro aparecia vazio sem explicação — o ano virou e o
+             * feriado era do ano seguinte. Escrito "Só 2026", a causa fica à
+             * vista antes de virar dúvida.
+             */
+            hint={
+              o.years === 'current'
+                ? `Em ${ANO_QUE_VEM} nada vai aparecer até você voltar aqui. Perto da virada do ano, prefira incluir ${ANO_QUE_VEM}.`
+                : `Cobre a virada do ano — 1º de janeiro de ${ANO_QUE_VEM} já entra.`
+            }
+          >
             <Segmented
               ariaLabel="Anos"
               value={o.years as 'current' | 'current+next'}
               onChange={(years) => onChange({ options: { years } })}
               items={[
-                { value: 'current', label: 'Este ano' },
-                { value: 'current+next', label: 'Este e o próximo' },
+                { value: 'current', label: `Só ${ANO_ATUAL}` },
+                { value: 'current+next', label: `${ANO_ATUAL} e ${ANO_QUE_VEM}` },
               ]}
             />
           </Labelled>

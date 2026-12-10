@@ -54,7 +54,17 @@ export const DEFAULTS: Record<IntegrationKind, unknown> = {
     privacy: 'title',
     alarm: false,
   } satisfies IcsOptions,
-  holidays: { scope: 'national', years: 'current' } satisfies HolidayOptions,
+  /*
+   * `current+next` e não `current`: o padrão antigo deixava a virada do ano
+   * descoberta. Em dezembro, o próximo feriado que a pessoa vê na tela é 1º de
+   * janeiro — do ANO SEGUINTE — e ele não existia. O dia aparecia vazio, sem
+   * nada que explicasse por quê.
+   *
+   * O custo de incluir o ano seguinte são ~12 Tasks a mais; o custo de não
+   * incluir é o recurso parecer quebrado justamente quando se olha para a
+   * frente.
+   */
+  holidays: { scope: 'national', years: 'current+next' } satisfies HolidayOptions,
   mcp: { access: 'read' } satisfies McpOptions,
   widget: {},
 };
