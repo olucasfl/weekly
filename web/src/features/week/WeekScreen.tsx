@@ -35,7 +35,7 @@ import {
   useToggleDone, useToggleStep, useWeek,
 } from '../../lib/hooks';
 import {
-  addDaysISO, capitalizeFirst, formatDayLong, formatMonthLong, formatWeekRange,
+  addDaysISO, addMonths, capitalizeFirst, formatDayLong, formatMonthLong, formatWeekRange,
   isoWeekNumber, orderedDayNames, todayISO, weekDaysISO, weekStartOf,
 } from '../../lib/date';
 import type { Item, ItemDraft, Occurrence } from '../../lib/types';
@@ -266,10 +266,23 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
             {selectedDate !== today && (
               <Button size="sm" variant="ghost" onClick={goToday}>Hoje</Button>
             )}
-            <IconButton label="Semana anterior" onClick={() => goWeek(-1)}>
+            {/* No mês estas setas andam de MÊS. Antes andavam de semana e o
+                MonthView desenhava o próprio par logo abaixo: dois cabeçalhos
+                de mês na mesma tela, cada um fazendo uma coisa diferente. */}
+            <IconButton
+              label={mode === 'month' ? 'Mês anterior' : 'Semana anterior'}
+              onClick={() => (mode === 'month'
+                ? navigate(`/mes/${addMonths(params.ym ?? selectedDate.slice(0, 7), -1)}`)
+                : goWeek(-1))}
+            >
               <ChevronLeft size={20} />
             </IconButton>
-            <IconButton label="Próxima semana" onClick={() => goWeek(1)}>
+            <IconButton
+              label={mode === 'month' ? 'Próximo mês' : 'Próxima semana'}
+              onClick={() => (mode === 'month'
+                ? navigate(`/mes/${addMonths(params.ym ?? selectedDate.slice(0, 7), 1)}`)
+                : goWeek(1))}
+            >
               <ChevronRight size={20} />
             </IconButton>
           </div>
@@ -477,8 +490,8 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
             month={params.ym ?? selectedDate.slice(0, 7)}
             today={today}
             filterCat={filterCat}
-            onSelectDay={(iso) => { setMode('list'); goDay(iso); }}
-            onChangeMonth={(ym) => navigate(`/mes/${ym}`)}
+            onOpenDay={(iso) => { setMode('list'); goDay(iso); }}
+            onCreate={(iso) => setForm({ draft: emptyDraft(iso) })}
           />
         )}
       </main>

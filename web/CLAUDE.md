@@ -95,6 +95,18 @@ Até dez/2026 esta aba era sete colunas em `scroll-snap`, cada uma com os cartõ
 em ordem de hora — na prática a aba Dia com rolagem lateral, um dia e meio por
 vez. O nome prometia hora e entregava coluna.
 
+**Mês** (`MonthView`) pede o mês inteiro num request só (`/week?from=&to=`) e
+desenha a grade com bolinhas por categoria — numa célula de 46px não cabe
+título, e um resumo de três letras seria pior do que a cor. O nome aparece na
+**lista do dia escolhido**, logo abaixo da grade (ao lado dela acima de 900px).
+
+Duas coisas mudaram em dez/2026, e nenhuma era decoração. A view desenhava o
+PRÓPRIO cabeçalho de mês com setas, logo abaixo do cabeçalho da tela: dois
+títulos de mês empilhados, cada um com um par de setas. O de dentro saiu, e as
+setas da tela passaram a andar de mês quando o modo é mês. E tocar num dia
+LEVAVA para a aba Dia — a grade era um índice de saída, não uma agenda, e
+metade da tela ficava vazia. Agora o toque seleciona, o dia abre embaixo, e ir
+para o dia inteiro é um botão que diz isso.
 `ProtectedRoute` manda para `/auth` com `state.from`, e volta para lá depois do login. Também
 sincroniza o fuso do push (`PATCH /push/timezone`).
 
