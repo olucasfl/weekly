@@ -125,6 +125,34 @@ sincroniza o fuso do push (`PATCH /push/timezone`).
 Navegação: **5 abas** — Semana, Agenda, Metas, Progresso, Perfil. No celular é `.bottom-nav` com um
 botão central de criar; no PC, `.top-nav`.
 
+### Troca de tela (dez/2026)
+
+"Dá uma travada na tela e carrega o que tem." A causa não era o conteúdo
+demorando: **cada tela desenha a própria `AppNav`**, e o `Suspense` trocava a
+árvore inteira por `fallback={null}` — a barra de navegação SUMIA e voltava a
+cada toque. A moldura do app piscava embaixo do dedo.
+
+Três peças:
+
+- **`ScreenFallback`** desenha a `AppNav` junto com o esqueleto, então a barra
+  nunca sai do lugar. Espera **140ms** antes de aparecer: pedaço em cache
+  resolve antes e nada pisca; pedaço lento mostra que o app está vivo.
+- **`.screen-anim .shell__main`** anima a entrada (`--dur-screen`). A animação
+  vai no `main`, **nunca num ancestral da `.bottom-nav`**: um `transform` em
+  ancestral vira bloco de contenção e faria a barra fixa pular a cada troca. A
+  `key` é a SEÇÃO — `/`, `/dia`, `/semana`, `/mes` e `/novo` contam como uma
+  só, senão andar de dia remontaria a WeekScreen e refaria os pedidos.
+- **`.nav-ind`**, uma pílula única que anda entre as abas (antes cada aba
+  acendia a sua, e a cor trocava de lugar sem percorrer o caminho).
+
+> A pílula aplica a posição final **de imediato** e anima o trajeto com
+> `el.animate()`. A primeira versão fazia o contrário — punha na posição antiga
+> e agendava a nova para o quadro seguinte — e esse segundo passo se perdia na
+> remontagem: a pílula ficava **uma aba atrás**, apontando de onde a pessoa
+> tinha saído. Do jeito atual, se a animação não rodar, o pior caso é não ter o
+> gesto. A posição anterior vive num `Record` fora do componente, porque a
+> barra remonta a cada navegação e precisa saber de onde veio.
+
 ## 4. Estado e dados
 
 - **Client-side**: `store/auth.ts` (persistido) e `store/theme.ts`.

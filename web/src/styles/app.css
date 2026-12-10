@@ -163,9 +163,37 @@
 /* a aba ativa mostra ícone E rótulo; as outras só ícone — §6.14 */
 .nav-tab__label { display: none; }
 
+/* O fundo do ativo saiu daqui e virou `.nav-ind`, uma pílula só que ANDA entre
+   as abas. Antes cada aba acendia e apagava a sua — a cor trocava de lugar sem
+   percorrer o caminho, e trocar de aba não tinha gesto nenhum.
+
+   A cor do texto fica: se o JS não conseguir medir (barra escondida, por
+   exemplo), a aba ativa continua legível pelo texto, pelo traço mais grosso do
+   ícone e pelo rótulo, que só ela mostra. */
 .nav-tab.is-active {
-  background: var(--accent-soft);
   color: var(--accent-ink);
+}
+
+.nav-ind {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  opacity: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  pointer-events: none;
+  /* Só a opacidade. O trajeto entre abas é uma animação em JS (ver AppNav):
+     com transição de CSS a pílula dependia de um segundo quadro que a
+     remontagem engolia, e ela ficava apontando a aba anterior. */
+  transition: opacity var(--dur-fast) var(--ease-inout);
+}
+
+/* Acima da pílula, senão o fundo dela come o ícone e o rótulo. */
+.nav-tab { position: relative; z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-ind { transition: none; }
 }
 
 .nav-tab.is-active .nav-tab__label { display: inline; }
@@ -227,6 +255,7 @@
   }
 
   .top-nav__links {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--sp-1);
@@ -458,4 +487,23 @@
     align-items: center;
     gap: var(--sp-2);
   }
+}
+
+/* ─── entrada de tela ──────────────────────────────────────────────────────
+   Trocar de aba dava uma travada e o conteúdo aparecia de uma vez. A animação
+   vai no `.shell__main`, NÃO num pai da `.bottom-nav`: um `transform` em
+   ancestral vira bloco de contenção e faria a barra fixa pular a cada troca.
+   Por isso a barra fica parada e só o conteúdo entra — que é o que se quer. */
+
+.screen-anim .shell__main {
+  animation: screen-in var(--dur-screen) var(--ease-out) both;
+}
+
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-anim .shell__main { animation: none; }
 }

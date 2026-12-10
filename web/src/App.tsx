@@ -33,6 +33,7 @@ const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').
 import { SplashScreen, isPWA } from './components/SplashScreen';
 import { OfflineBanner } from './components/OfflineBanner';
 import { UpdateBanner } from './components/UpdateBanner';
+import { ScreenFallback } from './components/ScreenFallback';
 import { CityOnboarding } from './features/integrations/CityOnboarding';
 import { PullToRefresh } from './components/PullToRefresh';
 
@@ -105,6 +106,14 @@ export default function App() {
   const isBare = BARE_PATHS.has(location.pathname);
   const canPull = !NO_PULL_PATHS.has(location.pathname);
 
+  /*
+   * `/`, `/dia/:date`, `/semana/:ws`, `/mes/:ym` e `/novo` são A MESMA tela.
+   * Agrupar evita que trocar de dia conte como trocar de tela: remontaria a
+   * WeekScreen, refazendo os pedidos e perdendo o lugar da rolagem a cada seta.
+   */
+  const raiz = location.pathname.split('/')[1] ?? '';
+  const secao = ['', 'dia', 'semana', 'mes', 'novo'].includes(raiz) ? 'semana' : raiz;
+
   return (
     <ErrorBoundary>
       <ToastHost>
@@ -129,9 +138,11 @@ export default function App() {
           */}
           {user && !showSplash && <CityOnboarding />}
           <MaybePull enabled={canPull}>
-            {/* O fallback é vazio de propósito: a troca de rota é de milissegundos
-                num bundle local e um spinner que pisca é pior do que nada (§8.5). */}
-            <Suspense fallback={null}>
+            {/* O fallback era `null` — ver `ScreenFallback`. A `key` é a SEÇÃO, não
+                o pathname: trocar de aba reanima, mas andar de dia dentro da
+                Semana (`/dia/:date`) não remonta a tela nem refaz os pedidos. */}
+            <Suspense fallback={<ScreenFallback />}>
+            <div className="screen-anim" key={secao}>
             <Routes>
               {/* sem login */}
               <Route path="/auth" element={<AuthScreen />} />
@@ -168,6 +179,7 @@ export default function App() {
               {/* N2: antes, uma URL errada dava tela branca sem nada no console. */}
               <Route path="*" element={<NotFoundScreen />} />
             </Routes>
+            </div>
             </Suspense>
           </MaybePull>
         </div>
