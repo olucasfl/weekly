@@ -19,7 +19,7 @@ import { CalendarPlus, Moon, SkipForward, Sun } from 'lucide-react';
 import { Sheet } from '../../components/Sheet';
 import { Button } from '../../components/ui';
 import { DayNote } from './DayNote';
-import { addDaysISO, formatDayMonth } from '../../lib/date';
+import { addDaysISO, formatDayMonth, formatTimeRange } from '../../lib/date';
 import type { Occurrence } from '../../lib/types';
 
 export type RitualMode = 'plan' | 'close';
@@ -103,21 +103,47 @@ export function DayRitual({ date, items, mode, onClose, onMoveToTomorrow, onSkip
         </p>
       )}
 
-      {mode === 'plan' && (
+      {mode === 'plan' && items.length === 0 && (
         <p className="ritual-clear">
-          <Sun size={18} aria-hidden />
-          {items.length === 0
-            ? 'Dia livre. Dá para deixar assim.'
-            : 'Dê uma olhada no que vem, e escreva como quer que o dia seja.'}
+          <Sun size={18} aria-hidden /> Dia livre. Dá para deixar assim.
         </p>
       )}
 
-      <h3 className="section-title">
-        {mode === 'plan' ? 'Como quero que seja' : 'Como foi'}
-      </h3>
-      {/* A nota do dia é a mesma de sempre — o ritual não cria um campo novo,
-          só traz este para o momento em que ele faz sentido. */}
-      <DayNote date={date} />
+      {/*
+        Planejar MOSTRA o dia. Antes este modo não listava nada: dizia "dê uma
+        olhada no que vem" e trazia só a anotação — a MESMA que já estava na
+        tela, logo atrás da folha. Abrir o ritual rendia o mesmo campo duas
+        vezes e nenhuma olhada no que vinha.
+      */}
+      {mode === 'plan' && items.length > 0 && (
+        <>
+          <h3 className="section-title">O que vem hoje</h3>
+          <ul className="stack ritual-list">
+            {items.map((item) => {
+              const hora = formatTimeRange(item.startTime, item.endTime);
+              return (
+                <li key={`${item.taskId}-${item.date}`} className="ritual-row">
+                  <span className="ritual-row__name">{item.title}</span>
+                  {hora && <span className="ritual-row__when">{hora}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      {/*
+        A nota só no encerrar. Ela já existe na tela do dia; repeti-la ao
+        PLANEJAR punha o mesmo campo vazio duas vezes, um atrás do outro. À
+        noite ela não repete nada: a folha cobre a tela e "como foi" é a
+        pergunta do momento.
+      */}
+      {mode === 'close' && (
+        <>
+          <h3 className="section-title">Como foi</h3>
+          <DayNote date={date} />
+        </>
+      )}
 
       <p className="muted ritual-foot">
         {mode === 'close' && `Amanhã é ${formatDayMonth(addDaysISO(date, 1))}.`}
