@@ -19,6 +19,11 @@
  * 3. **Não bloqueia.** Se a chamada falhar, a folha fecha do mesmo jeito. Ficar
  *    preso numa pergunta opcional por causa de rede ruim seria o pior começo
  *    possível.
+ *
+ * Os botões vão no `footer` da própria folha, e não soltos no corpo. No celular
+ * o corpo rola e o rodapé fica fixo: com os botões no meio do texto, "Pular"
+ * saía da tela em aparelho pequeno — que é exatamente onde esta folha mais
+ * aparece.
  */
 import { useState } from 'react';
 import { MapPin } from 'lucide-react';
@@ -49,34 +54,45 @@ export function CityOnboarding() {
   }
 
   return (
-    <Sheet open onClose={() => responder({})} title="Onde você mora?">
-      <p className="muted">
-        Para o Weekly já trazer os feriados certos. Cada estado tem os seus, e eles
-        caem no meio da semana sem avisar.
-      </p>
-
+    <Sheet
+      open
+      onClose={() => responder({})}
+      title="Onde você mora?"
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => responder({})}>
+            Agora não
+          </Button>
+          <Button
+            variant="primary"
+            className="grow"
+            disabled={!place.uf || set.isPending}
+            onClick={() => responder(place)}
+          >
+            Usar este lugar
+          </Button>
+        </>
+      }
+    >
       <div className="onboard-city">
-        <p className="onboard-city__icon"><MapPin size={22} aria-hidden /></p>
-        <PlacePicker value={place} onChange={setPlace} autoFocus />
-      </div>
+        <p className="onboard-city__badge reveal" style={{ '--i': 0 } as React.CSSProperties}>
+          <MapPin size={24} aria-hidden />
+        </p>
 
-      <div className="onboard-city__actions">
-        <Button variant="ghost" onClick={() => responder({})}>
-          Pular
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!place.uf || set.isPending}
-          onClick={() => responder(place)}
-        >
-          Usar este lugar
-        </Button>
-      </div>
+        <p className="onboard-city__lead reveal" style={{ '--i': 1 } as React.CSSProperties}>
+          Para o Weekly já trazer os feriados certos. Cada estado tem os seus, e
+          eles caem no meio da semana sem avisar.
+        </p>
 
-      <p className="muted onboard-city__foot">
-        Dá para mudar quando quiser em Perfil · Integrações. Pulando, entram só os
-        feriados nacionais.
-      </p>
+        <div className="reveal" style={{ '--i': 2 } as React.CSSProperties}>
+          <PlacePicker value={place} onChange={setPlace} />
+        </div>
+
+        <p className="muted onboard-city__foot reveal" style={{ '--i': 3 } as React.CSSProperties}>
+          Dá para mudar quando quiser em Perfil · Integrações. Sem escolher,
+          entram só os feriados nacionais.
+        </p>
+      </div>
     </Sheet>
   );
 }

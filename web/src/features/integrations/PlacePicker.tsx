@@ -34,7 +34,7 @@ export function PlacePicker({ value, onChange, autoFocus }: {
         {({ id }) => (
         <select
           id={id}
-          className="input"
+          className="select"
           value={value.uf ?? ''}
           autoFocus={autoFocus}
           disabled={isLoading}
@@ -53,7 +53,7 @@ export function PlacePicker({ value, onChange, autoFocus }: {
           {({ id }) => (
           <select
             id={id}
-            className="input"
+            className="select"
             value={value.city ?? ''}
             onChange={(e) => onChange({ uf: value.uf, city: e.target.value || null })}
           >
