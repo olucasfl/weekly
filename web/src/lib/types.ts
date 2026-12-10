@@ -131,3 +131,16 @@ export type ItemDraft = {
   monthlyWeek: number | null;
   yearlyMonth: number | null;
 };
+
+/**
+ * Um estado brasileiro e os municípios que a biblioteca de feriados conhece.
+ *
+ * `cidades` é quase sempre vazio: a `date-holidays` tem dados municipais de seis
+ * capitais no país inteiro. A tela precisa saber disso para não prometer o que
+ * não vai entregar.
+ */
+export type HolidayPlace = {
+  uf: string;
+  nome: string;
+  cidades: { codigo: string; nome: string }[];
+};

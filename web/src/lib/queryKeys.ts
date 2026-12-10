@@ -47,6 +47,7 @@ export const qk = {
   /** As integrações da Etapa 4. Uma chave só: a lista inteira vem num request. */
   integrations: {
     all: ['integrations'] as const,
+    places: ['integrations','holiday-places'] as const,
   },
 
   dashboard: {

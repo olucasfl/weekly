@@ -32,6 +32,7 @@ const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScr
 const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
 import { SplashScreen, isPWA } from './components/SplashScreen';
 import { OfflineBanner } from './components/OfflineBanner';
+import { CityOnboarding } from './features/integrations/CityOnboarding';
 import { PullToRefresh } from './components/PullToRefresh';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -95,6 +96,7 @@ function MaybePull({ enabled, children }: { enabled: boolean; children: ReactNod
 }
 
 export default function App() {
+  const user = useAuthStore((s) => s.user);
   const [showSplash, setShowSplash] = useState(() =>
     isPWA() && !sessionStorage.getItem('splashShown'));
   const location = useLocation();
@@ -117,6 +119,13 @@ export default function App() {
               setShowSplash(false);
             }} />
           )}
+
+          {/*
+            A pergunta da cidade espera a splash sair: duas camadas sobrepostas
+            logo na abertura seriam uma parede, não um começo. E só para quem
+            está dentro — em /auth não há conta a que associar a resposta.
+          */}
+          {user && !showSplash && <CityOnboarding />}
           <MaybePull enabled={canPull}>
             {/* O fallback é vazio de propósito: a troca de rota é de milissegundos
                 num bundle local e um spinner que pisca é pior do que nada (§8.5). */}

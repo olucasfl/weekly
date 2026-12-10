@@ -8,7 +8,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api } from './api';
 import { invalidationGroups, qk } from './queryKeys';
-import type { Category, Dashboard, Goal, Integration, Item, Occurrence, Profile } from './types';
+import type { Category, Dashboard, Goal, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
 import { weekEndISO } from './date';
 
 /* ─── leitura ─────────────────────────────────────────────────────────────── */
@@ -363,6 +363,21 @@ export function useIntegrations() {
     queryKey: qk.integrations.all,
     queryFn: () => api<Integration[]>('/integrations'),
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * Os estados (e os poucos municípios) que a biblioteca de feriados conhece.
+ *
+ * `staleTime: Infinity` porque isto só muda quando a BIBLIOTECA muda — ou seja,
+ * num deploy. Buscar de novo a cada foco da janela seria tráfego por nada.
+ */
+export function useHolidayPlaces() {
+  return useQuery({
+    queryKey: qk.integrations.places,
+    queryFn: () => api<HolidayPlace[]>('/integrations/holidays/places'),
+    staleTime: Infinity,
+    gcTime: Infinity,
   });
 }
 

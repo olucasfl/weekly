@@ -24,6 +24,28 @@ const CATEGORY_OPTIONAL = 'Ponto facultativo';
 const COLOR_HOLIDAY = '#C73F23';
 const COLOR_OPTIONAL = '#B07A07';
 
+/**
+ * As siglas que a `date-holidays` reconhece, lidas DELA, não digitadas aqui.
+ * Uma lista à mão desencontra no dia em que a biblioteca for atualizada, e o
+ * sintoma seria o pior possível: silêncio, com a pessoa achando que marcou o
+ * estado e sem receber feriado estadual nenhum.
+ */
+const KNOWN_UFS = new Set(Object.keys(new Holidays().getStates('BR') ?? {}));
+
+/** Estados e, onde a biblioteca tem, os municípios. Serve à tela de escolha. */
+export function holidayPlaces() {
+  const hd = new Holidays();
+  const estados = hd.getStates('BR') ?? {};
+  return Object.entries(estados)
+    .map(([uf, nome]) => ({
+      uf,
+      nome: String(nome),
+      cidades: Object.entries(hd.getRegions('BR', uf) ?? {})
+        .map(([codigo, nomeCidade]) => ({ codigo, nome: String(nomeCidade) })),
+    }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
 export type HolidayRow = {
   date: string;
   name: string;
@@ -31,11 +53,30 @@ export type HolidayRow = {
 };
 
 /** Lê os feriados de um ano. `public` é feriado; `optional`/`bank` é facultativo. */
-export function holidaysForYear(year: number, scope: HolidayOptions['scope']): HolidayRow[] {
+export function holidaysForYear(
+  year: number,
+  scope: HolidayOptions['scope'],
+  place: { uf?: string | null; city?: string | null } = {},
+): HolidayRow[] {
+  // `new Holidays('BR', uf, city)` acumula: nacional + estadual + municipal. Uma
+  // sigla que a biblioteca não conheça faria o construtor devolver um objeto sem
+  // regra nenhuma — e o usuário ficaria SEM feriado, em vez de com menos. Por isso
+  // cada nível só entra depois de confirmado, e o nacional é sempre o piso.
   const hd = new Holidays('BR');
+  if (place.uf && KNOWN_UFS.has(place.uf)) {
+    const comUf = new Holidays('BR', place.uf);
+    if (comUf.getHolidays(year)?.length) {
+      const cidades = comUf.getRegions('BR', place.uf) ?? {};
+      if (place.city && Object.keys(cidades).includes(place.city)) {
+        hd.init('BR', place.uf, place.city);
+      } else {
+        hd.init('BR', place.uf);
+      }
+    }
+  }
   const rows = hd.getHolidays(year) as { date: string; name: string; type: string }[];
   const out: HolidayRow[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, HolidayRow>();
 
   for (const h of rows) {
     const date = h.date.slice(0, 10);
@@ -45,10 +86,17 @@ export function holidaysForYear(year: number, scope: HolidayOptions['scope']): H
     if (optional && scope === 'national') continue;
     // A biblioteca devolve Carnaval em três linhas (segunda, terça e a véspera).
     // Uma por dia basta; a primeira que aparece para cada data ganha.
-    const key = `${date}:${optional}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ date, name: h.name, optional });
+    // UMA entrada por data. A chave de materialização é `BR:<data>`, então duas
+    // linhas no mesmo dia (um feriado estadual que cai junto de um facultativo)
+    // viravam duas Tasks com o mesmo `externalId` — a segunda sobrescrevia a
+    // primeira em silêncio. Com estado e município ligados isso deixou de ser raro.
+    // Feriado ganha de facultativo; entre dois iguais, o primeiro.
+    const anterior = seen.get(date);
+    if (anterior && (anterior.optional === optional || !anterior.optional)) continue;
+    if (anterior) out.splice(out.indexOf(anterior), 1);
+    const linha = { date, name: h.name, optional };
+    seen.set(date, linha);
+    out.push(linha);
   }
 
   return out.sort((a, b) => a.date.localeCompare(b.date));
@@ -75,7 +123,7 @@ export async function syncHolidays(userId: string, opts: HolidayOptions, today =
   const year = Number(today.slice(0, 4));
   const years = opts.years === 'current+next' ? [year, year + 1] : [year];
 
-  const wanted = years.flatMap((y) => holidaysForYear(y, opts.scope));
+  const wanted = years.flatMap((y) => holidaysForYear(y, opts.scope, opts));
 
   const holidayCat = await ensureCategory(userId, CATEGORY_HOLIDAY, COLOR_HOLIDAY);
   const optionalCat = opts.scope === 'national+optional'

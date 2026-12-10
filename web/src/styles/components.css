@@ -2562,3 +2562,24 @@
   justify-content: flex-end;
   gap: var(--sp-2);
 }
+
+/* A hora no ritual de planejar: discreta, à direita do nome. */
+.ritual-row__when {
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Escolha de lugar: dois campos empilhados e a frase do que entra. */
+.place-picker { display: grid; gap: var(--s3); }
+.place-picker__note { font-size: 0.86rem; line-height: 1.45; }
+
+/* Boas-vindas: a pergunta da cidade. */
+.onboard-city { display: grid; gap: var(--s3); margin-block: var(--s4); }
+.onboard-city__icon { color: var(--accent); margin: 0; }
+.onboard-city__actions {
+  display: flex; gap: var(--s2); justify-content: flex-end;
+  margin-top: var(--s4);
+}
+.onboard-city__foot { font-size: 0.84rem; margin-top: var(--s3); }

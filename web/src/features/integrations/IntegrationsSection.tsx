@@ -14,7 +14,8 @@ import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle, CalendarDays, Check, ChevronDown, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
 } from 'lucide-react';
-import { useIntegrations, useSetIntegration } from '../../lib/hooks';
+import { useIntegrations, useSetIntegration, useHolidayPlaces } from '../../lib/hooks';
+import { PlacePicker, placeLabel } from './PlacePicker';
 import { Badge, ListSkeleton, LoadFailed, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import type { Integration } from '../../lib/types';
@@ -263,7 +264,11 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
 /* ─── feriados ────────────────────────────────────────────────────────────── */
 
 function HolidaysBlock({ integration, onChange }: BlockProps) {
-  const o = integration.options as { scope: string; years: string };
+  const o = integration.options as {
+    scope: string; years: string; uf?: string | null; city?: string | null;
+  };
+  const { data: places } = useHolidayPlaces();
+  const lugar = placeLabel(places, { uf: o.uf, city: o.city });
 
   return (
     <Opener
@@ -283,6 +288,21 @@ function HolidaysBlock({ integration, onChange }: BlockProps) {
         onChange={(next) => onChange({ enabled: next })}
       >
         <div className="integration__body">
+          {/*
+            O lugar vem primeiro: é ele que decide QUANTOS feriados existem. As
+            outras duas opções só filtram o que o lugar já definiu.
+          */}
+          <Labelled
+            label="Onde você mora"
+            hint={lugar
+              ? `Entram os nacionais e os de ${lugar}.`
+              : 'Sem o estado, entram só os 12 feriados nacionais.'}
+          >
+            <PlacePicker
+              value={{ uf: o.uf, city: o.city }}
+              onChange={(p) => onChange({ options: { uf: p.uf, city: p.city } })}
+            />
+          </Labelled>
           <Labelled
             label="Quais feriados entram"
             hint="Nacionais são os 12 que valem no país inteiro. Os facultativos (carnaval, Corpus Christi, véspera de Natal) não são feriado por lei — muita gente trabalha neles."

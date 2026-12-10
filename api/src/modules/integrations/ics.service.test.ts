@@ -179,3 +179,39 @@ describe('holidaysForYear', () => {
     expect([...dates].sort()).toEqual(dates);
   });
 });
+
+describe('feriados por estado e município', () => {
+  it('o estado acrescenta feriados que o nacional não tem', () => {
+    const nacional = holidaysForYear(2027, 'national');
+    const comBahia = holidaysForYear(2027, 'national', { uf: 'BA' });
+    expect(comBahia.length).toBeGreaterThan(nacional.length);
+    expect(comBahia.some((h) => h.date === '2027-07-02')).toBe(true);
+  });
+
+  it('o município acrescenta sobre o estado', () => {
+    const sp = holidaysForYear(2027, 'national', { uf: 'SP' });
+    const capital = holidaysForYear(2027, 'national', { uf: 'SP', city: 'SP' });
+    // Aniversário da cidade de São Paulo, 25 de janeiro.
+    expect(capital.some((h) => h.date === '2027-01-25')).toBe(true);
+    expect(sp.some((h) => h.date === '2027-01-25')).toBe(false);
+  });
+
+  /*
+   * O risco real não é errar a sigla: é a pessoa escolher um lugar e receber
+   * MENOS do que receberia sem escolher nada. Um construtor que não reconhece o
+   * código devolve um objeto vazio, e o silêncio seria indistinguível de "seu
+   * estado não tem feriado".
+   */
+  it('sigla desconhecida não derruba o nacional', () => {
+    const nacional = holidaysForYear(2027, 'national');
+    expect(holidaysForYear(2027, 'national', { uf: 'XX' })).toHaveLength(nacional.length);
+    expect(holidaysForYear(2027, 'national', { uf: 'SP', city: 'Itu' }).length)
+      .toBeGreaterThanOrEqual(nacional.length);
+  });
+
+  it('uma data nunca sai duas vezes — o externalId é por dia', () => {
+    const todas = holidaysForYear(2027, 'national+optional', { uf: 'RJ', city: 'RJ' });
+    const datas = todas.map((h) => h.date);
+    expect(new Set(datas).size).toBe(datas.length);
+  });
+});

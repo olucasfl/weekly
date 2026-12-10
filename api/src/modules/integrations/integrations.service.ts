@@ -36,6 +36,22 @@ export type HolidayOptions = {
   scope: 'national' | 'national+optional';
   /** `current` · `current+next` */
   years: 'current' | 'current+next';
+  /**
+   * A sigla do estado (`SP`, `BA`…). Com ela entram os feriados ESTADUAIS, que
+   * são 1 a 5 por ano e que ninguém lembra de cadastrar à mão.
+   */
+  uf?: string | null;
+  /**
+   * O município. A `date-holidays` só tem dados municipais de duas cidades no
+   * Brasil inteiro (São Paulo e Rio de Janeiro) — para as outras isto é só o
+   * rótulo que a tela mostra, e os feriados entram até o nível estadual.
+   */
+  city?: string | null;
+  /**
+   * Se já perguntamos onde a pessoa mora. Fica aqui, e não no aparelho, para a
+   * pergunta não voltar em cada celular ou navegador novo.
+   */
+  asked?: boolean;
 };
 
 export type McpOptions = { access: 'read' | 'readwrite' };

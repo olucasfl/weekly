@@ -7,7 +7,7 @@ import {
 } from './integrations.service.js';
 import { buildIcs, collectForIcs } from './ics.service.js';
 import { requireUser } from '../../lib/routes.js';
-import { removeHolidays, syncHolidays } from './holidays.service.js';
+import { holidayPlaces, removeHolidays, syncHolidays } from './holidays.service.js';
 import { buildWidgetPayload } from './widget.service.js';
 
 const kindSchema = z.enum(['ics', 'widget', 'mcp', 'holidays']);
@@ -30,6 +30,19 @@ export const integrationsRoutes: FastifyPluginAsyncZod = async (app) => {
     const userId = requireUser(request, reply);
     if (!userId) return reply;
     return listIntegrations(userId);
+  });
+
+  /**
+   * Os lugares que a biblioteca de feriados conhece.
+   *
+   * Vem do servidor, e não de uma lista no front, porque quem decide o que
+   * existe é a `date-holidays`. Uma lista duplicada na tela ofereceria estados
+   * que o motor não reconhece, e a pessoa escolheria o seu para não receber nada.
+   */
+  app.get('/holidays/places', async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return holidayPlaces();
   });
 
   app.patch('/:kind', {

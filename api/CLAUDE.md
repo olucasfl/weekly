@@ -105,7 +105,7 @@ email. Credencial errada é 401, sempre.
 | `/push` | GET /public-key, POST /subscribe, DELETE /subscribe, PATCH /timezone | VAPID; nova subscription remove as antigas do mesmo usuário |
 | `/dashboard` | GET /?start= · **GET /item/:taskId** | `/item` é streak + mapa do ano de UMA rotina (F7); fora do `/dashboard` porque expande um ano |
 | `/study-timer` | GET/POST/PATCH/DELETE /session, POST /session/pause, /session/resume, GET /history | liberado por usuário; quem não tem recebe **404**, não 403 |
-| `/integrations` | GET /, PATCH /:kind | autenticado; liga/desliga e troca token (§6) |
+| `/integrations` | GET /, **GET /holidays/places**, PATCH /:kind | autenticado; liga/desliga e troca token (§6). `/holidays/places` lista estados e capitais **lidos da própria `date-holidays`**, nunca de uma lista à mão |
 | *(raiz, por token)* | GET /calendar/:token.ics, GET /widget?token= | **404** sem token válido (§6) |
 
 ## 5. Env vars (`api/.env`, ver `.env.example`)
@@ -129,7 +129,7 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 | Integração | O que é | Onde |
 |---|---|---|
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
-| Feriados | `date-holidays`, offline. Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe | `integrations/holidays.service.ts` |
+| Feriados | `date-holidays`, offline. Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`city`**: a lib tem os 27 estados (26 acrescentam feriado) e só **6 capitais**; para as outras cidades não há dado municipal, e a tela diz isso | `integrations/holidays.service.ts` |
 | Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
 | MCP | Token de serviço + servidor local em `../mcp/` (stdio, 6 tools) | `../mcp/README.md` |
 
