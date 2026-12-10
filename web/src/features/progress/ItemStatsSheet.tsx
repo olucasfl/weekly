@@ -10,7 +10,7 @@
  */
 import { Flame, Trophy } from 'lucide-react';
 import { Sheet } from '../../components/Sheet';
-import { Skeleton } from '../../components/ui';
+import { LoadFailed, Skeleton } from '../../components/ui';
 import { useItemStats } from '../../lib/hooks';
 import { formatDayMonth } from '../../lib/date';
 
@@ -25,11 +25,17 @@ export function ItemStatsSheet({ taskId, title, onClose }: {
   title: string;
   onClose: () => void;
 }) {
-  const { data, isLoading } = useItemStats(taskId);
+  const { data, isLoading, isError, error, refetch } = useItemStats(taskId);
 
   return (
     <Sheet open onClose={onClose} title={title}>
       {isLoading && <Skeleton h={120} />}
+
+      {/* A folha abria e não mostrava NADA: sem este ramo, uma chamada que falha
+          cai entre o `isLoading` e o `data`, e sobra o título sozinho. */}
+      {isError && (
+        <LoadFailed what="o ano desta rotina" error={error} onRetry={() => void refetch()} />
+      )}
 
       {data && data.total === 0 && (
         <p className="muted">Esta rotina ainda não caiu em nenhum dia no último ano.</p>

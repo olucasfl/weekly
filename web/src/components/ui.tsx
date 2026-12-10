@@ -333,3 +333,36 @@ export function Meter({ value, max = 100, label }: { value: number; max?: number
     </div>
   );
 }
+
+/**
+ * O que aparece quando uma consulta à API falha.
+ *
+ * Existe porque não existia: eram 26 consultas no app e nenhum estado de erro.
+ * O padrão era `if (!data) return null`, que transforma uma API fora do ar numa
+ * TELA EM BRANCO — sem título, sem explicação, sem jeito de tentar de novo. Para
+ * quem usa, "em branco" e "não tenho nada cadastrado" são a mesma imagem, e as
+ * duas são mentira quando o que houve foi um 404.
+ *
+ * A mensagem diz de quem é o problema ("não é você, e seus dados estão lá"),
+ * porque o primeiro medo de quem vê a tela vazia é ter perdido o que cadastrou.
+ */
+export function LoadFailed({ what, error, onRetry }: {
+  /** O que não carregou, em minúsculas: "suas integrações", "o histórico". */
+  what: string;
+  error?: unknown;
+  onRetry?: () => void;
+}) {
+  const detail = error instanceof Error ? error.message : null;
+  return (
+    <div className="empty" role="alert">
+      <span className="empty__title">Não consegui carregar {what}</span>
+      <span className="empty__text">
+        Seus dados continuam salvos — foi a conexão com o servidor que falhou.
+        {detail && <><br /><span className="muted">{detail}</span></>}
+      </span>
+      {onRetry && (
+        <Button variant="secondary" size="sm" onClick={onRetry}>Tentar de novo</Button>
+      )}
+    </div>
+  );
+}

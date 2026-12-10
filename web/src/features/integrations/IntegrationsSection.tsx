@@ -15,7 +15,7 @@ import {
   AlertTriangle, CalendarDays, Check, ChevronDown, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
 } from 'lucide-react';
 import { useIntegrations, useSetIntegration } from '../../lib/hooks';
-import { Badge, Segmented, SwitchRow } from '../../components/ui';
+import { Badge, ListSkeleton, LoadFailed, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import type { Integration } from '../../lib/types';
 
@@ -423,12 +423,17 @@ function McpBlock({ integration, onChange }: BlockProps) {
 /* ─── a seção ─────────────────────────────────────────────────────────────── */
 
 export function IntegrationsSection() {
-  const { data, isLoading } = useIntegrations();
+  const { data, isLoading, isError, error, refetch } = useIntegrations();
   const set = useSetIntegration();
   const toast = useToast();
 
-  if (isLoading) return <p className="integration__text">Carregando…</p>;
-  if (!data) return null;
+  if (isLoading) return <ListSkeleton rows={4} />;
+  /* Sem isto a tela de Integrações ficava com o título e MAIS NADA quando a
+     chamada falhava — foi exatamente o que apareceu quando a API subiu sem as
+     rotas novas. */
+  if (isError || !data) {
+    return <LoadFailed what="suas integrações" error={error} onRetry={() => void refetch()} />;
+  }
 
   const by = (kind: Integration['kind']) => data.find((d) => d.kind === kind)!;
 
