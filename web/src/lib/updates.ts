@@ -34,9 +34,17 @@ let recarregando = false;
 
 /** Há uma versão nova instalada, esperando para entrar? */
 function prontaPara(reg: ServiceWorkerRegistration): boolean {
-  // Sem controller é a PRIMEIRA instalação: não há "versão nova", há o app
-  // chegando. Avisar aí seria pedir para atualizar o que acabou de abrir.
-  return Boolean(reg.waiting && navigator.serviceWorker.controller);
+  /*
+   * `reg.active`, e não `navigator.serviceWorker.controller`.
+   *
+   * Os dois distinguem "versão nova esperando" de "primeira instalação" — numa
+   * instalação limpa não há worker ativo, então o novo assume na hora e
+   * `waiting` nunca fica preenchido. Mas o `controller` é nulo também quando a
+   * PÁGINA não está sob controle do worker: recarga forçada, primeira
+   * navegação depois do registro, e alguns casos de PWA recém-aberto no iOS.
+   * Nesses, havia versão esperando e a barra não aparecia.
+   */
+  return Boolean(reg.waiting && reg.active);
 }
 
 function avisar() {
@@ -83,7 +91,13 @@ export async function applyUpdate(): Promise<void> {
 export function watchForUpdates(): void {
   if (!('serviceWorker' in navigator)) return;
 
-  void navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((reg) => {
+  /*
+   * `updateViaCache: 'none'`: o navegador NÃO pode servir o `/sw.js` do cache
+   * HTTP ao procurar versão nova. Sem isso, um `Cache-Control` generoso na
+   * hospedagem faz `update()` reler a mesma cópia velha e concluir que nada
+   * mudou — o app fica numa versão antiga sem nunca dar sinal.
+   */
+  void navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then((reg) => {
     registro = reg;
     avisar();
 
@@ -95,13 +109,27 @@ export function watchForUpdates(): void {
       });
     });
 
+    // Worker que já estava esperando quando o app abriu: nenhum evento vai cair
+    // por ele, então pergunta-se de novo no quadro seguinte, já com a UI montada.
+    reg.waiting?.addEventListener('statechange', avisar);
+    window.setTimeout(avisar, 0);
+
     /*
      * Um PWA na tela inicial quase nunca faz um load completo: fica suspenso e
      * volta. Sem procurar na volta, a checagem só aconteceria no dia em que o
      * iOS resolvesse matar o processo. Por isso: ao voltar para a frente, e de
      * hora em hora para quem deixa aberto o dia inteiro.
      */
-    const procurar = () => { void reg.update().catch(() => {}); };
+    /*
+     * `avisar()` depois do `update()`, e não só no `updatefound`.
+     *
+     * O evento só dispara quando um worker COMEÇA a instalar agora. Se a
+     * versão nova já tinha instalado numa sessão anterior e ficou em `waiting`,
+     * nenhum evento cai mais — e um PWA é justamente o que o sistema mata e
+     * reabre o tempo todo, enquanto uma aba de navegador fica aberta e pega o
+     * evento ao vivo. Era por isso que a barra aparecia no site e não no app.
+     */
+    const procurar = () => { void reg.update().then(avisar).catch(() => {}); };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') procurar();
     });

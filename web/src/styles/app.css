@@ -148,7 +148,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-2);
+  /* sem `gap`: o respiro entre ícone e rótulo é `margin` DO RÓTULO, para
+     poder abrir junto com ele. Com `gap`, a aba fechada carregaria 7px de
+     vazio e o ícone ficaria fora do centro. */
   min-width: var(--touch);
   height: var(--touch);
   padding: 0 var(--sp-3);
@@ -160,8 +162,30 @@
               color var(--dur-base) var(--ease-inout);
 }
 
-/* a aba ativa mostra ícone E rótulo; as outras só ícone — §6.14 */
-.nav-tab__label { display: none; }
+/*
+ * A aba ativa mostra ícone E rótulo — e o rótulo ABRE, não aparece.
+ *
+ * Era `display: none` → `display: inline`. `display` não transiciona: a
+ * palavra pipocava e empurrava as outras abas de uma vez. Agora é `max-width`
+ * de 0 até um teto, que é como se anima largura sem saber o valor final
+ * (`width: auto` não transiciona, e `interpolate-size` ainda não existe no
+ * Safari, que é justamente onde este app vive).
+ *
+ * O teto é generoso de propósito: ele só precisa ser MAIOR que o rótulo mais
+ * longo. Como a transição é de `max-width` e não de `width`, a palavra para no
+ * tamanho natural dela e o resto do teto não vira espaço vazio.
+ */
+.nav-tab__label {
+  display: inline-block;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width var(--dur-base) var(--ease-out),
+              margin-left var(--dur-base) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-inout);
+}
 
 /* O fundo do ativo saiu daqui e virou `.nav-ind`, uma pílula só que ANDA entre
    as abas. Antes cada aba acendia e apagava a sua — a cor trocava de lugar sem
@@ -194,9 +218,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .nav-ind { transition: none; }
+  .nav-tab__label { transition: none; }
 }
 
-.nav-tab.is-active .nav-tab__label { display: inline; }
+.nav-tab.is-active .nav-tab__label {
+  max-width: 8rem;
+  margin-left: var(--sp-2);
+  opacity: 1;
+}
 
 /* o botão de criar é um círculo dentro da própria barra, não um FAB solto */
 .nav-create {
@@ -222,7 +251,7 @@
 
 /* em telas estreitas o rótulo da aba ativa também sai: 5 abas + criar não cabem */
 @media (max-width: 380px) {
-  .nav-tab.is-active .nav-tab__label { display: none; }
+  .nav-tab.is-active .nav-tab__label { max-width: 0; margin-left: 0; opacity: 0; }
 }
 
 /* ─── 6.14 Navegação — PC: header de 74px ─────────────────────────────────── */
@@ -267,7 +296,12 @@
     font-size: var(--fs-body-s);
   }
 
-  .top-nav .nav-tab__label { display: inline; }
+  /* no PC o rótulo é fixo: todas as abas mostram o nome, não só a ativa */
+  .top-nav .nav-tab__label {
+    max-width: none;
+    margin-left: var(--sp-2);
+    opacity: 1;
+  }
 
   .top-nav__search {
     flex: 1;

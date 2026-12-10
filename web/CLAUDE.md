@@ -235,52 +235,81 @@ título da tela.
 > worker nem `caches.delete()` a alcançam: só remover e adicionar de novo à tela
 > inicial. O que esta mudança resolve é a versão nova CHEGAR ao aparelho.
 
-### As duas splashes (dez/2026)
+#### Por que aparecia no site e não no app instalado
 
-A spec dizia que o PNG do iOS é o primeiro quadro da `SplashScreen`. **Não
-era.** Duas diferenças, e as duas visíveis:
+Três defeitos, os três medidos:
 
-1. A animada põe `/weekly-512.png` na placa do meio; o PNG desenhava um **anel**
-   no mesmo lugar. É a peça que o olho procura.
-2. A animada usava **sempre** o gradiente claro, e o PNG tem variante escura que
-   o iOS escolhe pelo `prefers-color-scheme`. No escuro, o aparelho abria fundo
-   e a tela clareava meio segundo depois.
+1. **`prontaPara` exigia `navigator.serviceWorker.controller`.** Ele é nulo
+   também quando a PÁGINA não está sob controle do worker — recarga forçada,
+   primeira navegação depois do registro, PWA recém-aberto. No teste de duas
+   versões, a primeira carga deu `controla: false` com worker ativo. Agora o
+   teste é `reg.waiting && reg.active`.
+2. **`updatefound` só dispara quando um worker COMEÇA a instalar agora.** Se a
+   versão nova instalou numa sessão anterior e ficou em `waiting`, nenhum
+   evento cai mais. Uma aba de navegador fica aberta e pega o evento ao vivo;
+   um PWA o sistema mata e reabre. Agora `avisar()` roda depois de cada
+   `update()`, e o `waiting` que já existia ganha um `statechange`.
+3. **Faltava `updateViaCache: 'none'`.** Sem isso, `Cache-Control` generoso na
+   hospedagem faz `update()` reler a mesma cópia e concluir que nada mudou.
 
-Agora o ícone entra embutido em base64 no SVG, e a `SplashScreen` escolhe o
-fundo pelo `prefers-color-scheme` — **não** pelo tema do app, porque é o
-`prefers-color-scheme` que o `media` dos `<link>` usa.
+> Teste: build v1 → instala → **fecha a página** → build v2 → reabre. É o
+> ciclo de um PWA, e era justamente o que não funcionava.
+### Uma splash só (dez/2026)
 
-As medidas do PNG foram **lidas do DOM** da animada a 393×852, e entram em px
-de CSS vezes o `dpr`. Antes eram frações da largura, e os cartões saíam 159×44
-onde os de verdade são 139×59. Mexeu numa medida? Meça de novo, não ajuste no
-olho. O que não dá para igualar é a fonte: o `sharp` rasteriza com as do
-sistema e DM Sans não está na máquina de build.
+Eram duas: a imagem que o iOS mostra ao abrir o atalho, e uma `SplashScreen`
+animada em React logo depois. Tentou-se igualá-las — mesmo gradiente, mesmo
+ícone, mesmas medidas lidas do DOM — e **continuava aparecendo a emenda**: o
+aparelho abre uma, fecha e abre outra. Não dá para esconder uma troca de tela.
 
-> Diferença medida entre o PNG e a animada, pixel a pixel: **12,6/255 no claro
-> e 10,4/255 no escuro** (4,2% e 2,0% dos canais acima de 40). O que sobra é
-> fonte, as partículas que piscam e a barrinha de progresso.
-### Rolagem horizontal (dez/2026)
+**A animada foi apagada.** O que o sistema já desenha de graça não se desenha
+de novo. `isPWA()` mudou para [`lib/pwa.ts`](src/lib/pwa.ts) — o cronômetro
+ainda a usa, e ela nunca teve a ver com splash.
 
-Um elemento 6px mais largo que a tela faz a **página inteira** rolar de lado:
-o título sai pela esquerda, a barra de baixo desliza e os botões param de
-responder onde aparecem. Dois casos, os dois encontrados por varredura:
+O desenho novo é **só a marca**: o anel, centrado um pouco acima do meio, com
+uma aura. Sem cartões de mentira, sem partículas, **sem texto**:
 
-- A fileira de ações do dia. **Só no dia de HOJE** ela tem três botões —
-  "Criar", "Usar algo que já existe" e "Encerrar o dia" somam 467px, e num
-  iPhone de 393 estouravam 74. Nos outros dias são dois e cabia; por isso
-  passou despercebido. Agora a fileira quebra linha.
-- `.seg` é `inline-flex`, que se dimensiona pelo conteúdo e **não respeita o
-  pai sozinho**. Ganhou `max-width: 100%`, e abaixo de 360px as abas apertam
-  o respiro lateral.
+- uma splash fica meio segundo no ar — o que não for reconhecível nesse tempo
+  é ruído;
+- o anel é a marca de hoje. A splash antiga trazia `weekly-512.png`, o ícone
+  **antigo** (o calendário), enquanto a tela inicial já mostrava o anel: abrir
+  o app trocava de marca. Os `weekly-*.png` foram apagados e as telas de conta
+  passaram a usar `icon-192.png`;
+- sem texto some o problema insolúvel: o `sharp` rasteriza com as fontes do
+  sistema, e DM Sans não existe na máquina de build.
 
-> A regra do `@media` tem de vir **depois** da regra base no arquivo: media
-> query não soma especificidade, então `.seg-tab` escrito antes perdia a
-> disputa para o `.seg-tab` escrito depois, e o ajuste simplesmente não valia.
+Claro e escuro são desenhos **diferentes**, não o mesmo mais claro — a paleta
+já previa isso (`lightFull`/`lightEmpty` contra `darkFull`/`darkEmpty`).
 
-> Para conferir: medir `scrollWidth - clientWidth` do `documentElement` em
-> cada tela e largura, e culpar o elemento mais profundo cuja borda direita
-> passa da viewport. Cobertura atual: 5 telas × 3 modos da semana × 320, 360,
-> 393 e 430px.
+> A objeção que o comentário antigo fazia continua de pé: anel sozinho pode
+> ler como spinner parado. Vale menos agora — quatro arcos cheios, um coral e
+> dois apagados é um medidor de semana, e não há mais nenhuma tela de abertura
+> depois para comparar. Se incomodar, o caminho é dar peso à marca, não voltar
+> a encher a tela.
+
+### O rótulo da aba abre (dez/2026)
+
+Era `display: none` → `display: inline`. `display` não transiciona: a palavra
+pipocava e empurrava as vizinhas de uma vez. Agora é `max-width` de 0 a um
+teto — é assim que se anima largura sem saber o valor final (`width: auto`
+não transiciona, e `interpolate-size` ainda não existe no Safari).
+
+Mas o CSS sozinho não bastava, **pelo mesmo motivo da pílula**: a barra
+remonta, o rótulo nasce já aberto e não existe estado fechado pintado antes
+para sair dele. Medido: 0 a 62px em um quadro. Então a abertura é animada à
+mão em `AppNav`, adiantada para o mesmo ponto do trajeto da pílula.
+
+> Dois detalhes que custaram caro:
+>
+> **Medir com `scrollWidth`, não com a caixa.** A caixa do rótulo é o que a
+> própria animação está encolhendo; medi-la no meio do caminho devolve ~0 e a
+> animação seguinte vai de 0 a 0. `scrollWidth` é o conteúdo e ignora o
+> `max-width`.
+>
+> **A pílula anima DESLOCAMENTO, não posição** (`composite: 'add'`). Abrir o
+> rótulo move as abas, então um `x` absoluto medido no clique vira mentira: a
+> pílula ficava 47px fora por 150ms e só encaixava no fim. Somando, a base
+> continua sendo atualizada pelo `ResizeObserver` e a animação só carrega um
+> deslocamento que decai a zero. Sem suporte, cai no modo absoluto.
 ## 7. Convenções
 
 - UI e rotas em pt-BR.

@@ -30,7 +30,6 @@ const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen').then
 const IntegrationsScreen = lazy(() => import('./features/integrations/IntegrationsScreen').then((m) => ({ default: m.IntegrationsScreen })));
 const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScreen').then((m) => ({ default: m.StudyTimerScreen })));
 const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
-import { SplashScreen, isPWA } from './components/SplashScreen';
 import { OfflineBanner } from './components/OfflineBanner';
 import { UpdateBanner } from './components/UpdateBanner';
 import { ScreenFallback } from './components/ScreenFallback';
@@ -99,8 +98,7 @@ function MaybePull({ enabled, children }: { enabled: boolean; children: ReactNod
 
 export default function App() {
   const user = useAuthStore((s) => s.user);
-  const [showSplash, setShowSplash] = useState(() =>
-    isPWA() && !sessionStorage.getItem('splashShown'));
+
   const location = useLocation();
   const isWideScreen = WIDE_SCREEN_PATHS.has(location.pathname);
   const isBare = BARE_PATHS.has(location.pathname);
@@ -124,19 +122,13 @@ export default function App() {
         ].filter(Boolean).join(' ')}>
           <UpdateBanner />
           <OfflineBanner />
-          {showSplash && (
-            <SplashScreen onDone={() => {
-              sessionStorage.setItem('splashShown', '1');
-              setShowSplash(false);
-            }} />
-          )}
 
           {/*
-            A pergunta da cidade espera a splash sair: duas camadas sobrepostas
-            logo na abertura seriam uma parede, não um começo. E só para quem
-            está dentro — em /auth não há conta a que associar a resposta.
+            Só para quem está dentro — em /auth não há conta a que associar a
+            resposta. Antes também esperava a splash animada sair; ela não
+            existe mais, e a estática do iOS some sozinha antes do React montar.
           */}
-          {user && !showSplash && <CityOnboarding />}
+          {user && <CityOnboarding />}
           <MaybePull enabled={canPull}>
             {/* O fallback era `null` — ver `ScreenFallback`. A `key` é a SEÇÃO, não
                 o pathname: trocar de aba reanima, mas andar de dia dentro da

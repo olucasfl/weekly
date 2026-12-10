@@ -73,7 +73,7 @@ export function ResetPasswordScreen() {
       <div className="auth-content">
         <div className="auth-brand">
           <div className="auth-icon-wrap">
-            <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
+            <img src="/icon-192.png" alt="Weekly" className="auth-icon-img" />
           </div>
           <WeekRingLockup size={36} />
         </div>

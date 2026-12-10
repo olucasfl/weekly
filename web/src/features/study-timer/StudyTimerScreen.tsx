@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Timer, X, Plus, Sparkles, Pencil, Pause, Play, History, Maximize2, Minimize2, Eye, EyeOff } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AppNav } from '../../components/AppNav';
-import { isPWA } from '../../components/SplashScreen';
+import { isPWA } from '../../lib/pwa';
 import { useStudyTimerTick } from './useStudyTimerTick';
 import { useWakeLock } from './useWakeLock';
 import { CheckpointList } from './CheckpointList';

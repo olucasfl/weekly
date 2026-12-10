@@ -133,7 +133,7 @@ export function AuthScreen() {
         <div className="auth-content">
           <div className="auth-brand">
             <div className="auth-icon-wrap">
-              <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
+              <img src="/icon-192.png" alt="Weekly" className="auth-icon-img" />
             </div>
             <WeekRingLockup size={36} />
           </div>
@@ -165,7 +165,7 @@ export function AuthScreen() {
         {/* ── Brand ─────────────────────────────────────────── */}
         <div className="auth-brand">
           <div className="auth-icon-wrap">
-            <img src="/weekly-192.png" alt="Weekly" className="auth-icon-img" />
+            <img src="/icon-192.png" alt="Weekly" className="auth-icon-img" />
           </div>
           <WeekRingLockup size={36} />
           <p className="auth-tagline">Organize sua semana com calma</p>

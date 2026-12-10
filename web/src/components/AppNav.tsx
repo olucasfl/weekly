@@ -47,6 +47,25 @@ type Caixa = { x: number; y: number; w: number; h: number };
  */
 const DUR_PILULA = 220;
 
+/*
+ * O navegador sabe SOMAR uma animação ao estilo que já está no elemento?
+ *
+ * Faz toda a diferença aqui. Sem somar, a animação da pílula tem de levar
+ * posições absolutas, medidas no instante do clique — e logo depois o rótulo
+ * da aba abre, empurra as vizinhas e aquelas posições viram mentira. Medido:
+ * a pílula ficava 47px fora do lugar por 150ms e só encaixava quando a
+ * animação soltava.
+ *
+ * Somando, a animação carrega só o DESLOCAMENTO (de onde veio até aqui,
+ * decaindo a zero) e a posição de base continua sendo atualizada pelo
+ * `ResizeObserver` a cada quadro. O destino pode se mexer à vontade.
+ *
+ * Safari 16+ e Chrome têm. Quem não tiver cai no modo absoluto, que é o que
+ * existia: o gesto fica menos preciso, nunca errado no fim.
+ */
+const SABE_SOMAR = typeof KeyframeEffect !== 'undefined'
+  && 'composite' in KeyframeEffect.prototype;
+
 const ultima: Record<string, { caixa: Caixa; path: string } | undefined> = {};
 const trajeto: Record<string, { de: Caixa; em: number } | undefined> = {};
 
@@ -125,21 +144,94 @@ function Indicador({ slot }: { slot: string }) {
       const decorrido = performance.now() - t.em;
       if (decorrido >= DUR_PILULA) return; // outro elemento já percorreu tudo
 
-      const anim = el.animate(
+      for (const velha of el.getAnimations()) velha.cancel();
+
+      // Só o `transform`: a LARGURA é do `ResizeObserver`. Animá-la aqui
+      // travava a pílula no tamanho da aba ainda fechada, e a largura certa
+      // entrava de uma vez no último quadro — 27px de pulo no fim do gesto.
+      const quadros = SABE_SOMAR
+        ? [
+            { transform: `translate(${(t.de.x - alvo.x).toFixed(1)}px, ${(t.de.y - alvo.y).toFixed(1)}px)` },
+            { transform: 'translate(0px, 0px)' },
+          ]
+        : [
+            { transform: `translate(${t.de.x}px, ${t.de.y}px)` },
+            { transform: `translate(${alvo.x}px, ${alvo.y}px)` },
+          ];
+
+      const anim = el.animate(quadros, {
+        duration: DUR_PILULA,
+        easing: 'cubic-bezier(.22, 1, .36, 1)',
+        ...(SABE_SOMAR ? { composite: 'add' as const } : null),
+      });
+      if (decorrido > 0) anim.currentTime = decorrido;
+
+      /*
+       * O RÓTULO DA ABA ABRE, pelo mesmo motivo e com o mesmo remédio.
+       *
+       * O CSS leva `.nav-tab__label` de `max-width: 0` ao teto quando a aba
+       * fica ativa, mas a transição nunca rodava: a barra REMONTA, e o rótulo
+       * nasce já aberto — não existe o estado fechado pintado antes para sair
+       * dele. Medido: a palavra ia de 0 a 62px em um quadro.
+       *
+       * Aqui ela é animada à mão, adiantada para o mesmo ponto do trajeto da
+       * pílula, para os dois andarem juntos. Abrir a largura mexe no layout da
+       * barra — é o `ResizeObserver` que mantém a pílula colada à aba enquanto
+       * isso acontece.
+       */
+      const rotulo = ativo?.querySelector<HTMLElement>('.nav-tab__label');
+      if (!rotulo) return;
+
+      /*
+       * `scrollWidth`, não `getBoundingClientRect()`.
+       *
+       * A caixa do rótulo é o que a MINHA animação está encolhendo: medi-la no
+       * meio do caminho devolve ~0, e a animação seguinte passa a ir de 0 a 0.
+       * Deu para ver no teste — `max-width` parado em 0,25px e a palavra
+       * aparecendo só quando a animação acabava. `scrollWidth` é a largura do
+       * CONTEÚDO e ignora o `max-width`, então vale a qualquer momento.
+       */
+      const largura = rotulo.scrollWidth;
+      if (largura === 0) return; // rótulo escondido (tela estreita, barra do PC)
+
+      // Nada de empilhar: duas animações na mesma peça e a última, medida sobre
+      // a primeira, vence com o valor errado.
+      for (const velha of rotulo.getAnimations()) velha.cancel();
+
+      const respiro = getComputedStyle(rotulo).marginLeft;
+      const abrir = rotulo.animate(
         [
-          { transform: `translate(${t.de.x}px, ${t.de.y}px)`, width: `${t.de.w}px` },
-          { transform: `translate(${alvo.x}px, ${alvo.y}px)`, width: `${alvo.w}px` },
+          { maxWidth: '0px', marginLeft: '0px', opacity: 0 },
+          { maxWidth: `${largura}px`, marginLeft: respiro, opacity: 1 },
         ],
         { duration: DUR_PILULA, easing: 'cubic-bezier(.22, 1, .36, 1)' },
       );
-      if (decorrido > 0) anim.currentTime = decorrido;
+      if (decorrido > 0) abrir.currentTime = decorrido;
     };
 
     medir(true);
 
     const aoRedimensionar = () => medir(false);
     window.addEventListener('resize', aoRedimensionar);
-    return () => window.removeEventListener('resize', aoRedimensionar);
+
+    /*
+     * A aba ativa MUDA DE TAMANHO depois de virar ativa: o rótulo abre em
+     * `max-width` ao longo de --dur-base, e com ele a aba alarga e as vizinhas
+     * andam. Uma medição só, no instante do clique, daria uma pílula do tamanho
+     * da aba FECHADA — curta e fora de lugar pelo resto da vida.
+     *
+     * O observador remede a cada quadro dessa abertura (`comGesto: false`: só
+     * acompanha, não reanima). Também cobre de graça fonte que carrega tarde e
+     * aparelho que vira de lado.
+     */
+    const observador = new ResizeObserver(() => medir(false));
+    observador.observe(pai);
+    for (const aba of pai.querySelectorAll('.nav-tab')) observador.observe(aba);
+
+    return () => {
+      window.removeEventListener('resize', aoRedimensionar);
+      observador.disconnect();
+    };
   }, [pathname, slot]);
 
   return <span className="nav-ind" ref={pilula} aria-hidden />;
