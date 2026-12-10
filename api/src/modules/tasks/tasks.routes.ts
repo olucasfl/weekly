@@ -109,7 +109,7 @@ export const tasksRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const { type, includeDeleted } = request.query;
     const taskType = type === 'recurring' ? 'RECURRING' : type === 'scheduled' ? 'SCHEDULED' : undefined;
-    return listTasks(userId, taskType, includeDeleted === true);
+    return listTasks(userId, taskType, includeDeleted === true, { includeExternal: false });
   });
 
   app.post('/', { schema: { body: taskInputSchema } }, async (request, reply) => {

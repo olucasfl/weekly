@@ -175,3 +175,92 @@ export function formatTimeRange(start?: string | null, end?: string | null): str
   if (a && b) return `${a} – ${b}`;
   return a || b;
 }
+
+/**
+ * A próxima vez que um item cai, a partir de hoje. Serve para ORDENAR a Agenda.
+ *
+ * Por que existe, já que há um motor de recorrência: aquele motor vive no
+ * `shared/` e expande uma SEMANA de ocorrências no servidor. A Agenda lista
+ * itens, não ocorrências, e precisava de uma chave de ordem — pedir ao servidor
+ * um ano de expansão para ordenar uma lista seria caro e lento.
+ *
+ * O que isto decide é a ORDEM, nunca o que aparece na tela nem quando um
+ * lembrete dispara. Se errar um caso de borda (a 5ª terça de um mês que não a
+ * tem), o custo é um cartão fora de lugar, não um dia perdido.
+ *
+ * Devolve `null` para o que não tem data nenhuma — esses vão para o fim.
+ */
+export function nextOccurrenceISO(
+  item: {
+    type: 'RECURRING' | 'SCHEDULED';
+    date?: string | null;
+    endDate?: string | null;
+    weekdays: number[];
+    recurrenceType: string;
+    monthlyDay?: number | null;
+    monthlyWeekday?: number | null;
+    monthlyWeek?: number | null;
+    yearlyMonth?: number | null;
+  },
+  today: string = todayISO(),
+): string | null {
+  // Evento: a própria data. Um intervalo que já começou e não terminou conta
+  // como hoje, senão um evento de uma semana afundaria na lista no segundo dia.
+  if (item.type === 'SCHEDULED') {
+    if (!item.date) return null;
+    if (item.endDate && item.date <= today && today <= item.endDate) return today;
+    return item.date;
+  }
+
+  const [ano, mes, dia] = today.split('-').map(Number);
+  const iso = (a: number, m: number, d: number) =>
+    `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const diasNoMes = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate();
+
+  switch (item.recurrenceType) {
+    case 'yearly': {
+      if (!item.yearlyMonth || !item.monthlyDay) return null;
+      const esteAno = iso(ano, item.yearlyMonth, Math.min(item.monthlyDay, diasNoMes(ano, item.yearlyMonth)));
+      if (esteAno >= today) return esteAno;
+      return iso(ano + 1, item.yearlyMonth, Math.min(item.monthlyDay, diasNoMes(ano + 1, item.yearlyMonth)));
+    }
+    case 'monthly_date': {
+      if (!item.monthlyDay) return null;
+      const esteMes = iso(ano, mes, Math.min(item.monthlyDay, diasNoMes(ano, mes)));
+      if (esteMes >= today) return esteMes;
+      const a = mes === 12 ? ano + 1 : ano;
+      const m = mes === 12 ? 1 : mes + 1;
+      return iso(a, m, Math.min(item.monthlyDay, diasNoMes(a, m)));
+    }
+    case 'monthly_weekday': {
+      if (item.monthlyWeekday == null || item.monthlyWeek == null) return null;
+      for (const salto of [0, 1]) {
+        const a = mes + salto > 12 ? ano + 1 : ano;
+        const m = mes + salto > 12 ? 1 : mes + salto;
+        const total = diasNoMes(a, m);
+        const casam: number[] = [];
+        for (let d = 1; d <= total; d++) {
+          if (new Date(Date.UTC(a, m - 1, d)).getUTCDay() === item.monthlyWeekday) casam.push(d);
+        }
+        const escolhido = item.monthlyWeek === -1 ? casam[casam.length - 1] : casam[item.monthlyWeek - 1];
+        if (escolhido == null) continue;
+        const candidato = iso(a, m, escolhido);
+        if (candidato >= today) return candidato;
+      }
+      return null;
+    }
+    default: {
+      // weekly e biweekly: o próximo dia da semana que casa, dentro de 14 dias.
+      // A âncora da quinzenal não entra — para ORDENAR, errar uma semana é
+      // menos ruim do que reimplementar o motor aqui e os dois discordarem.
+      if (item.weekdays.length === 0) return null;
+      const base = new Date(Date.UTC(ano, mes - 1, dia));
+      for (let i = 0; i < 14; i++) {
+        const d = new Date(base);
+        d.setUTCDate(d.getUTCDate() + i);
+        if (item.weekdays.includes(d.getUTCDay())) return d.toISOString().slice(0, 10);
+      }
+      return null;
+    }
+  }
+}

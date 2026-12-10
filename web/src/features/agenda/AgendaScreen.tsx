@@ -21,7 +21,7 @@ import { ItemForm, draftFromItem, emptyDraft } from '../items/ItemForm';
 import {
   useCategories, useDeleteCategory, useDeleteItem, useItems, useSaveCategory,
 } from '../../lib/hooks';
-import { formatDayMonth, formatTimeRange, todayISO } from '../../lib/date';
+import { formatDayMonth, formatTimeRange, nextOccurrenceISO, todayISO } from '../../lib/date';
 import { CATEGORY_COLORS, DAY_NAMES, MONTH_NAMES_FULL } from '../../lib/constants';
 import type { Category, Item, ItemDraft } from '../../lib/types';
 
@@ -48,13 +48,27 @@ export function AgendaScreen() {
         : tab === 'recurring' ? i.type === 'RECURRING' : i.type === 'SCHEDULED'))
       .filter((i) => (cat ? i.categoryId === cat : true))
       .filter((i) => (needle ? i.title.toLowerCase().includes(needle) : true))
+      /*
+       * TUDO em ordem de data: a próxima vez que o item cai.
+       *
+       * Antes só EVENTO ordenava por data; rotina caía num ramo que comparava a
+       * hora do dia. Numa categoria de aniversários — que são rotinas ANUAIS,
+       * todas marcadas às 10h — isso dava empate em tudo, e a lista saía na ordem
+       * em que o banco devolveu: 21 de fevereiro, 20 de julho, 10 de fevereiro.
+       *
+       * Hora e título só desempatam, para a ordem não dançar entre recargas.
+       */
       .sort((a, b) => {
-        // Evento ordena por data (o próximo primeiro); rotina, por hora do dia.
-        if (a.type === 'SCHEDULED' && b.type === 'SCHEDULED') {
-          return (a.date ?? '').localeCompare(b.date ?? '');
+        const da = nextOccurrenceISO(a);
+        const db = nextOccurrenceISO(b);
+        // O que não tem data nenhuma vai para o fim, não para o começo.
+        if (da !== db) {
+          if (!da) return 1;
+          if (!db) return -1;
+          return da.localeCompare(db);
         }
-        if (a.type !== b.type) return a.type === 'SCHEDULED' ? -1 : 1;
-        return a.startTime.localeCompare(b.startTime);
+        return a.startTime.localeCompare(b.startTime)
+          || a.title.localeCompare(b.title, 'pt-BR');
       });
   }, [items, tab, cat, q]);
 

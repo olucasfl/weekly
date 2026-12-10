@@ -43,6 +43,9 @@ src/
     queryKeys.ts     # as chaves e os grupos de invalidação
     types.ts         # Occurrence, Item, Goal, Integration, ItemDraft…
     date.ts          # ISO local; nunca `toISOString()` para data do usuário
+                     # nextOccurrenceISO(): a próxima vez que um item cai.
+                     # Só ORDENA a Agenda — errar um caso de borda tira um
+                     # cartão do lugar, não um dia do calendário
     swipe.ts         # gesto de arrastar cartão (M3)
     motion.ts        # tap(), keepFocusVisible()
     naturalInput.ts  # "academia seg e qua 7h" → rascunho de item

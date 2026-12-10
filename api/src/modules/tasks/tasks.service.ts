@@ -30,12 +30,33 @@ export type TaskRecord = {
   pausedUntil?: string | null;
 };
 
-export async function listTasks(userId: string, type?: 'RECURRING' | 'SCHEDULED', includeDeleted = false) {
+/**
+ * O que a pessoa criou. Feriado nasce com `externalSource: "holiday"`, e o
+ * `@default("manual")` do schema marca todo o resto — por isso o filtro é por
+ * igualdade, não por nulo: a coluna nunca é nula.
+ */
+const MANUAL = 'manual';
+/**
+ * Os itens do usuário.
+ *
+ * `includeExternal: false` deixa de fora o que veio de integração (hoje, os
+ * feriados). A Agenda pede assim: ali a pessoa gerencia o que ela criou, e um
+ * feriado não se edita nem se apaga — aparecia com lápis e lixeira que não
+ * faziam nada, e ainda empurrava os itens de verdade para fora da tela. A
+ * SEMANA continua recebendo tudo: é lá que o feriado tem de aparecer.
+ */
+export async function listTasks(
+  userId: string,
+  type?: 'RECURRING' | 'SCHEDULED',
+  includeDeleted = false,
+  { includeExternal = true }: { includeExternal?: boolean } = {},
+) {
   return prisma.task.findMany({
     where: {
       userId,
       ...(type ? { type } : {}),
       ...(!includeDeleted ? { deletedAt: null } : {}),
+      ...(!includeExternal ? { externalSource: MANUAL } : {}),
     },
     orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     include: {

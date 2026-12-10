@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **198 testes** (ver §8) |
+| `npm test` | vitest — **201 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 198 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 201 testes.
 
 ## 2. Estrutura
 
@@ -97,7 +97,7 @@ email. Credencial errada é 401, sempre.
 |---|---|---|
 | `/auth` | POST register, login, refresh, resend-verification, forgot-password, reset-password, change-password, cancel-email-change · GET me, verify-email, verify-email-change · PATCH profile · DELETE account | login 5/min; demais fluxos de email 10/min |
 | `/categories` | GET /, POST /, PATCH /:id, DELETE /:id | `color` tem de ser hex |
-| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, DELETE /scheduled/past, POST /:id/extra-days, PUT /:taskId/steps/:stepId/completion | `DELETE /:id?scope=one\|forward\|all&date=` — sem `scope`, segue "de hoje em diante" |
+| `/tasks` | GET /, POST /, PATCH /:id, DELETE /:id, DELETE /scheduled/past, POST /:id/extra-days, PUT /:taskId/steps/:stepId/completion | **`GET /` não devolve feriado** (`includeExternal: false`): a Agenda lista o que a pessoa criou. A SEMANA recebe tudo, pelo mesmo `listTasks` sem a opção. `DELETE /:id?scope=one\|forward\|all&date=` — sem `scope`, segue "de hoje em diante" |
 | `/week` | GET /?weekStart= · **?from=&to=** | `from`/`to` servem qualquer faixa num request (teto 400 dias). Devolve ocorrências **puladas** também, com `skipped: true` |
 | `/completions` | PUT /, PATCH / | upsert de done/skipped por (taskId, date) |
 | `/goals` | GET /?weekStart= , GET /summary, POST /, PATCH /:id, DELETE /:id, PUT /:id/progress | `weekStart` é obrigatório |
@@ -177,7 +177,7 @@ deixaria Tasks e Goals sem categoria.
 
 ## 8. Testes
 
-`npm test` roda 198. Nenhum toca o banco.
+`npm test` roda 201. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|
@@ -186,6 +186,7 @@ deixaria Tasks e Goals sem categoria.
 | `modules/week/naturalInput.test.ts` | o parser de frase |
 | `jobs/notifications.test.ts` | datas e fusos do push, com relógio fixo |
 | `modules/integrations/ics.service.test.ts` | o `.ics` (o primeiro teste falha se alguém "otimizar" para RRULE) e os feriados |
+| `modules/tasks/tasks.routes.test.ts` | que `GET /tasks` pede a lista **sem** o que veio de integração — o feriado é `Task` como qualquer outra, e sem o filtro volta calado para a Agenda |
 | `app.routes.test.ts` | que toda rota registra, que validação é 400 com frase legível, e que `/calendar` e `/widget` são 404 |
 
 `app.routes.test.ts` usa `app.inject()` com carga que o schema recusa: a resposta sai antes de

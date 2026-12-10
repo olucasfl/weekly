@@ -93,7 +93,7 @@ function buildServer(userId: string, canWrite: boolean) {
     'weekly_list_items',
     'Lista as rotinas e eventos cadastrados, com a regra de recorrência de cada um. Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
     {},
-    async () => asText(await listTasks(userId)),
+    async () => asText(await listTasks(userId, undefined, false, { includeExternal: false })),
   );
 
   /* ─── 3. categorias ──────────────────────────────────────────────────────── */
