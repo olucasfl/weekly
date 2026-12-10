@@ -152,6 +152,28 @@ describe('/mcp — as seis tools', () => {
 });
 
 describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
+  /*
+   * A descrição é o que de fato leva o cliente a perguntar: ela entra no
+   * contexto do modelo junto com o nome da tool. Sem esta frase, "adiciona hoje
+   * 15h projeto da faculdade" virava um item sem categoria, criado calado.
+   */
+  it('criar manda perguntar a categoria antes', async () => {
+    ESCOPO.atual = 'readwrite';
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} },
+    });
+    const payload = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    const tools = payload.result.tools as { name: string; description: string }[];
+    const criar = tools.find((t) => t.name === 'weekly_create_item')!;
+    expect(criar.description).toMatch(/weekly_list_categories/);
+    expect(criar.description).toMatch(/PERGUNTE/);
+    await app.close();
+  });
+
   it('criar é recusado, e a recusa explica como liberar', async () => {
     ESCOPO.atual = 'read';
     const body = await callTool('weekly_create_item', {

@@ -109,7 +109,7 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_create_item',
-    'Cria uma rotina (recorrente) ou um evento (data única). Para cadastro em massa, chame uma vez por item. Cada recorrência exige os campos que usa — a API recusa e diz em português qual falta.',
+    'Cria uma rotina (recorrente) ou um evento (data única). ANTES de criar, se a pessoa não disse a categoria, chame weekly_list_categories e PERGUNTE qual ela quer (ou se prefere nenhuma) — um item sem categoria some no meio dos outros na tela da semana. Para cadastro em massa, pergunte uma vez e aplique a todos. Cada recorrência exige os campos que usa — a API recusa e diz em português qual falta.',
     {
       title: z.string(),
       type: z.enum(['RECURRING', 'SCHEDULED']).describe('RECURRING = rotina que repete. SCHEDULED = evento com data.'),
@@ -131,7 +131,38 @@ function buildServer(userId: string, canWrite: boolean) {
     async (input) => {
       if (!canWrite) return RECUSA;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return asText(await createTask(userId, input as any));
+      const criado = await createTask(userId, input as any);
+
+      /*
+       * O item é criado ANTES de cobrar o que falta, e não depois de perguntar.
+       *
+       * Uma ferramenta MCP não tem como pausar e esperar resposta: ou ela faz, ou
+       * ela recusa. Recusar por falta de categoria faria o pedido simples — "anota
+       * aí reunião às 15h" — virar duas idas e vindas, e a pessoa perderia o item
+       * se a conversa acabasse ali. Então grava primeiro (nada se perde) e devolve
+       * o que ficou em aberto, com os ids prontos para o ajuste.
+       *
+       * A descrição da ferramenta ainda pede para perguntar antes. Isto é a rede:
+       * descrição é sugestão, e um cliente que a ignore ao menos cai aqui.
+       */
+      if (!input.categoryId) {
+        const categorias = await listCategories(userId);
+        if (categorias.length > 0) {
+          return asText({
+            criado,
+            emAberto: {
+              aviso: 'O item foi criado SEM categoria.',
+              categorias: categorias.map((c) => ({ id: c.id, nome: c.name })),
+              façaAgora:
+                'Pergunte à pessoa qual categoria ela quer (ou se prefere deixar sem) '
+                + 'e, com a resposta, chame weekly_update_item com { categoryId }. '
+                + 'Se ela quiser uma que não está na lista, diga que dá para criar '
+                + 'na tela da semana do Weekly.',
+            },
+          });
+        }
+      }
+      return asText(criado);
     },
   );
 
