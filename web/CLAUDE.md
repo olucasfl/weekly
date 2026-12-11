@@ -203,21 +203,28 @@ folha o campo passou a ser `--surface-2` com `--line-strong`
 ([guia §6.2](../docs/guia-visual.md#62-campo)) — é só isso que faz o formulário inteiro virar uma
 pilha de blocos.
 
-**2. Data e hora no iOS não eram campo nenhum.** Os quatro consertos estão no guia; o que mais
-importa aqui é o terceiro: `::-webkit-date-and-time-value` **vazio tem altura zero**, então
-"Termina em" media zero e aparecia como um buraco entre o rótulo e a dica. Não era impressão:
-não havia o que tocar.
+**2. Data e hora no iOS não eram campo nenhum — e não adianta consertar o nativo.** A primeira
+tentativa foi vestir o `<input type="date">`: `appearance: none`, `text-align` no
+`::-webkit-date-and-time-value`, `min-height` para ele não colapsar, `display: flex` atrás de um
+`@supports` para não estragar o Chrome. No Chrome ficou perfeito; no iPhone **continuou
+centralizado e sem caixa**. O shadow DOM do WebKit não é contrato.
 
-> `DataHora`, em `ItemForm.tsx`, existe por causa disso. Ela acrescenta duas coisas que o
-> controle nativo não dá: uma palavra no estado vazio (a única pista no iOS, onde não há nem a
-> máscara `dd/mm/aaaa`) e um `×` nos campos opcionais já preenchidos — sem ele, pôr uma data de
-> término por engano era definitivo, porque o seletor do iOS não tem "apagar" e não há teclado.
+Então a caixa passou a ser nossa (`.dt`) e, no iOS, o controle nativo fica por cima, `opacity: 0`,
+só como alvo de toque que abre o seletor do sistema. O valor, a altura, o ícone e o estado vazio
+são desenhados por nós — e de quebra a data sai no formato do resto do app (`19/06/2026`, não
+"19 de jun. de 2026"). O detalhe está no [guia §6.2](../docs/guia-visual.md#62-campo).
+
+> `DataHora`, em `ItemForm.tsx`, é esse componente. O `×` nos campos opcionais preenchidos não é
+> enfeite: o seletor do iOS não tem "apagar" e não há teclado, então sem ele uma data de término
+> posta por engano era definitiva.
 
 **3. A folha rolava de lado.** Campo de data tem largura intrínseca grande, e célula de grade vem
 com `min-width: auto`: a coluna era empurrada para fora. As sete pílulas de dia, com o padding
-normal, somavam mais que a largura de um iPhone pelo mesmo motivo. Agora `.field` e as colunas de
-`.field-pair` são `minmax(0, 1fr)` / `min-width: 0`, as pílulas encolhem, e `.sheet__body` tem
-`overflow-x: hidden` como rede — **uma folha nunca rola de lado**.
+normal, somavam mais que a largura de um iPhone pelo mesmo motivo. As duas causas foram
+corrigidas — `minmax(0, 1fr)` nas colunas, `min-width: 0` no `.field`, pílulas que encolhem, e no
+iOS o input de data sai do fluxo —, e **`html { overflow-x: clip }`** é a rede que torna o defeito
+impossível de voltar ([guia §8.4](../docs/guia-visual.md#84-toque)). `clip` e não `hidden`:
+`hidden` ainda é um container rolável, só sem barra, e no iOS o dedo continua arrastando.
 
 > O que NÃO foi feito: caixa com borda em volta de cada seção. A folha já é uma moldura, e
 > empilhar molduras foi o que se rejeitou quando os blocos nasceram. A divisão entre seções é uma

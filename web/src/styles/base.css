@@ -19,6 +19,19 @@ html {
      seguirem o tema de graça. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+
+  /* ESTE APP NÃO ROLA DE LADO. Nunca houve nada à direita para ver: quando
+     acontecia era sempre defeito — um campo com largura intrínseca grande
+     empurrando a coluna da grade, uma fila de pílulas que não encolhe — e o
+     efeito era o dedo arrastando a tela inteira e os botões errando o alvo.
+
+     `clip` e não `hidden`: `hidden` continua sendo um container ROLÁVEL, só
+     que sem barra, e no iOS o dedo ainda arrasta; `clip` não rola de jeito
+     nenhum. E, ao contrário de `hidden`, não transforma a página num
+     scrollport, então `position: sticky` lá dentro continua igual.
+
+     Isto é a REDE, não o conserto: a causa se corrige onde ela está. */
+  overflow-x: clip;
 }
 
 body {

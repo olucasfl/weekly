@@ -585,22 +585,32 @@ Dentro de folha o campo precisa de preenchimento próprio para ser um BLOCO.
 
 `<textarea>` cresce até 5 linhas e aí rola. `resize: none`.
 
-#### Data e hora não são campos como os outros
+#### Data e hora: a caixa é NOSSA
 
-`<input type="date">` e `type="time"` no iOS precisam de quatro consertos, e sem eles a data não
-parece nem um campo:
+`<input type="date">` e `type="time"` não se deixam vestir no iOS. Tentou-se, e cada conserto
+revelava outro: o valor sai centralizado, **vazio a caixa colapsa** (o bloco interno tem altura
+zero — é o buraco em que o campo "Termina em" se transformava), a largura intrínseca empurra a
+coluna da grade para fora, `::-webkit-date-and-time-value` não obedece de forma confiável, e o
+conserto conhecido do alinhamento vertical (`display: flex`) estraga o Chrome.
 
-1. `appearance: none`, ou o Safari desenha o controle dele por cima do nosso fundo e da borda;
-2. `::-webkit-date-and-time-value { text-align: left }` — o valor sai centralizado;
-3. `::-webkit-date-and-time-value { min-height: 1.4em }` — **vazio esse bloco tem altura zero e a
-   caixa inteira colapsa**, que é o pior dos quatro: um campo opcional vira um buraco entre o
-   rótulo e a dica, sem nada que diga que há algo a tocar;
-4. `display: flex; align-items: center`, mas **só no iOS** (`@supports (-webkit-touch-callout:
-   none)`): no Chrome isso desgruda o ícone do calendário da ponta direita.
+Então, **no iOS, o controle nativo sai de vista**: fica por cima, `opacity: 0`, ocupando a caixa
+inteira, só como alvo de toque que abre o seletor do sistema. Quem desenha a caixa, o valor, a
+altura e o ícone é a `.dt`. No Chrome o nativo funciona bem e continua à vista — lá só o estado
+vazio é nosso.
 
-E o estado vazio ganha uma palavra nossa por cima (`Sem data de término`, `Sem hora`), porque a
-máscara `dd/mm/aaaa` é do Chrome e o iOS não mostra nada. Campo opcional já preenchido ganha um
-`×`: o seletor do iOS não tem "apagar" e não há teclado.
+| | iOS (`@supports (-webkit-touch-callout: none)`) | Chrome e o resto |
+|---|---|---|
+| caixa, altura, borda | `.dt` | `.dt` |
+| valor | `.dt__texto` (`19/06/2026`) | o nativo |
+| vazio | `.dt__texto` (`Sem hora`) | `.dt__texto`, com a máscara `dd/mm/aaaa` apagada |
+| ícone | `.dt__icone`, só desenho | `::-webkit-calendar-picker-indicator`, que é o alvo que abre |
+| alvo de toque | o input inteiro, invisível | o ícone |
+
+`opacity: 0` e não `display: none`: o input continua sendo um input de verdade — abre o seletor,
+responde ao `<label>` e existe para o leitor de tela. O foco é da caixa (`:focus-within`).
+
+Campo opcional preenchido ganha um `×`. Sem ele não há como esvaziar uma data num celular: o
+seletor do iOS não tem "apagar" e teclado não há.
 
 ### 6.3 Chip de filtro e pílula de repetição
 
@@ -867,6 +877,24 @@ button, .dayPill, .navTab { user-select: none; -webkit-tap-highlight-color: tran
 - `user-select: none` **só em controle**. Em texto de item, nunca: a pessoa tem direito de copiar o
   título.
 - Áreas de toque: 46px de altura, 44×44 de acerto (§5). Ícone sozinho sempre em caixa de 44.
+
+> **O app não rola de lado. Em lugar nenhum.** Nunca houve nada à direita para ver: quando acontece
+> é sempre defeito — um campo com largura intrínseca grande empurrando a coluna da grade, uma fila
+> de pílulas que não encolhe —, e o efeito num celular é o dedo arrastando a tela inteira e os
+> botões errando o alvo.
+>
+> ```css
+> html { overflow-x: clip; }
+> ```
+>
+> `clip` e não `hidden`: `hidden` continua sendo um container ROLÁVEL, só que sem barra, e no iOS o
+> dedo ainda arrasta. E, ao contrário de `hidden`, `clip` não transforma a página num scrollport,
+> então `position: sticky` lá dentro continua igual.
+>
+> Isto é a REDE, não o conserto. Quem rola de lado **de propósito** (`.week-board` fora do PC,
+> `.filter-row`) é um elemento por dentro, e `clip` na página não mexe nisso. Dentro de uma coluna
+> de grade, a causa quase sempre é `min-width: auto`: use `minmax(0, 1fr)`.
+
 
 ### 8.5 Instalado vs no navegador
 

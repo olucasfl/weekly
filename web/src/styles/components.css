@@ -273,76 +273,58 @@
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
-/* ─── 6.2c Data e hora ─────────────────────────────────────────────────────
-   No iOS, `<input type="date">` e `type="time"` não são campos como os
-   outros, e os três defeitos somados faziam a data parecer texto solto:
+/* ─── 6.2c Data e hora: a caixa é NOSSA ───────────────────────────────────
+   Estilizar `<input type="date">` no iOS não funciona. Tentou-se: o valor sai
+   centralizado, vazio a caixa colapsa (altura zero, que é o buraco que o
+   "Termina em" virava), a largura intrínseca empurra a coluna da grade para
+   fora, e `::-webkit-date-and-time-value` não obedece de forma confiável.
 
-   1. o valor sai CENTRALIZADO — `::-webkit-date-and-time-value` vem assim;
-   2. VAZIO, esse mesmo bloco tem altura zero e a caixa INTEIRA colapsa. Era
-      por isso que "Termina em" parecia não ter nada para tocar: não tinha
-      mesmo, o campo media zero;
-   3. a largura intrínseca do controle é grande, e numa célula de grade
-      (`min-width: auto` por padrão) ela empurrava a coluna para fora da
-      folha — a origem da rolagem lateral.
+   Então no iOS o controle nativo some de vista — fica por cima, invisível,
+   como alvo de toque que abre o seletor do sistema — e quem desenha a caixa,
+   o valor, a altura e o ícone somos nós. No Chrome o nativo funciona bem e
+   continua à vista; lá só o estado VAZIO é nosso, porque `dd/mm/aaaa` diz o
+   formato e não diz que o campo é opcional. */
+.dt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--field-h);
+  border-radius: var(--r-md);
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-fast) var(--ease-inout);
+}
 
-   `appearance: none` desliga o controle do sistema para que o nosso fundo e
-   a nossa borda apareçam; o resto conserta um defeito cada. */
-.input[type='date'],
-.input[type='time'] {
-  -webkit-appearance: none;
-  appearance: none;
+.sheet .dt {
+  background-color: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* a caixa passou a ser a `.dt`; o input por dentro não desenha mais nada */
+.dt .input,
+.sheet .dt .input {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: inherit;
   min-width: 0;
   max-width: 100%;
 }
 
-/* display: flex é o conserto conhecido do alinhamento vertical no iOS, e no
-   Chrome ele ESTRAGA: o ícone do calendário para de ir à ponta direita e
-   gruda no valor. @supports (-webkit-touch-callout: none) só casa no Safari
-   do iOS, que é exatamente onde o conserto faz falta. */
-@supports (-webkit-touch-callout: none) {
-  .input[type='date'],
-  .input[type='time'] {
-    display: flex;
-    align-items: center;
-  }
+/* o foco é da caixa, não do controle de dentro */
+.dt:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dt .input:focus-visible { outline: none; }
+
+@media (min-width: 900px) {
+  .dt { min-height: var(--field-h-pc); }
 }
 
-.input[type='date']::-webkit-date-and-time-value,
-.input[type='time']::-webkit-date-and-time-value {
-  flex: 1 1 auto;
-  width: 100%;
-  margin: 0;
-  min-height: 1.4em;
-  text-align: left;
-}
-
-/* o Safari põe o valor em date-and-time-value, o Chrome em datetime-edit:
-   os dois precisam ocupar a sobra para o ícone ficar na ponta */
-.input[type='date']::-webkit-datetime-edit,
-.input[type='time']::-webkit-datetime-edit {
-  flex: 1 1 auto;
-}
-
-/* O ícone de abrir o calendário/relógio: no Chrome é o único alvo que abre o
-   seletor, então ele FICA. No iOS não existe, e lá a caixa toda abre. */
-.input::-webkit-calendar-picker-indicator {
-  opacity: .5;
-  cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-inout);
-}
-.input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
-
-/* O estado vazio precisa DIZER que está vazio. `dd/mm/aaaa` é máscara do
-   Chrome que o iOS não mostra; uma palavra nossa aparece nos dois. */
-.dt { position: relative; }
-
-.dt__vazio {
+/* O texto que a gente mesmo escreve. Por padrão só aparece no estado vazio
+   (no cheio o nativo já mostra o valor); no iOS aparece sempre. */
+.dt__texto {
   position: absolute;
   inset: 0;
-  display: flex;
+  display: none;
   align-items: center;
-  /* à direita cabe o ícone do Chrome: sem a folga, a palavra passava por
-     baixo dele */
   padding: 0 calc(var(--sp-5) + 26px) 0 var(--sp-5);
   font-size: var(--fs-field);
   color: var(--text-faint);
@@ -352,14 +334,55 @@
   pointer-events: none;
 }
 
+.dt--cheio .dt__texto { color: var(--text); }
+.dt:not(.dt--cheio) .dt__texto { display: flex; }
 .dt:not(.dt--cheio) .input::-webkit-datetime-edit { opacity: 0; }
 
+/* O ícone: no Chrome quem desenha é o `::-webkit-calendar-picker-indicator`,
+   e ele é o ÚNICO alvo que abre o seletor, então fica. No iOS ele não existe
+   e a caixa inteira abre — lá o ícone é nosso e é só desenho. */
+.input::-webkit-calendar-picker-indicator {
+  opacity: .5;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-inout);
+}
+.input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+.dt__icone {
+  display: none;
+  position: absolute;
+  top: 50%;
+  right: var(--sp-5);
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+/* `@supports (-webkit-touch-callout: none)` casa no Safari do iOS e em nada
+   mais. É aqui que o nativo sai de vista. */
+@supports (-webkit-touch-callout: none) {
+  .dt .input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    /* invisível, mas ainda é um input de verdade: abre o seletor do sistema,
+       responde ao rótulo e existe para o leitor de tela. `display: none`
+       perderia as três coisas. */
+    opacity: 0;
+  }
+
+  .dt__texto { display: flex; }
+  .dt__icone { display: block; }
+}
+
 /* Sem isto não há como ESVAZIAR uma data opcional num celular: o seletor do
-   iOS não tem "apagar", e teclado não há. */
+   iOS não tem "apagar", e teclado não há. Vem depois do input no DOM, então
+   ganha dele no toque mesmo com o input cobrindo a caixa toda. */
 .dt__limpar {
   position: absolute;
   top: 50%;
-  right: calc(var(--sp-5) + 20px);
+  right: calc(var(--sp-5) + 26px);
   transform: translateY(-50%);
   display: grid;
   place-items: center;
@@ -376,7 +399,6 @@
   color: var(--text);
   background: var(--surface-sunk);
 }
-
 
 /* ─── 6.3 Chip de filtro e pílula de repetição ────────────────────────────── */
 
@@ -820,7 +842,7 @@
   padding: var(--sp-2) var(--sp-6) var(--sp-6);
   overflow-y: auto;
   /* uma folha NUNCA rola de lado: o que não couber se ajusta (6.2c) */
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }

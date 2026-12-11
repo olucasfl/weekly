@@ -17,7 +17,7 @@
  *  F5  Fechar com alteração não salva pergunta antes.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GripVertical, Plus, Sparkles, X } from 'lucide-react';
+import { CalendarDays, Clock, GripVertical, Plus, Sparkles, X } from 'lucide-react';
 import { describeParsed, parseNaturalInput } from '@shared/naturalInput';
 import { Sheet } from '../../components/Sheet';
 import { CategoryPicker } from '../../components/CategoryPicker';
@@ -583,15 +583,20 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
 }
 
 /**
- * Um campo de data ou de hora. Não é um `<Input type="date">` solto, e os dois
- * motivos são do iOS:
+ * Um campo de data ou de hora. Não é um `<Input type="date">` solto porque,
+ * no iOS, esse controle não se deixa vestir:
  *
- * - **vazio, ele não existe.** O Safari renderiza o valor dentro de
- *   `::-webkit-date-and-time-value`, que sem valor tem altura zero: a caixa
- *   colapsa e sobra um buraco entre o rótulo e a dica. Era exatamente o que
- *   acontecia com "Termina em" — "parece que não tem nada para clicar".
- * - **cheio, não há como esvaziar.** O seletor do iOS não tem "apagar" e não
- *   há teclado. Sem o "×", pôr uma data de término por engano era definitivo.
+ * - **vazio, ele não existe.** O valor mora em `::-webkit-date-and-time-value`,
+ *   que sem valor tem altura zero: a caixa colapsa e sobra um buraco entre o
+ *   rótulo e a dica. Era o que acontecia com "Termina em".
+ * - **cheio, sai centralizado** e numa data longa ("19 de jun. de 2026"), que
+ *   não é o formato do resto do app.
+ * - **não há como esvaziar.** O seletor do iOS não tem "apagar" e não há
+ *   teclado: uma data de término posta por engano era definitiva.
+ *
+ * Então a CAIXA é nossa (ver `.dt`, em components.css) e lá o input fica por
+ * cima, invisível, só como alvo de toque que abre o seletor do sistema. No
+ * Chrome o nativo funciona e continua à vista.
  */
 function DataHora({
   id, type, value, min, vazio, onChange, aoLimpar,
@@ -616,7 +621,12 @@ function DataHora({
         min={min}
         onChange={(e) => onChange(e.target.value)}
       />
-      {!cheio && <span className="dt__vazio">{vazio}</span>}
+      <span className="dt__texto" aria-hidden>
+        {cheio ? porExtenso(type, value) : vazio}
+      </span>
+      <span className="dt__icone" aria-hidden>
+        {type === 'date' ? <CalendarDays size={18} /> : <Clock size={18} />}
+      </span>
       {cheio && aoLimpar && (
         <button type="button" className="dt__limpar" onClick={aoLimpar}
                 aria-label={`Limpar ${type === 'date' ? 'a data' : 'a hora'}`}>
@@ -627,6 +637,10 @@ function DataHora({
   );
 }
 
+/** `2026-06-19` → `19/06/2026`. Hora já vem pronta. */
+function porExtenso(type: 'date' | 'time', value: string): string {
+  return type === 'time' ? value : value.split('-').reverse().join('/');
+}
 /** Resumo do que está escondido em "Mais opções", para não virar gaveta cega. */
 function summarize(d: ItemDraft): string {
   const bits: string[] = [];
