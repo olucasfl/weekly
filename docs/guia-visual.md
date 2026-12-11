@@ -409,25 +409,38 @@ aceita `prefers-color-scheme` junto das métricas, então aqui **dá** para ter 
       href="/splash/390x844-dark.png">
 ```
 
-| Tema | Fundo | Aura | Anel |
+| Tema | Fundo | Aura | Anel (a pista) |
 |---|---|---|---|
-| Claro | gradiente `#FFFFFF` → `#F7F5FE` → `#EDE8FD` | `#5B46E5` a 13% | `#5B46E5` + `#E35B3C`, vazios `#BFB4EE` |
-| Escuro | gradiente `#0A0813` → `#141026` → `#1D1733` | `#8B79FF` a 26% | `#8B79FF` + `#FF8468`, vazios `#3A3752` |
+| Claro | gradiente `#FFFFFF` → `#F7F5FE` → `#EDE8FD` | `#5B46E5` a 13% | sete arcos em `#BFB4EE` |
+| Escuro | gradiente `#0A0813` → `#141026` → `#1D1733` | `#8B79FF` a 26% | sete arcos em `#3A3752` |
 
-São desenhos **diferentes**, não o mesmo mais claro. **Sem palavra na imagem**: o gerador
-rasteriza com as fontes do sistema e Space Grotesk não existe na máquina de build — o nome
-entra depois, no DOM, onde a fonte existe. O anel fica a 50% × 46% da altura, raio 66px de CSS.
+São desenhos **diferentes**, não o mesmo mais claro. O anel fica a 50% × 46% da
+altura, raio 66px de CSS. **Sem palavra na imagem**: o gerador rasteriza com as
+fontes do sistema e Space Grotesk não existe na máquina de build — o nome entra
+depois, no DOM, onde a fonte existe.
 
-Até dez/2026 o claro era placa violeta cheia com "Weekly" escrito. Virou gradiente quase branco
-com a marca solta pelo motivo abaixo: uma segunda tela tinha de começar exatamente aqui, e placa
-chapada atrás de uma interface clara é um flash violeta no meio da abertura.
+**E o anel sai VAZIO de propósito**: os sete arcos no tom de "vazio", sem os
+quatro cheios nem o coral de hoje. Esta imagem é a semana por preencher.
 
-**E a imagem é o primeiro quadro da animação.** `web/src/components/Splash.tsx` desenha o MESMO
-quadro em DOM — mesma fórmula, mesmas cores, mesmo centro — e anima dali para frente: um rastro
-dá uma volta no anel, o nome sobe, o conjunto cresce e abre para o app. Medido: 1,3/255 de
-diferença média entre a imagem e o DOM. **Só movimento aditivo** — nada pode "entrar" em cena,
-porque no quadro 0 já está tudo desenhado. O porquê, e o histórico de duas splashes brigando,
-está em [`../web/CLAUDE.md`](../web/CLAUDE.md) §6.
+Até dez/2026 o claro era placa violeta cheia com "Weekly" escrito. Virou
+gradiente quase branco com a marca solta pelo motivo abaixo: uma segunda tela
+tinha de começar exatamente aqui, e placa chapada atrás de uma interface clara
+é um flash violeta no meio da abertura.
+
+**A imagem é o primeiro quadro da animação.** `web/src/components/Splash.tsx`
+desenha a mesma pista em DOM — mesma fórmula, mesmas cores, mesmo centro — e
+**acrescenta** dali: cinco arcos coloridos se desenham sobre a pista, um de
+cada vez; depois o nome entra letra por letra, cada uma subindo e saindo de um
+desfoque; depois o conjunto cresce e abre para o app. Medido: 1,3/255 de
+diferença média entre a imagem e o DOM no claro, 1,9/255 no escuro.
+
+**Só movimento aditivo** — nada do que está no quadro 0 pode sumir, e é por
+isso que o PNG não traz a cor: um arco colorido na imagem teria de ser apagado
+para poder se desenhar. O porquê, e o histórico das splashes brigando, está em
+[`../web/CLAUDE.md`](../web/CLAUDE.md) §6.
+
+> Mudar este desenho muda o hash do arquivo, e a `apple-touch-startup-image` só
+> troca no aparelho quando a pessoa remove e adiciona de novo à tela inicial.
 
 Custo honesto: **dobra a contagem de arquivos de splash** (~14 tamanhos × 2 ≈ 28 PNGs). O gerador
 tem opção de variante escura (`darkResizeOptions`); conferir na versão instalada e, se não houver,

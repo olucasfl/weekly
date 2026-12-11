@@ -259,7 +259,8 @@ Três defeitos, os três medidos:
 
 ### A splash: uma só, e animada (dez/2026)
 
-Três estados, nesta ordem, e vale guardar os três porque o erro do meio foi meu:
+Quatro estados, nesta ordem, e vale guardar os quatro porque os erros do meio
+foram meus:
 
 1. **Duas aberturas.** A imagem que o iOS mostra ao tocar no atalho, e uma
    `SplashScreen` animada em React logo depois. Tentou-se igualá-las — mesmo
@@ -267,37 +268,43 @@ Três estados, nesta ordem, e vale guardar os três porque o erro do meio foi me
    aparecendo: o aparelho abre uma, fecha e abre outra.
 2. **Uma só, parada.** Apaguei a animada. Sumiu a emenda e sumiu a vida:
    "ta correto mas ta sem animacao nenhuma".
-3. **Uma só, animada.** A imagem do sistema é o QUADRO 0 de
-   [`components/Splash.tsx`](src/components/Splash.tsx), e a animação parte
-   dali.
+3. **Uma só, com a marca já pronta e um rastro passando por cima.** Resolvia a
+   emenda, mas a marca não CHEGAVA: ela já estava lá.
+4. **Agora:** o PNG é a semana **por preencher** — os sete arcos no tom de
+   vazio — e a animação preenche cinco deles, um de cada vez, antes de o nome
+   entrar letra por letra.
 
-A saída nunca foi escolher entre as duas: era fazer uma começar onde a outra
-acaba. E "quadro 0" aqui é afirmação verificável — gradiente, aura, os sete
-arcos, raio, traço e centro (50% × 46vh) saem da mesma fórmula do gerador.
-Medido contra o PNG de 393×852@3: **1,3/255 de diferença média no claro e
-1,9/255 no escuro**, e o mapa de diferença só mostra o contorno de
-antialiasing dos arcos. A tentativa anterior, de igualar duas telas
-diferentes, tinha parado em 12,6 e 10,4.
+A saída nunca foi escolher entre as duas telas: era fazer uma começar onde a
+outra acaba. "Quadro 0" aqui é afirmação verificável — gradiente, aura, os sete
+arcos da pista, raio, traço e centro (50% × 46vh) saem da mesma fórmula do
+gerador. Medido contra o PNG de 393×852@3: **1,3/255 de diferença média no
+claro e 1,9/255 no escuro**, pior pixel 55 e 27 (contra 192 e 217 quando o PNG
+tinha a marca colorida: menos contraste na borda, menos resto de
+antialiasing). A tentativa de igualar duas telas DIFERENTES tinha parado em
+12,6 e 10,4.
 
-> **A regra desta tela: a animação só anda PARA FRENTE.** Nada aparece do
-> nada e nada desaparece. Um arco não pode "entrar" em cena, porque no PNG
-> ele já está lá — se entrasse, teria de sumir antes, e voltaríamos ao
-> defeito das duas aberturas. Foi por isso que `ring--enter` (os sete arcos
-> entrando um a um) saiu de `components.css`.
+> ### A regra desta tela: a animação só SOMA
+>
+> Nada que esteja no PNG pode sumir. Se um arco colorido estivesse na imagem,
+> ele teria de ser apagado para poder se desenhar — e o que desaparece na
+> emenda, aparece. É por isso que a imagem do sistema é a pista vazia: assim a
+> cor é acréscimo puro, e a marca pode CHEGAR em vez de já estar pronta.
+>
+> O mesmo raciocínio matou o `ring--enter` antigo (os sete arcos entrando um a
+> um, em `components.css`): ele animava os arcos que já existiam, em vez de
+> acrescentar por cima.
 
-O que anda para frente:
+A coreografia, ~2,3s:
 
-| | |
+| quando | o quê |
 |---|---|
-| **rastro** | um arco claro dá UMA volta no anel, desacelerando, e se apaga |
-| **brilho** | um halo mais apertado NASCE EM ZERO atrás da marca — somar é permitido; clarear a aura do PNG não seria, ela já está em opacidade 1 |
-| **nome** | "Weekly" sobe e aparece. **Só o nome** — meio segundo no ar não é tempo de ler uma segunda linha, e uma descrição embaixo puxava o conjunto para baixo do centro ótico que o 46vh existe para acertar |
-| **saída** | o conjunto cresce 4,5% e o fundo se apaga, abrindo para o app, que já está montado e carregado por baixo |
+| 0 | a pista, idêntica à imagem do sistema |
+| 120ms, de 110 em 110 | **cinco arcos se desenham** sobre ela — quatro cheios e o de hoje, em coral —, cada um crescendo do comprimento zero ao arco inteiro em 420ms |
+| 120ms | um **brilho** nasce em zero atrás da marca, e a aura do PNG cresce 14% (clarear ela não daria: já está em opacidade 1) |
+| ~900ms | o anel fecha e o **nome entra letra por letra**, 55ms entre cada, cada uma subindo 14px e saindo de um desfoque de 7px |
+| +950ms do nome | **saída**: o conjunto cresce 4,5% e o fundo se apaga, abrindo para o app, que já está montado e carregado por baixo |
 
-Spinner é laço infinito em velocidade constante; o rastro dá uma volta e sai.
-É a resposta à objeção antiga de que um anel sozinho lê como carregador.
-
-#### Três coisas que não são óbvias
+#### Quatro coisas que não são óbvias
 
 **O tema vem de `prefers-color-scheme`, não de `data-theme`.** Quem escolhe a
 imagem do sistema é a media query do `<link>`, que só conhece a preferência do
@@ -308,11 +315,20 @@ concilia é o fundido de saída, que é o que o próprio iOS faria.
 **O nome espera a fonte, e a saída espera o nome.** `@fontsource` serve com
 `font-display: swap`: se a Space Grotesk chegar depois do nome aparecer, o
 glifo troca na cara da pessoa — aconteceu no primeiro teste. Então o nome só
-abre com a fonte pronta (teto de 700ms; estourando, ele FICA na fonte de
-sistema, via `.splash--sem-fonte`, porque fonte errada por um segundo é menos
-pior que troca no meio da animação). E os tempos de saída contam **a partir do
-nome ter aberto**, não do começo: com relógio fixo, numa rede ruim a splash
-começaria a sair antes do nome terminar de entrar.
+abre com a fonte pronta (a busca começa na montagem; teto de 1300ms;
+estourando, ele FICA na fonte de sistema, via `.splash--sem-fonte`, porque
+fonte errada por um segundo é menos pior que troca no meio da animação). E os
+tempos de saída contam **a partir do nome ter aberto**, não do começo: com
+relógio fixo, numa rede ruim a splash começaria a sair antes de o nome
+terminar de entrar.
+
+**Cada arco tem DUAS animações, não uma com quadro no meio.** `splash-arco`
+cresce o `stroke-dasharray` e `splash-arco-op` sobe a opacidade em 170ms. A
+opacidade é necessária porque, com `stroke-linecap: round`, um traço de
+comprimento zero ainda pinta um PONTO — ele apareceria sozinho antes do arco.
+E separar é necessário porque um quadro intermediário em `splash-arco`
+partiria a curva de desaceleração em dois trechos. `animation-delay` com um
+valor só vale para as duas, então o atraso continua vindo de um lugar só.
 
 **O `index.html` pinta o fundo antes de tudo.** O iOS retira a imagem de
 abertura quando a página carrega; daí até o React montar, o que se via era a
@@ -320,22 +336,28 @@ cor chapada do tema. Um script inline põe o gradiente da splash em
 `documentElement` (no `body` não serve: o fundo dele só cobre a caixa do body,
 que nesse instante tem altura zero), e a splash apaga ao sair.
 
-> **Movimento reduzido precisa de `!important`.** `base.css` zera toda duração
-> em 1ms, o que está certo para o app inteiro e errado aqui: a splash sairia
-> num corte seco, piscando a marca para a tela. A preferência é contra
-> DESLOCAMENTO, não contra fundido — mesmo raciocínio da entrada de tela. O
-> rastro nem é montado, o brilho fica em zero (que é o quadro 0), e o que
-> resta é o fundido, em 300ms.
+> **Movimento reduzido precisa de `!important`, e de cuidado redobrado aqui.**
+> `base.css` zera toda duração em 1ms, o que está certo para o app inteiro e
+> errado nesta tela: ela sairia num corte seco, piscando a marca para o app. A
+> preferência é contra DESLOCAMENTO, não contra fundido.
+>
+> E repare no que NÃO leva `animation: none`: **os arcos coloridos**. Sem
+> animação nenhuma eles ficariam no quadro 0 — invisíveis — e o anel nunca
+> ganharia cor. Eles trocam de animação (aparecem juntos, em 300ms, sem se
+> desenhar e sem escalonamento), não perdem a delas. Conferido: com
+> movimento reduzido, os cinco ficam em opacidade 1 e comprimento 24,65.
 
 > **Mudar o desenho é mudar os dois arquivos.** Geometria e cores vivem em
 > `scripts/gen-assets.mjs` (o PNG), em `.splash` de `styles/app.css` (o DOM) e
 > no fundo inline do `index.html`. Mexer num lado só não quebra build nenhum —
 > o defeito aparece no telefone de quem abre o app.
 
-> A splash do iOS **não está em cache que o app alcance**: o aparelho a guarda
-> junto com o atalho, na instalação. Desta vez o PNG não mudou (mesmo hash),
-> então quem já tiver a versão de dez/2026 instalada recebe a animação pela
-> barra de atualização, sem reinstalar.
+> **Esta mudança EXIGE remover e adicionar de novo à tela inicial.** O PNG
+> mudou (de `d9e692e1` para `06dacfd2`), e a `apple-touch-startup-image` não
+> está em cache que o app alcance: o iOS a guarda junto com o atalho, na
+> instalação. Até a reinstalação, o aparelho mostra a imagem velha, com a
+> marca colorida, e o DOM começa na pista vazia — a cor "escorre" e volta. O
+> nome tem hash justamente para que a imagem nova tenha endereço novo.
 
 ### O rótulo da aba abre (dez/2026)
 

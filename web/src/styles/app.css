@@ -486,6 +486,10 @@
    aparece — foi o defeito que custou três tentativas. Quem gera o PNG é
    scripts/gen-assets.mjs; mexer num lado sem o outro desfaz a emenda.
 
+   E o PNG é a semana POR PREENCHER: os sete arcos no tom de vazio, a pista. A
+   cor entra aqui, desenhando-se por cima. Essa divisão existe para a animação
+   só SOMAR — nada do que está na imagem precisa sumir para a animação começar.
+
    O ÂNGULO DO GRADIENTE. No SVG o vetor é (0,0) → (0.35w, h), que em CSS dá
    170,8deg para QUALQUER iPhone de 19,5:9 — de 390x844 a 440x956, medido. E as
    paradas saem de 0 / 55 / 100% do vetor para 0 / 52,5 / 95,5% da linha do CSS,
@@ -502,11 +506,11 @@
   z-index: 10000;          /* acima da barra de atualização (9999) */
   overflow: hidden;
   background: linear-gradient(170.8deg, #FFFFFF 0%, #F7F5FE 52.5%, #EDE8FD 95.5%);
-  transition: opacity 400ms var(--ease-inout);
+  transition: opacity 460ms var(--ease-inout);
 }
 
 /* Enquanto está no ar, engole o toque: por baixo há uma interface que a pessoa
-   não está vendo, e tocar nela às cegas é pior do que esperar 800ms. */
+   não está vendo, e tocar nela às cegas é pior do que esperar. */
 .splash.is-out {
   opacity: 0;
   pointer-events: none;
@@ -521,7 +525,7 @@
   width: 174.7059px;
   height: 174.7059px;
   margin: -87.3529px 0 0 -87.3529px;
-  transition: transform 400ms var(--ease-out);
+  transition: transform 460ms var(--ease-out);
 }
 
 .splash.is-out .splash__lockup {
@@ -544,7 +548,7 @@
   margin: -204.6px 0 0 -204.6px;
   background: radial-gradient(circle closest-side,
     rgba(91, 70, 229, .13) 0%, rgba(91, 70, 229, .0416) 55%, rgba(91, 70, 229, 0) 100%);
-  animation: splash-aura 900ms var(--ease-out) 60ms both;
+  animation: splash-aura 1400ms var(--ease-out) 120ms both;
 }
 
 /* Este não existe no PNG, e por isso NASCE EM ZERO: somar é movimento para
@@ -556,57 +560,46 @@
   opacity: 0;
   background: radial-gradient(circle closest-side,
     rgba(91, 70, 229, .17) 0%, rgba(91, 70, 229, .06) 52%, rgba(91, 70, 229, 0) 100%);
-  animation: splash-brilho 900ms var(--ease-out) 60ms both;
+  animation: splash-brilho 1200ms var(--ease-out) 120ms both;
 }
 
-.splash__anel,
-.splash__rastro {
+/* Um empurrão lento de 3,5% ao longo da tela inteira: não se percebe como
+   mudança, se percebe como a tela estar viva. */
+.splash__anel {
   position: absolute;
   inset: 0;
+  animation: splash-anel 2300ms var(--ease-out) both;
 }
 
-/* Um empurrão lento de 3,5%: não se percebe como mudança, se percebe como a
-   tela estar viva. */
-.splash__anel {
-  animation: splash-anel 1220ms var(--ease-out) both;
+/* A PISTA não se mexe: ela É a imagem do sistema. */
+.splash__anel .pista { stroke: #BFB4EE; }
+
+/* A COR se desenha por cima, do comprimento zero ao arco inteiro, um arco de
+   cada vez (o atraso vem do `style`, em Splash.tsx).
+
+   São duas animações e não uma com quadro intermediário: a opacidade precisa
+   subir rápido no começo — com `linecap: round` um traço de comprimento zero
+   ainda pinta um PONTO, e o ponto apareceria sozinho antes do arco — e um
+   quadro no meio de `splash-arco` partiria a curva de desaceleração em dois
+   trechos. `animation-delay` com um valor só vale para as duas. */
+.splash__anel .cor {
+  opacity: 0;
+  animation: splash-arco 420ms var(--ease-out) both,
+             splash-arco-op 170ms linear both;
 }
 
 .splash__anel .cheio { stroke: #5B46E5; }
-.splash__anel .vazio { stroke: #BFB4EE; }   /* um tom abaixo de lightEmpty: ver o gerador */
 .splash__anel .coral { stroke: #E35B3C; }
 
-/* UMA volta, desacelerando — não um laço em velocidade constante, que é o que
-   faz um anel parecer spinner. */
-.splash__rastro {
-  animation: splash-gira 640ms var(--ease-out) 60ms both;
-}
-
-/* A opacidade vai no SVG de dentro, e não em mais paradas do mesmo @keyframes:
-   quadro intermediário parte a curva de aceleração em dois trechos, e o giro
-   deixaria de desacelerar no fim. */
-.splash__rastro svg {
-  animation: splash-rastro 640ms linear 60ms both;
-}
-
-.splash__rastro .halo {
-  stroke: rgba(91, 70, 229, .22);
-  stroke-width: 40.57;
-}
-
-.splash__rastro .nucleo {
-  stroke: #7C6BFF;
-  stroke-width: 21.35;
-}
-
-/* Abaixo do anel, e só ele: nada de linha de descrição. Meio segundo no ar
-   não é tempo de ler uma segunda linha, e ela puxava o conjunto para baixo
-   do centro ótico que o 46vh existe para acertar. */
+/* Abaixo do anel, e só o nome: nada de linha de descrição. Meio segundo no ar
+   não é tempo de ler uma segunda linha, e ela puxava o conjunto para baixo do
+   centro ótico que o 46vh existe para acertar. */
 .splash__nome {
   position: absolute;
   top: 100%;
   left: 50%;
   width: 20rem;
-  margin: 34px 0 0 -10rem;
+  margin: 40px 0 0 -10rem;
   text-align: center;
   font-family: var(--font-display);
   font-weight: 600;
@@ -614,14 +607,22 @@
   line-height: 1.15;
   letter-spacing: -.02em;
   color: #15161C;
-  opacity: 0;
 }
 
 /* A Space Grotesk não chegou antes do nome abrir: ele FICA na fonte de sistema.
    Deixar o swap acontecer trocava o glifo no meio da entrada — medido, e feio. */
 .splash--sem-fonte .splash__nome { font-family: ui-sans-serif, system-ui, sans-serif; }
 
-.splash__nome.is-in { animation: splash-sobe 440ms var(--ease-out) both; }
+/* `inline-block` é o que permite transformar uma letra; em `inline` o
+   `translate` e o `blur` não teriam caixa onde se aplicar. */
+.splash__letra {
+  display: inline-block;
+  opacity: 0;
+}
+
+.splash__nome.is-in .splash__letra {
+  animation: splash-letra 480ms var(--ease-out) both;
+}
 
 @keyframes splash-aura {
   from { transform: scale(1); }
@@ -638,21 +639,23 @@
   to   { transform: scale(1.035); }
 }
 
-@keyframes splash-gira {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
+/* 24.65 é o `arcDash` de raio 66 e traço 21,35; 414.69 é a circunferência. Os
+   dois saem de Splash.tsx — e de gen-assets.mjs antes dele. */
+@keyframes splash-arco {
+  from { stroke-dasharray: 0.01 414.69; }
+  to   { stroke-dasharray: 24.65 414.69; }
 }
 
-@keyframes splash-rastro {
-  0%   { opacity: 0; }
-  14%  { opacity: .95; }
-  74%  { opacity: .95; }
-  100% { opacity: 0; }
+@keyframes splash-arco-op {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
-@keyframes splash-sobe {
-  from { opacity: 0; transform: translateY(12px); }
-  to   { opacity: 1; transform: none; }
+/* O desfoque é o que separa "letra aparecendo" de "letra sendo focada". Sai de
+   7px porque abaixo disso lê como borrão de compressão, não como intenção. */
+@keyframes splash-letra {
+  from { opacity: 0; transform: translateY(14px); filter: blur(7px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
 }
 
 /* O escuro é outro DESENHO, não o claro mais escuro — a paleta já previa
@@ -672,18 +675,24 @@
       rgba(139, 121, 255, .3) 0%, rgba(139, 121, 255, .1) 52%, rgba(139, 121, 255, 0) 100%);
   }
 
+  .splash__anel .pista { stroke: #3A3752; }
   .splash__anel .cheio { stroke: #8B79FF; }
-  .splash__anel .vazio { stroke: #3A3752; }
   .splash__anel .coral { stroke: #FF8468; }
-
-  .splash__rastro .halo   { stroke: rgba(139, 121, 255, .26); }
-  .splash__rastro .nucleo { stroke: #C7BCFF; }
 
   .splash__nome { color: #E9E7F2; }
 }
 
-/* Movimento reduzido: o mesmo desenho, sem deslocamento e mais curto. O rastro
-   nem é montado (ver Splash.tsx); o brilho fica em zero, que é o quadro 0. */
+/* Movimento reduzido: o mesmo desenho, sem deslocamento e mais curto.
+
+   Os `!important` são contra o corte global de base.css, que zera TODA duração
+   em 1ms. Para o resto do app isso está certo; aqui não: a splash sairia num
+   corte seco, e a preferência é contra DESLOCAMENTO, não contra fundido — o
+   mesmo raciocínio da entrada de tela.
+
+   E repare no que NÃO leva `animation: none`: os arcos coloridos. Sem animação
+   nenhuma eles ficariam no quadro 0 — invisíveis —, e o anel nunca ganharia
+   cor. Eles TROCAM de animação, não perdem a delas: aparecem juntos, sem se
+   desenhar e sem escalonamento. */
 @media (prefers-reduced-motion: reduce) {
   .splash__aura,
   .splash__brilho,
@@ -693,16 +702,13 @@
 
   .splash.is-out .splash__lockup { transform: none; }
 
-  /* Os `!important` são contra o corte global de base.css, que zera TODA
-     duração em 1ms. Para o resto do app isso está certo; aqui não: a splash
-     sairia num corte seco, e a preferência é contra DESLOCAMENTO, não contra
-     fundido — o mesmo raciocínio da entrada de tela. Sem isto, quem liga
-     Reduzir Movimento vê a marca PISCAR para o app. */
-  .splash { transition-duration: 300ms !important; }
+  .splash { transition-duration: 320ms !important; }
 
-  .splash__nome.is-in {
-    animation: splash-aparece 260ms var(--ease-inout) both;
-    animation-duration: 260ms !important;
+  .splash__anel .cor,
+  .splash__nome.is-in .splash__letra {
+    animation: splash-aparece 300ms var(--ease-inout) both !important;
+    animation-duration: 300ms !important;
+    animation-delay: 0ms !important;   /* ganha do `style` inline */
   }
 }
 

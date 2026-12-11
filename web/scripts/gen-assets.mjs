@@ -168,22 +168,29 @@ function faviconSvg() {
  *
  * O DESENHO
  *
- * Só a marca. Sem cartões de mentira, sem partículas, sem texto:
+ * A marca VAZIA, e nada além dela. Sem cartões de mentira, sem partículas, sem
+ * texto:
  *
- * 1. Uma splash fica meio segundo no ar. O que não for reconhecível nesse
- *    tempo é ruído, e quatro cartõezinhos falsos eram ruído.
+ * 1. Uma splash fica cerca de dois segundos no ar. O que não for reconhecível
+ *    nesse tempo é ruído, e quatro cartõezinhos falsos eram ruído.
  * 2. O anel é a marca — o mesmo do ícone na tela inicial e do cabeçalho do
  *    app. Antes a splash trazia o ícone ANTIGO (o calendário, `weekly-512`),
  *    enquanto a tela inicial já mostrava o anel: abrir o app trocava de marca.
- * 3. SEM TEXTO, e isto virou uma vantagem de projeto. O `sharp` rasteriza com
+ * 3. VAZIA porque a animação precisa de para onde ir. Pintar aqui os quatro
+ *    arcos cheios e o de hoje obrigaria o DOM a apagá-los para redesenhá-los —
+ *    e o que desaparece na emenda, aparece. Com a pista sozinha, a cor SOMA:
+ *    cinco arcos se desenham por cima, um de cada vez, e nada precisa sumir.
+ *    De quebra, a imagem que o sistema mostra enquanto a página carrega é a
+ *    semana por preencher, que é literalmente o assunto do app.
+ * 4. SEM TEXTO, e isto virou uma vantagem de projeto. O `sharp` rasteriza com
  *    as fontes do sistema, e Space Grotesk não existe na máquina de build:
  *    "Weekly" sairia numa sem-serifa qualquer. Na webview a fonte existe —
- *    então o nome é justamente o que a animação ACRESCENTA. Ele nunca esteve
- *    no PNG, e por isso pode aparecer sem contrariar a regra de só somar.
+ *    então o nome é justamente o que a animação ACRESCENTA, letra por letra.
+ *    Ele nunca esteve no PNG, e por isso pode aparecer sem contrariar a regra.
  *
  * A objeção do comentário mais antigo, anel sozinho podendo ler como SPINNER,
- * deixou de valer por outro motivo: ele não fica parado. O rastro dá uma volta
- * desacelerando e sai — e um laço infinito em velocidade constante, que é o
+ * deixou de valer por outro motivo: ele não fica parado nem gira. Ele se
+ * PREENCHE, uma vez, e para — e laço infinito em velocidade constante, que é o
  * que define um spinner, é exatamente o que ele não faz.
  *
  * Claro e escuro são desenhos DIFERENTES, não o mesmo mais claro: o iOS
@@ -204,13 +211,14 @@ function splashSvg(w, h, theme, dpr = 3) {
   const aura = claro ? '#5B46E5' : '#8B79FF';
   const auraOp = claro ? 0.13 : 0.26;
 
-  const anel = {
-    cheio: claro ? C.lightFull : C.darkFull,
-    // `lightEmpty` (#D5CFF5) some num fundo quase branco: o anel perdia a
-    // forma fechada e virava três riscos soltos. Um tom abaixo resolve.
-    vazio: claro ? '#BFB4EE' : C.darkEmpty,
-    coral: claro ? C.coral : C.darkCoral,
-  };
+  // A PISTA: os sete arcos no tom de "vazio", e só ele. Esta imagem é a semana
+  // POR PREENCHER; a cor dos quatro cheios e do arco de hoje entra depois, no
+  // DOM, desenhando-se um de cada vez. Pintá-la aqui faria a animação ter de
+  // apagar para redesenhar — e o que desaparece na emenda, aparece.
+  //
+  // `lightEmpty` (#D5CFF5) some num fundo quase branco: o anel perdia a forma
+  // fechada e virava três riscos soltos. Um tom abaixo resolve.
+  const pista = claro ? '#BFB4EE' : C.darkEmpty;
 
   // raio 66px de CSS: ~1/3 da largura num iPhone, o tamanho em que uma marca
   // lê como marca e não como indicador de carregamento
@@ -244,9 +252,9 @@ function splashSvg(w, h, theme, dpr = 3) {
     box: caixa,
     radius: raio,
     stroke: traco,
-    colorFull: anel.cheio,
-    colorEmpty: anel.vazio,
-    colorCoral: anel.coral,
+    colorFull: pista,
+    colorEmpty: pista,
+    colorCoral: pista,
   })}
   </g>
 </svg>`;
