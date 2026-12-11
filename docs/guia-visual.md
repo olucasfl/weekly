@@ -567,12 +567,40 @@ Regras:
 
 ### 6.2 Campo
 
-`height: 54px` no celular, 46px no PC. `--surface`, sem borda em repouso, raio `--r-md`, **16px de
-fonte no mínimo**. Foco: `outline: 2px solid var(--focus); outline-offset: 2px`. Erro: `inset 0 0 0
-1.5px var(--err)` + linha de mensagem em `--err-ink`, `body-s`, logo abaixo — nunca só a borda
-vermelha, que é invisível para quem não distingue a cor.
+`height: 54px` no celular, 46px no PC. Raio `--r-md`, **16px de fonte no mínimo**. Foco:
+`outline: 2px solid var(--focus); outline-offset: 2px`. Erro: `inset 0 0 0 1.5px var(--err)` +
+linha de mensagem em `--err-ink`, `body-s`, logo abaixo — nunca só a borda vermelha, que é
+invisível para quem não distingue a cor.
+
+O fundo depende de **onde o campo está**:
+
+| Onde | Fundo | Borda |
+|---|---|---|
+| sobre `--bg` (tela comum) | `--surface` | `inset 0 0 0 1px var(--line)` |
+| **dentro de uma folha** | `--surface-2` | `inset 0 0 0 1px var(--line-strong)` |
+
+A folha já é `--surface`. Campo `--surface` dentro dela só se distinguia por uma linha de 1px, e
+no escuro, num celular, essa linha some: o formulário virava uma lista de rótulos soltos no ar.
+Dentro de folha o campo precisa de preenchimento próprio para ser um BLOCO.
 
 `<textarea>` cresce até 5 linhas e aí rola. `resize: none`.
+
+#### Data e hora não são campos como os outros
+
+`<input type="date">` e `type="time"` no iOS precisam de quatro consertos, e sem eles a data não
+parece nem um campo:
+
+1. `appearance: none`, ou o Safari desenha o controle dele por cima do nosso fundo e da borda;
+2. `::-webkit-date-and-time-value { text-align: left }` — o valor sai centralizado;
+3. `::-webkit-date-and-time-value { min-height: 1.4em }` — **vazio esse bloco tem altura zero e a
+   caixa inteira colapsa**, que é o pior dos quatro: um campo opcional vira um buraco entre o
+   rótulo e a dica, sem nada que diga que há algo a tocar;
+4. `display: flex; align-items: center`, mas **só no iOS** (`@supports (-webkit-touch-callout:
+   none)`): no Chrome isso desgruda o ícone do calendário da ponta direita.
+
+E o estado vazio ganha uma palavra nossa por cima (`Sem data de término`, `Sem hora`), porque a
+máscara `dd/mm/aaaa` é do Chrome e o iOS não mostra nada. Campo opcional já preenchido ganha um
+`×`: o seletor do iOS não tem "apagar" e não há teclado.
 
 ### 6.3 Chip de filtro e pílula de repetição
 

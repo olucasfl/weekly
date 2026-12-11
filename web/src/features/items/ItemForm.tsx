@@ -363,14 +363,17 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             <div className="field-pair field-pair--wide">
               <Field label="Quando">
                 {({ id: fid }) => (
-                  <Input id={fid} type="date" value={draft.date}
-                         onChange={(e) => set('date', e.target.value)} />
+                  <DataHora id={fid} type="date" value={draft.date}
+                            vazio="Escolher o dia"
+                            onChange={(v) => set('date', v)} />
                 )}
               </Field>
-              <Field label="Termina em" hint="Para evento de vários dias">
+              <Field label="Termina em" hint="Só para evento de vários dias">
                 {({ id: fid }) => (
-                  <Input id={fid} type="date" value={draft.endDate ?? ''} min={draft.date}
-                         onChange={(e) => set('endDate', e.target.value || null)} />
+                  <DataHora id={fid} type="date" value={draft.endDate ?? ''}
+                            min={draft.date} vazio="Sem data de término"
+                            onChange={(v) => set('endDate', v || null)}
+                            aoLimpar={() => set('endDate', null)} />
                 )}
               </Field>
             </div>
@@ -453,21 +456,26 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
             </Field>
           )}
 
+          {/* Sem rótulo de grupo em cima: "Começa" e "Termina" estão no mesmo
+              nível de "Quando" e "Termina em", e um terceiro rótulo com o
+              mesmo tipo só acrescentava uma linha que não hierarquiza nada. */}
           <div className="field-pair field-pair--tight">
             <Field label="Começa">
               {({ id: fid }) => (
-                <Input id={fid} type="time" value={draft.startTime}
-                       onChange={(e) => set('startTime', e.target.value)} />
+                <DataHora id={fid} type="time" value={draft.startTime}
+                          vazio="Sem hora"
+                          onChange={(v) => set('startTime', v)} />
               )}
             </Field>
             <Field label="Termina">
               {({ id: fid }) => (
-                <Input id={fid} type="time" value={draft.endTime}
-                       onChange={(e) => set('endTime', e.target.value)} />
+                <DataHora id={fid} type="time" value={draft.endTime}
+                          vazio="Sem hora"
+                          onChange={(v) => set('endTime', v)}
+                          aoLimpar={() => set('endTime', '')} />
               )}
             </Field>
           </div>
-
         </section>
 
         {/* ─── como aparece ─────────────────────────────────────────── */}
@@ -571,6 +579,51 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * Um campo de data ou de hora. Não é um `<Input type="date">` solto, e os dois
+ * motivos são do iOS:
+ *
+ * - **vazio, ele não existe.** O Safari renderiza o valor dentro de
+ *   `::-webkit-date-and-time-value`, que sem valor tem altura zero: a caixa
+ *   colapsa e sobra um buraco entre o rótulo e a dica. Era exatamente o que
+ *   acontecia com "Termina em" — "parece que não tem nada para clicar".
+ * - **cheio, não há como esvaziar.** O seletor do iOS não tem "apagar" e não
+ *   há teclado. Sem o "×", pôr uma data de término por engano era definitivo.
+ */
+function DataHora({
+  id, type, value, min, vazio, onChange, aoLimpar,
+}: {
+  id?: string;
+  type: 'date' | 'time';
+  value: string;
+  min?: string;
+  /** O que se lê quando não há valor. É a única pista no iOS. */
+  vazio: string;
+  onChange: (v: string) => void;
+  /** Só nos campos opcionais — sem isto o "×" não aparece. */
+  aoLimpar?: () => void;
+}) {
+  const cheio = value !== '';
+  return (
+    <div className={`dt${cheio ? ' dt--cheio' : ''}`}>
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        min={min}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {!cheio && <span className="dt__vazio">{vazio}</span>}
+      {cheio && aoLimpar && (
+        <button type="button" className="dt__limpar" onClick={aoLimpar}
+                aria-label={`Limpar ${type === 'date' ? 'a data' : 'a hora'}`}>
+          <X size={16} aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }
 

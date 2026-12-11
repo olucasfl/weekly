@@ -174,6 +174,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  /* numa célula de grade, min-width: auto deixa o conteúdo empurrar a
+     coluna para fora — ver 6.2c */
+  min-width: 0;
 }
 
 /* O rótulo de campo é frase normal. `.label` (caixa alta, espaçado) é a sobrancelha
@@ -255,6 +258,125 @@
   .input,
   .select { min-height: var(--field-h-pc); }
 }
+
+/* ─── 6.2b Campo dentro de uma folha ───────────────────────────────────────
+   A folha é `--surface` e o campo também era: a única coisa que dizia "aqui
+   se escreve" era uma linha de 1px. Num celular, no escuro, ela some — e o
+   formulário vira uma lista de rótulos soltos no ar. Dentro de folha o campo
+   ganha preenchimento próprio, e aí cada um é um BLOCO. */
+.sheet .input,
+.sheet .select,
+.sheet .textarea {
+  /* background-color, e não o atalho `background`: o atalho zera o
+     background-image, e a seta do .select é desenhada com gradiente */
+  background-color: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* ─── 6.2c Data e hora ─────────────────────────────────────────────────────
+   No iOS, `<input type="date">` e `type="time"` não são campos como os
+   outros, e os três defeitos somados faziam a data parecer texto solto:
+
+   1. o valor sai CENTRALIZADO — `::-webkit-date-and-time-value` vem assim;
+   2. VAZIO, esse mesmo bloco tem altura zero e a caixa INTEIRA colapsa. Era
+      por isso que "Termina em" parecia não ter nada para tocar: não tinha
+      mesmo, o campo media zero;
+   3. a largura intrínseca do controle é grande, e numa célula de grade
+      (`min-width: auto` por padrão) ela empurrava a coluna para fora da
+      folha — a origem da rolagem lateral.
+
+   `appearance: none` desliga o controle do sistema para que o nosso fundo e
+   a nossa borda apareçam; o resto conserta um defeito cada. */
+.input[type='date'],
+.input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* display: flex é o conserto conhecido do alinhamento vertical no iOS, e no
+   Chrome ele ESTRAGA: o ícone do calendário para de ir à ponta direita e
+   gruda no valor. @supports (-webkit-touch-callout: none) só casa no Safari
+   do iOS, que é exatamente onde o conserto faz falta. */
+@supports (-webkit-touch-callout: none) {
+  .input[type='date'],
+  .input[type='time'] {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.input[type='date']::-webkit-date-and-time-value,
+.input[type='time']::-webkit-date-and-time-value {
+  flex: 1 1 auto;
+  width: 100%;
+  margin: 0;
+  min-height: 1.4em;
+  text-align: left;
+}
+
+/* o Safari põe o valor em date-and-time-value, o Chrome em datetime-edit:
+   os dois precisam ocupar a sobra para o ícone ficar na ponta */
+.input[type='date']::-webkit-datetime-edit,
+.input[type='time']::-webkit-datetime-edit {
+  flex: 1 1 auto;
+}
+
+/* O ícone de abrir o calendário/relógio: no Chrome é o único alvo que abre o
+   seletor, então ele FICA. No iOS não existe, e lá a caixa toda abre. */
+.input::-webkit-calendar-picker-indicator {
+  opacity: .5;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-inout);
+}
+.input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+/* O estado vazio precisa DIZER que está vazio. `dd/mm/aaaa` é máscara do
+   Chrome que o iOS não mostra; uma palavra nossa aparece nos dois. */
+.dt { position: relative; }
+
+.dt__vazio {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  /* à direita cabe o ícone do Chrome: sem a folga, a palavra passava por
+     baixo dele */
+  padding: 0 calc(var(--sp-5) + 26px) 0 var(--sp-5);
+  font-size: var(--fs-field);
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.dt:not(.dt--cheio) .input::-webkit-datetime-edit { opacity: 0; }
+
+/* Sem isto não há como ESVAZIAR uma data opcional num celular: o seletor do
+   iOS não tem "apagar", e teclado não há. */
+.dt__limpar {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--sp-5) + 20px);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-faint);
+  transition: color var(--dur-fast) var(--ease-inout),
+              background var(--dur-fast) var(--ease-inout);
+}
+
+.dt__limpar:hover {
+  color: var(--text);
+  background: var(--surface-sunk);
+}
+
 
 /* ─── 6.3 Chip de filtro e pílula de repetição ────────────────────────────── */
 
@@ -697,6 +819,8 @@
 .sheet__body {
   padding: var(--sp-2) var(--sp-6) var(--sp-6);
   overflow-y: auto;
+  /* uma folha NUNCA rola de lado: o que não couber se ajusta (6.2c) */
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -1174,7 +1298,7 @@
 
 .field-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--sp-4);
 }
 
@@ -1186,6 +1310,15 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--sp-1);
+}
+
+/* Sete pílulas com o padding normal somam mais que a largura de um iPhone, e
+   como item de grade elas não encolhem sozinhas: a folha passava a rolar de
+   lado quando a repetição era semanal. */
+.day-choice .chip {
+  min-width: 0;
+  padding-inline: var(--sp-1);
+  justify-content: center;
 }
 
 .day-choice .chip {
@@ -2799,7 +2932,7 @@
 @media (max-width: 560px) {
   .field-pair--wide { grid-template-columns: 1fr; }
 }
-.field-pair--tight { grid-template-columns: 1fr 1fr; }
+.field-pair--tight { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
 /* ─── Os blocos do formulário ──────────────────────────────────────────────
    Era uma lista corrida de doze campos, sem nenhuma pausa: a pessoa não via
@@ -2808,10 +2941,13 @@
    moldura dentro de uma folha que já é uma. */
 .form-sec { display: grid; gap: var(--sp-4); }
 
+/* `--line` é a linha de dentro de um cartão e no escuro, num celular, ela
+   some: as seções pareciam uma lista corrida. A divisão entre blocos de um
+   formulário é estrutura, e usa a linha forte. */
 .form-sec + .form-sec {
-  margin-top: var(--sp-5);
-  padding-top: var(--sp-5);
-  border-top: 1px solid var(--line);
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-6);
+  border-top: 1px solid var(--line-strong);
 }
 
 .form-sec__title {

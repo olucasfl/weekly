@@ -193,6 +193,37 @@ Três peças:
   Campo a mais aparece conforme a escolha de recorrência; o resto fica fora do caminho.
   `parseNaturalInput` preenche os campos visíveis a partir de uma frase.
 
+### O formulário, dez/2026: blocos em vez de texto solto
+
+"O quando e termina em não têm blocos, estão soltos" — e estavam. Três coisas somadas:
+
+**1. O campo tinha a cor da folha.** `.sheet` é `--surface` e `.input` também era: o que separava
+um do outro era uma linha de 1px em `--line`. No escuro, num celular, ela não se vê. Dentro de
+folha o campo passou a ser `--surface-2` com `--line-strong`
+([guia §6.2](../docs/guia-visual.md#62-campo)) — é só isso que faz o formulário inteiro virar uma
+pilha de blocos.
+
+**2. Data e hora no iOS não eram campo nenhum.** Os quatro consertos estão no guia; o que mais
+importa aqui é o terceiro: `::-webkit-date-and-time-value` **vazio tem altura zero**, então
+"Termina em" media zero e aparecia como um buraco entre o rótulo e a dica. Não era impressão:
+não havia o que tocar.
+
+> `DataHora`, em `ItemForm.tsx`, existe por causa disso. Ela acrescenta duas coisas que o
+> controle nativo não dá: uma palavra no estado vazio (a única pista no iOS, onde não há nem a
+> máscara `dd/mm/aaaa`) e um `×` nos campos opcionais já preenchidos — sem ele, pôr uma data de
+> término por engano era definitivo, porque o seletor do iOS não tem "apagar" e não há teclado.
+
+**3. A folha rolava de lado.** Campo de data tem largura intrínseca grande, e célula de grade vem
+com `min-width: auto`: a coluna era empurrada para fora. As sete pílulas de dia, com o padding
+normal, somavam mais que a largura de um iPhone pelo mesmo motivo. Agora `.field` e as colunas de
+`.field-pair` são `minmax(0, 1fr)` / `min-width: 0`, as pílulas encolhem, e `.sheet__body` tem
+`overflow-x: hidden` como rede — **uma folha nunca rola de lado**.
+
+> O que NÃO foi feito: caixa com borda em volta de cada seção. A folha já é uma moldura, e
+> empilhar molduras foi o que se rejeitou quando os blocos nasceram. A divisão entre seções é uma
+> linha (`--line-strong`, não `--line`, pelo motivo do item 1) e uma sobrancelha.
+
+
 ## 5. `lib/api.ts` — client HTTP
 
 Único ponto de chamada à API (`fetch` puro). Regras:
