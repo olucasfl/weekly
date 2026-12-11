@@ -28,6 +28,27 @@
       })();
     </script>
 
+    <!-- O FUNDO DA SPLASH, pintado antes de qualquer CSS e antes do React montar.
+         Sem isto existe um lampejo: o iOS retira a imagem de abertura quando a
+         página carrega, e daí até o React montar o que se vê é a cor chapada do
+         tema. Vai em `documentElement` porque o fundo do `body` só cobre a caixa
+         do body, que neste instante tem altura zero. `components/Splash.tsx`
+         apaga no fim. As três cores e o ângulo são os de `.splash` em
+         styles/app.css — que por sua vez são os do PNG. E a escolha é por
+         `prefers-color-scheme`, como a da imagem do sistema, não pelo tema salvo. -->
+    <script>
+      (function () {
+        try {
+          var escuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var c = escuro
+            ? ['#0A0813', '#141026', '#1D1733']
+            : ['#FFFFFF', '#F7F5FE', '#EDE8FD'];
+          document.documentElement.style.background =
+            'linear-gradient(170.8deg, ' + c[0] + ' 0%, ' + c[1] + ' 52.5%, ' + c[2] + ' 95.5%)';
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- As duas com media: o navegador escolhe. A terceira, sem media, é a que o
          store reescreve na troca manual — o standalone do iOS lê a primeira que
          casa no momento em que a view é criada. Guia §2.5 -->

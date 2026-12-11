@@ -1064,22 +1064,10 @@
   color: var(--text);
 }
 
-/* a splash: os 7 arcos entram em sentido horário, 60ms entre cada — §3.5 */
-.ring--enter circle {
-  animation: arc-in 420ms var(--ease-out) both;
-}
-
-.ring--enter circle:nth-child(1) { animation-delay: 0ms; }
-.ring--enter circle:nth-child(2) { animation-delay: 60ms; }
-.ring--enter circle:nth-child(3) { animation-delay: 120ms; }
-.ring--enter circle:nth-child(4) { animation-delay: 180ms; }
-.ring--enter circle:nth-child(5) { animation-delay: 240ms; }
-.ring--enter circle:nth-child(6) { animation-delay: 300ms; }
-.ring--enter circle:nth-child(7) { animation-delay: 360ms; }
-
-@keyframes arc-in {
-  from { opacity: 0; transform: scale(.6); transform-origin: center; }
-}
+/* `ring--enter` morava aqui: os sete arcos entrando um a um, 60ms entre cada,
+   para a splash animada. A splash de hoje não pode fazer isso — o quadro 0 dela
+   é a imagem que o iOS já mostrou, com os sete arcos JÁ desenhados, e um arco
+   que "entra" é um arco que primeiro desaparece. Ver components/Splash.tsx. */
 
 /* ─── formulário ──────────────────────────────────────────────────────────── */
 

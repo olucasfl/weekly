@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -35,6 +35,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { ScreenFallback } from './components/ScreenFallback';
 import { CityOnboarding } from './features/integrations/CityOnboarding';
 import { PullToRefresh } from './components/PullToRefresh';
+import { Splash } from './components/Splash';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const user = useAuthStore((s) => s.user);
@@ -99,6 +100,16 @@ function MaybePull({ enabled, children }: { enabled: boolean; children: ReactNod
 export default function App() {
   const user = useAuthStore((s) => s.user);
 
+  /*
+   * A splash só existe no CARREGAMENTO da página, nunca ao navegar — e aqui
+   * é o único lugar onde esse estado cabe, porque é o único que sobrevive a
+   * trocar de aba. `useCallback` para a identidade não mudar: a splash guarda
+   * a função em ref justamente porque este componente re-renderiza enquanto
+   * ela está no ar.
+   */
+  const [splash, setSplash] = useState(true);
+  const fecharSplash = useCallback(() => setSplash(false), []);
+
   const location = useLocation();
   const isWideScreen = WIDE_SCREEN_PATHS.has(location.pathname);
   const isBare = BARE_PATHS.has(location.pathname);
@@ -115,6 +126,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <ToastHost>
+        {splash && <Splash aoSair={fecharSplash} />}
         <div className={[
           'shell',
           isBare ? 'shell--bare' : '',
@@ -125,10 +137,10 @@ export default function App() {
 
           {/*
             Só para quem está dentro — em /auth não há conta a que associar a
-            resposta. Antes também esperava a splash animada sair; ela não
-            existe mais, e a estática do iOS some sozinha antes do React montar.
+            resposta. E espera a splash sair: uma folha subindo atrás de uma
+            tela opaca gasta a própria animação sem ninguém ver.
           */}
-          {user && <CityOnboarding />}
+          {user && !splash && <CityOnboarding />}
           <MaybePull enabled={canPull}>
             {/* O fallback era `null` — ver `ScreenFallback`. A `key` é a SEÇÃO, não
                 o pathname: trocar de aba reanima, mas andar de dia dentro da

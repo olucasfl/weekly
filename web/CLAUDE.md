@@ -12,8 +12,9 @@ Spec do frontend. Deploy independente do backend (Vercel) — este pacote só fa
 React 18 + TypeScript + Vite + React Router 6 + TanStack Query 5 + Zustand + Zod
 + `vite-plugin-pwa` (estratégia `injectManifest`, service worker próprio em `src/sw.ts`).
 
-CSS é **puro, sem framework**. Cinco folhas em `src/styles/`, importadas em `index.css` nesta ordem:
-`tokens.css` → `base.css` → `components.css` → `carryover.css` → `motion.css`.
+CSS é **puro, sem framework**. Seis folhas em `src/styles/`, importadas em `index.css` nesta ordem:
+`fonts.css` → `tokens.css` → `base.css` → `components.css` → `app.css` → `carryover.css`.
+Não existe `motion.css` — o movimento mora junto do componente que se move.
 
 | Comando (rodar dentro de `web/`) | Faz |
 |---|---|
@@ -50,8 +51,9 @@ src/
     motion.ts        # tap(), keepFocusVisible()
     naturalInput.ts  # "academia seg e qua 7h" → rascunho de item
   components/        # AppNav, Sheet, ScopeDialog, Toast, WeekRing, ui.tsx, …
-                     # SplashScreen.tsx — a splash animada; o PNG do iOS
-                     # (scripts/gen-assets.mjs) é o PRIMEIRO QUADRO dela
+                     # Splash.tsx — a abertura. O PNG do iOS
+                     # (scripts/gen-assets.mjs) é o PRIMEIRO QUADRO dela, e
+                     # isso é medido, não pretendido (§6)
   features/<nome>/   # 1 pasta por tela
 ```
 
@@ -254,37 +256,86 @@ Três defeitos, os três medidos:
 
 > Teste: build v1 → instala → **fecha a página** → build v2 → reabre. É o
 > ciclo de um PWA, e era justamente o que não funcionava.
-### Uma splash só (dez/2026)
 
-Eram duas: a imagem que o iOS mostra ao abrir o atalho, e uma `SplashScreen`
-animada em React logo depois. Tentou-se igualá-las — mesmo gradiente, mesmo
-ícone, mesmas medidas lidas do DOM — e **continuava aparecendo a emenda**: o
-aparelho abre uma, fecha e abre outra. Não dá para esconder uma troca de tela.
+### A splash: uma só, e animada (dez/2026)
 
-**A animada foi apagada.** O que o sistema já desenha de graça não se desenha
-de novo. `isPWA()` mudou para [`lib/pwa.ts`](src/lib/pwa.ts) — o cronômetro
-ainda a usa, e ela nunca teve a ver com splash.
+Três estados, nesta ordem, e vale guardar os três porque o erro do meio foi meu:
 
-O desenho novo é **só a marca**: o anel, centrado um pouco acima do meio, com
-uma aura. Sem cartões de mentira, sem partículas, **sem texto**:
+1. **Duas aberturas.** A imagem que o iOS mostra ao tocar no atalho, e uma
+   `SplashScreen` animada em React logo depois. Tentou-se igualá-las — mesmo
+   gradiente, mesmo ícone, medidas lidas do DOM — e a emenda continuava
+   aparecendo: o aparelho abre uma, fecha e abre outra.
+2. **Uma só, parada.** Apaguei a animada. Sumiu a emenda e sumiu a vida:
+   "ta correto mas ta sem animacao nenhuma".
+3. **Uma só, animada.** A imagem do sistema é o QUADRO 0 de
+   [`components/Splash.tsx`](src/components/Splash.tsx), e a animação parte
+   dali.
 
-- uma splash fica meio segundo no ar — o que não for reconhecível nesse tempo
-  é ruído;
-- o anel é a marca de hoje. A splash antiga trazia `weekly-512.png`, o ícone
-  **antigo** (o calendário), enquanto a tela inicial já mostrava o anel: abrir
-  o app trocava de marca. Os `weekly-*.png` foram apagados e as telas de conta
-  passaram a usar `icon-192.png`;
-- sem texto some o problema insolúvel: o `sharp` rasteriza com as fontes do
-  sistema, e DM Sans não existe na máquina de build.
+A saída nunca foi escolher entre as duas: era fazer uma começar onde a outra
+acaba. E "quadro 0" aqui é afirmação verificável — gradiente, aura, os sete
+arcos, raio, traço e centro (50% × 46vh) saem da mesma fórmula do gerador.
+Medido contra o PNG de 393×852@3: **1,3/255 de diferença média no claro e
+1,9/255 no escuro**, e o mapa de diferença só mostra o contorno de
+antialiasing dos arcos. A tentativa anterior, de igualar duas telas
+diferentes, tinha parado em 12,6 e 10,4.
 
-Claro e escuro são desenhos **diferentes**, não o mesmo mais claro — a paleta
-já previa isso (`lightFull`/`lightEmpty` contra `darkFull`/`darkEmpty`).
+> **A regra desta tela: a animação só anda PARA FRENTE.** Nada aparece do
+> nada e nada desaparece. Um arco não pode "entrar" em cena, porque no PNG
+> ele já está lá — se entrasse, teria de sumir antes, e voltaríamos ao
+> defeito das duas aberturas. Foi por isso que `ring--enter` (os sete arcos
+> entrando um a um) saiu de `components.css`.
 
-> A objeção que o comentário antigo fazia continua de pé: anel sozinho pode
-> ler como spinner parado. Vale menos agora — quatro arcos cheios, um coral e
-> dois apagados é um medidor de semana, e não há mais nenhuma tela de abertura
-> depois para comparar. Se incomodar, o caminho é dar peso à marca, não voltar
-> a encher a tela.
+O que anda para frente:
+
+| | |
+|---|---|
+| **rastro** | um arco claro dá UMA volta no anel, desacelerando, e se apaga |
+| **brilho** | um halo mais apertado NASCE EM ZERO atrás da marca — somar é permitido; clarear a aura do PNG não seria, ela já está em opacidade 1 |
+| **nome** | "Weekly" e a linha de baixo sobem e aparecem |
+| **saída** | o conjunto cresce 4,5% e o fundo se apaga, abrindo para o app, que já está montado e carregado por baixo |
+
+Spinner é laço infinito em velocidade constante; o rastro dá uma volta e sai.
+É a resposta à objeção antiga de que um anel sozinho lê como carregador.
+
+#### Três coisas que não são óbvias
+
+**O tema vem de `prefers-color-scheme`, não de `data-theme`.** Quem escolhe a
+imagem do sistema é a media query do `<link>`, que só conhece a preferência do
+APARELHO. Se a pessoa forçou tema claro num iPhone no escuro, o iOS mostra a
+splash escura — e o DOM tem de continuar escuro, ou a emenda volta. Quem
+concilia é o fundido de saída, que é o que o próprio iOS faria.
+
+**O nome espera a fonte, e a saída espera o nome.** `@fontsource` serve com
+`font-display: swap`: se a Space Grotesk chegar depois do nome aparecer, o
+glifo troca na cara da pessoa — aconteceu no primeiro teste. Então o nome só
+abre com a fonte pronta (teto de 700ms; estourando, ele FICA na fonte de
+sistema, via `.splash--sem-fonte`, porque fonte errada por um segundo é menos
+pior que troca no meio da animação). E os tempos de saída contam **a partir do
+nome ter aberto**, não do começo: com relógio fixo, numa rede ruim a splash
+começaria a sair antes do nome terminar de entrar.
+
+**O `index.html` pinta o fundo antes de tudo.** O iOS retira a imagem de
+abertura quando a página carrega; daí até o React montar, o que se via era a
+cor chapada do tema. Um script inline põe o gradiente da splash em
+`documentElement` (no `body` não serve: o fundo dele só cobre a caixa do body,
+que nesse instante tem altura zero), e a splash apaga ao sair.
+
+> **Movimento reduzido precisa de `!important`.** `base.css` zera toda duração
+> em 1ms, o que está certo para o app inteiro e errado aqui: a splash sairia
+> num corte seco, piscando a marca para a tela. A preferência é contra
+> DESLOCAMENTO, não contra fundido — mesmo raciocínio da entrada de tela. O
+> rastro nem é montado, o brilho fica em zero (que é o quadro 0), e o que
+> resta é o fundido, em 300ms.
+
+> **Mudar o desenho é mudar os dois arquivos.** Geometria e cores vivem em
+> `scripts/gen-assets.mjs` (o PNG), em `.splash` de `styles/app.css` (o DOM) e
+> no fundo inline do `index.html`. Mexer num lado só não quebra build nenhum —
+> o defeito aparece no telefone de quem abre o app.
+
+> A splash do iOS **não está em cache que o app alcance**: o aparelho a guarda
+> junto com o atalho, na instalação. Desta vez o PNG não mudou (mesmo hash),
+> então quem já tiver a versão de dez/2026 instalada recebe a animação pela
+> barra de atualização, sem reinstalar.
 
 ### O rótulo da aba abre (dez/2026)
 

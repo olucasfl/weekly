@@ -409,12 +409,25 @@ aceita `prefers-color-scheme` junto das métricas, então aqui **dá** para ter 
       href="/splash/390x844-dark.png">
 ```
 
-| Tema | Fundo | Anel | Palavra |
+| Tema | Fundo | Aura | Anel |
 |---|---|---|---|
-| Claro | `#5B46E5` (placa violeta) | branco + coral | branco |
-| Escuro | `#121119` | `#8B79FF` + `#FF8468` | branco |
+| Claro | gradiente `#FFFFFF` → `#F7F5FE` → `#EDE8FD` | `#5B46E5` a 13% | `#5B46E5` + `#E35B3C`, vazios `#BFB4EE` |
+| Escuro | gradiente `#0A0813` → `#141026` → `#1D1733` | `#8B79FF` a 26% | `#8B79FF` + `#FF8468`, vazios `#3A3752` |
 
-O claro é o momento de marca; o escuro não dá flash violeta na cara de quem está no escuro.
+São desenhos **diferentes**, não o mesmo mais claro. **Sem palavra na imagem**: o gerador
+rasteriza com as fontes do sistema e Space Grotesk não existe na máquina de build — o nome
+entra depois, no DOM, onde a fonte existe. O anel fica a 50% × 46% da altura, raio 66px de CSS.
+
+Até dez/2026 o claro era placa violeta cheia com "Weekly" escrito. Virou gradiente quase branco
+com a marca solta pelo motivo abaixo: uma segunda tela tinha de começar exatamente aqui, e placa
+chapada atrás de uma interface clara é um flash violeta no meio da abertura.
+
+**E a imagem é o primeiro quadro da animação.** `web/src/components/Splash.tsx` desenha o MESMO
+quadro em DOM — mesma fórmula, mesmas cores, mesmo centro — e anima dali para frente: um rastro
+dá uma volta no anel, o nome sobe, o conjunto cresce e abre para o app. Medido: 1,3/255 de
+diferença média entre a imagem e o DOM. **Só movimento aditivo** — nada pode "entrar" em cena,
+porque no quadro 0 já está tudo desenhado. O porquê, e o histórico de duas splashes brigando,
+está em [`../web/CLAUDE.md`](../web/CLAUDE.md) §6.
 
 Custo honesto: **dobra a contagem de arquivos de splash** (~14 tamanhos × 2 ≈ 28 PNGs). O gerador
 tem opção de variante escura (`darkResizeOptions`); conferir na versão instalada e, se não houver,

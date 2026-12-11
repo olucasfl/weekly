@@ -144,38 +144,52 @@ function faviconSvg() {
  * cara de quem está no escuro.
  */
 /*
- * A SPLASH DO iOS — e a ÚNICA do app.
+ * A SPLASH DO iOS — E O PRIMEIRO QUADRO DA ANIMADA.
  *
- * Antes eram duas: esta imagem, que o iOS mostra ao abrir o atalho, e uma
- * `SplashScreen` animada em React logo depois. Por mais que se igualassem, o
- * aparelho abria uma, fechava e abria outra — e a emenda aparecia. A animada
- * foi apagada; o que o sistema já desenha de graça não se desenha de novo.
+ * Esta frase já foi mentira neste arquivo, então vale dizer exatamente o que
+ * ela significa agora. Houve três estados:
+ *
+ *   1. duas aberturas diferentes — esta imagem e uma splash animada em React.
+ *      O aparelho abria uma, fechava e abria outra, e a emenda aparecia;
+ *   2. uma só, esta, parada. Sem emenda e sem vida;
+ *   3. agora: esta imagem é o quadro 0 de `src/components/Splash.tsx`, e a
+ *      animação só anda PARA FRENTE a partir dela.
+ *
+ * "Quadro 0" aqui é medida, não intenção: o gradiente, a aura, os sete arcos,
+ * o raio, o traço e o centro (50% x 46% da altura) são os mesmos dos dois
+ * lados, e a diferença medida entre a imagem e o DOM é de 1,3/255 no claro e
+ * 1,9/255 no escuro — restos de antialiasing de dois rasterizadores. É por
+ * isso que a troca de tela do sistema não aparece mais.
+ *
+ * MEXER AQUI É MEXER LÁ. Qualquer mudança de geometria ou de cor tem de
+ * acontecer nos dois arquivos (e em `.splash`, em styles/app.css, que é onde
+ * as cores do DOM moram). Um lado só desfaz a emenda sem erro nenhum de
+ * build — o defeito aparece no telefone de quem abre o app.
  *
  * O DESENHO
  *
- * Só a marca. Sem cartões de mentira, sem partículas, sem texto. Três razões:
+ * Só a marca. Sem cartões de mentira, sem partículas, sem texto:
  *
  * 1. Uma splash fica meio segundo no ar. O que não for reconhecível nesse
  *    tempo é ruído, e quatro cartõezinhos falsos eram ruído.
  * 2. O anel é a marca — o mesmo do ícone na tela inicial e do cabeçalho do
  *    app. Antes a splash trazia o ícone ANTIGO (o calendário, `weekly-512`),
  *    enquanto a tela inicial já mostrava o anel: abrir o app trocava de marca.
- * 3. Sem texto, some o único problema que eu não sabia resolver: o `sharp`
- *    rasteriza com as fontes do sistema, e DM Sans não existe na máquina de
- *    build. "Weekly" saía numa sem-serifa qualquer. Palavra errada é pior que
- *    palavra nenhuma.
+ * 3. SEM TEXTO, e isto virou uma vantagem de projeto. O `sharp` rasteriza com
+ *    as fontes do sistema, e Space Grotesk não existe na máquina de build:
+ *    "Weekly" sairia numa sem-serifa qualquer. Na webview a fonte existe —
+ *    então o nome é justamente o que a animação ACRESCENTA. Ele nunca esteve
+ *    no PNG, e por isso pode aparecer sem contrariar a regra de só somar.
  *
- * A objeção que o comentário antigo fazia, e que continua de pé: anel sozinho
- * em fundo liso pode ler como SPINNER, e spinner parado passa sensação de
- * travado. Vale menos aqui do que valia antes — este anel tem quatro arcos
- * cheios, um coral e dois apagados, que é um medidor de semana e não um
- * carregador; e ele fica no ar menos de um segundo, sem nenhuma outra tela de
- * abertura depois para comparar. Se um dia incomodar, o caminho é dar peso à
- * marca (aura mais forte, anel maior), não voltar a encher a tela.
+ * A objeção do comentário mais antigo, anel sozinho podendo ler como SPINNER,
+ * deixou de valer por outro motivo: ele não fica parado. O rastro dá uma volta
+ * desacelerando e sai — e um laço infinito em velocidade constante, que é o
+ * que define um spinner, é exatamente o que ele não faz.
  *
  * Claro e escuro são desenhos DIFERENTES, não o mesmo mais claro: o iOS
  * escolhe pelo `prefers-color-scheme`, e a paleta já previa isso
- * (`lightFull`/`lightEmpty` contra `darkFull`/`darkEmpty`).
+ * (`lightFull`/`lightEmpty` contra `darkFull`/`darkEmpty`). Pelo mesmo motivo
+ * a splash do DOM segue `prefers-color-scheme` e NÃO o tema salvo do app.
  *
  * Tudo em px de CSS vezes o `dpr`, para a marca ter o mesmo tamanho físico em
  * qualquer aparelho.

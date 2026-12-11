@@ -479,23 +479,256 @@
   font-weight: 500;
 }
 
-/* ─── splash do app (a animação do anel) — §3.5 ──────────────────────────── */
+/* ─── a splash — §3.5 ─────────────────────────────────────────────────────────
+
+   ESTES VALORES SÃO O PNG DO iOS. Não são "parecidos com": o quadro 0 desta
+   tela tem de ser a imagem que o sistema acabou de mostrar, ou a troca de tela
+   aparece — foi o defeito que custou três tentativas. Quem gera o PNG é
+   scripts/gen-assets.mjs; mexer num lado sem o outro desfaz a emenda.
+
+   O ÂNGULO DO GRADIENTE. No SVG o vetor é (0,0) → (0.35w, h), que em CSS dá
+   170,8deg para QUALQUER iPhone de 19,5:9 — de 390x844 a 440x956, medido. E as
+   paradas saem de 0 / 55 / 100% do vetor para 0 / 52,5 / 95,5% da linha do CSS,
+   porque a linha do CSS cobre a projeção inteira da caixa e o vetor do SVG
+   para antes, no canto. Num iPad daria 165,3deg: a diferença entre dois tons
+   de branco a 5deg não se vê, e o alvo é o telefone.
+
+   O TEMA VEM DE prefers-color-scheme, nunca de data-theme — a razão está em
+   components/Splash.tsx, e ela não é óbvia.                                   */
 
 .splash {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 10000;          /* acima da barra de atualização (9999) */
+  overflow: hidden;
+  background: linear-gradient(170.8deg, #FFFFFF 0%, #F7F5FE 52.5%, #EDE8FD 95.5%);
+  transition: opacity 400ms var(--ease-inout);
+}
+
+/* Enquanto está no ar, engole o toque: por baixo há uma interface que a pessoa
+   não está vendo, e tocar nela às cegas é pior do que esperar 800ms. */
+.splash.is-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A caixa é o anel, e só: o nome fica absoluto abaixo dela, então a origem do
+   crescimento da saída é o centro do anel — o mesmo 46vh do PNG. */
+.splash__lockup {
+  position: absolute;
+  left: 50%;
+  top: 46vh;
+  width: 174.7059px;
+  height: 174.7059px;
+  margin: -87.3529px 0 0 -87.3529px;
+  transition: transform 400ms var(--ease-out);
+}
+
+.splash.is-out .splash__lockup {
+  transform: translateY(-6px) scale(1.045);
+}
+
+.splash__aura,
+.splash__brilho {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+}
+
+/* raio 204,6px = 66 × 3,1, o mesmo circle do PNG; closest-side numa caixa
+   quadrada põe a parada de 100% exatamente na borda, como o radialGradient */
+.splash__aura {
+  width: 409.2px;
+  height: 409.2px;
+  margin: -204.6px 0 0 -204.6px;
+  background: radial-gradient(circle closest-side,
+    rgba(91, 70, 229, .13) 0%, rgba(91, 70, 229, .0416) 55%, rgba(91, 70, 229, 0) 100%);
+  animation: splash-aura 900ms var(--ease-out) 60ms both;
+}
+
+/* Este não existe no PNG, e por isso NASCE EM ZERO: somar é movimento para
+   frente, clarear a aura do PNG não seria (ela já está em opacidade 1). */
+.splash__brilho {
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  opacity: 0;
+  background: radial-gradient(circle closest-side,
+    rgba(91, 70, 229, .17) 0%, rgba(91, 70, 229, .06) 52%, rgba(91, 70, 229, 0) 100%);
+  animation: splash-brilho 900ms var(--ease-out) 60ms both;
+}
+
+.splash__anel,
+.splash__rastro {
+  position: absolute;
+  inset: 0;
+}
+
+/* Um empurrão lento de 3,5%: não se percebe como mudança, se percebe como a
+   tela estar viva. */
+.splash__anel {
+  animation: splash-anel 1220ms var(--ease-out) both;
+}
+
+.splash__anel .cheio { stroke: #5B46E5; }
+.splash__anel .vazio { stroke: #BFB4EE; }   /* um tom abaixo de lightEmpty: ver o gerador */
+.splash__anel .coral { stroke: #E35B3C; }
+
+/* UMA volta, desacelerando — não um laço em velocidade constante, que é o que
+   faz um anel parecer spinner. */
+.splash__rastro {
+  animation: splash-gira 640ms var(--ease-out) 60ms both;
+}
+
+/* A opacidade vai no SVG de dentro, e não em mais paradas do mesmo @keyframes:
+   quadro intermediário parte a curva de aceleração em dois trechos, e o giro
+   deixaria de desacelerar no fim. */
+.splash__rastro svg {
+  animation: splash-rastro 640ms linear 60ms both;
+}
+
+.splash__rastro .halo {
+  stroke: rgba(91, 70, 229, .22);
+  stroke-width: 40.57;
+}
+
+.splash__rastro .nucleo {
+  stroke: #7C6BFF;
+  stroke-width: 21.35;
+}
+
+.splash__texto {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 20rem;
+  margin: 34px 0 0 -10rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--sp-6);
-  background: var(--bg);
-  animation: splash-out 300ms var(--ease-inout) 760ms both;
+  gap: 10px;
+  text-align: center;
 }
 
-@keyframes splash-out {
-  to { opacity: 0; visibility: hidden; }
+.splash__nome {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  color: #15161C;
+  opacity: 0;
+}
+
+.splash__tag {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: .6875rem;
+  line-height: 1.2;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #646878;
+  opacity: 0;
+}
+
+/* A Space Grotesk não chegou antes do nome abrir: ele FICA na fonte de sistema.
+   Deixar o swap acontecer trocava o glifo no meio da entrada — medido, e feio. */
+.splash--sem-fonte .splash__nome { font-family: ui-sans-serif, system-ui, sans-serif; }
+
+.splash__nome.is-in { animation: splash-sobe 440ms var(--ease-out) both; }
+.splash__tag.is-in  { animation: splash-sobe 440ms var(--ease-out) 90ms both; }
+
+@keyframes splash-aura {
+  from { transform: scale(1); }
+  to   { transform: scale(1.14); }
+}
+
+@keyframes splash-brilho {
+  from { opacity: 0; transform: scale(.82); }
+  to   { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes splash-anel {
+  from { transform: scale(1); }
+  to   { transform: scale(1.035); }
+}
+
+@keyframes splash-gira {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes splash-rastro {
+  0%   { opacity: 0; }
+  14%  { opacity: .95; }
+  74%  { opacity: .95; }
+  100% { opacity: 0; }
+}
+
+@keyframes splash-sobe {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* O escuro é outro DESENHO, não o claro mais escuro — a paleta já previa
+   (darkFull/darkEmpty contra lightFull/lightEmpty). */
+@media (prefers-color-scheme: dark) {
+  .splash {
+    background: linear-gradient(170.8deg, #0A0813 0%, #141026 52.5%, #1D1733 95.5%);
+  }
+
+  .splash__aura {
+    background: radial-gradient(circle closest-side,
+      rgba(139, 121, 255, .26) 0%, rgba(139, 121, 255, .0832) 55%, rgba(139, 121, 255, 0) 100%);
+  }
+
+  .splash__brilho {
+    background: radial-gradient(circle closest-side,
+      rgba(139, 121, 255, .3) 0%, rgba(139, 121, 255, .1) 52%, rgba(139, 121, 255, 0) 100%);
+  }
+
+  .splash__anel .cheio { stroke: #8B79FF; }
+  .splash__anel .vazio { stroke: #3A3752; }
+  .splash__anel .coral { stroke: #FF8468; }
+
+  .splash__rastro .halo   { stroke: rgba(139, 121, 255, .26); }
+  .splash__rastro .nucleo { stroke: #C7BCFF; }
+
+  .splash__nome { color: #E9E7F2; }
+  .splash__tag  { color: #8B88A2; }
+}
+
+/* Movimento reduzido: o mesmo desenho, sem deslocamento e mais curto. O rastro
+   nem é montado (ver Splash.tsx); o brilho fica em zero, que é o quadro 0. */
+@media (prefers-reduced-motion: reduce) {
+  .splash__aura,
+  .splash__brilho,
+  .splash__anel {
+    animation: none;
+  }
+
+  .splash.is-out .splash__lockup { transform: none; }
+
+  /* Os `!important` são contra o corte global de base.css, que zera TODA
+     duração em 1ms. Para o resto do app isso está certo; aqui não: a splash
+     sairia num corte seco, e a preferência é contra DESLOCAMENTO, não contra
+     fundido — o mesmo raciocínio da entrada de tela. Sem isto, quem liga
+     Reduzir Movimento vê a marca PISCAR para o app. */
+  .splash { transition-duration: 300ms !important; }
+
+  .splash__nome.is-in,
+  .splash__tag.is-in {
+    animation: splash-aparece 260ms var(--ease-inout) both;
+    animation-duration: 260ms !important;
+  }
+
+  .splash__tag.is-in { animation-delay: 60ms; }
+}
+
+@keyframes splash-aparece {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 /* ─── atalhos de teclado (painel do PC) — §9.1 ───────────────────────────── */
