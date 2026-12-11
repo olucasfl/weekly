@@ -291,7 +291,7 @@ O que anda para frente:
 |---|---|
 | **rastro** | um arco claro dá UMA volta no anel, desacelerando, e se apaga |
 | **brilho** | um halo mais apertado NASCE EM ZERO atrás da marca — somar é permitido; clarear a aura do PNG não seria, ela já está em opacidade 1 |
-| **nome** | "Weekly" e a linha de baixo sobem e aparecem |
+| **nome** | "Weekly" sobe e aparece. **Só o nome** — meio segundo no ar não é tempo de ler uma segunda linha, e uma descrição embaixo puxava o conjunto para baixo do centro ótico que o 46vh existe para acertar |
 | **saída** | o conjunto cresce 4,5% e o fundo se apaga, abrindo para o app, que já está montado e carregado por baixo |
 
 Spinner é laço infinito em velocidade constante; o rastro dá uma volta e sai.

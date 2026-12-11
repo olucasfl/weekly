@@ -34,9 +34,11 @@
  *   brilho    um halo mais apertado nasce em zero atrás da marca. Aparecer é
  *             somar, então é permitido; a aura do PNG não pode CLAREAR (já está
  *             em opacidade 1 no quadro 0), só crescer — e cresce.
- *   nome      "Weekly" e a linha de baixo sobem e aparecem. Nunca estiveram no
- *             PNG, e nem podiam: o `sharp` rasteriza com as fontes do sistema e
- *             Space Grotesk não existe na máquina de build. Na webview existe.
+ *   nome      "Weekly" sobe e aparece. Nunca esteve no PNG, e nem podia: o
+ *             `sharp` rasteriza com as fontes do sistema e Space Grotesk não
+ *             existe na máquina de build. Na webview existe. Só o nome: uma
+ *             linha de descrição embaixo é leitura que ninguém faz em meio
+ *             segundo, e empurrava a marca para cima do centro ótico.
  *   saída     o conjunto cresce 4% e o fundo se apaga, abrindo para o app, que
  *             já está montado e carregado por baixo.
  *
@@ -204,12 +206,7 @@ export function Splash({ aoSair }: { aoSair: () => void }) {
           </div>
         )}
 
-        <div className="splash__texto">
-          <div className={nome ? 'splash__nome is-in' : 'splash__nome'}>Weekly</div>
-          <div className={nome ? 'splash__tag is-in' : 'splash__tag'}>
-            rotinas · metas · progresso
-          </div>
-        </div>
+        <div className={nome ? 'splash__nome is-in' : 'splash__nome'}>Weekly</div>
       </div>
     </div>
   );

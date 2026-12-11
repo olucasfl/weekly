@@ -598,20 +598,16 @@
   stroke-width: 21.35;
 }
 
-.splash__texto {
+/* Abaixo do anel, e só ele: nada de linha de descrição. Meio segundo no ar
+   não é tempo de ler uma segunda linha, e ela puxava o conjunto para baixo
+   do centro ótico que o 46vh existe para acertar. */
+.splash__nome {
   position: absolute;
   top: 100%;
   left: 50%;
   width: 20rem;
   margin: 34px 0 0 -10rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
   text-align: center;
-}
-
-.splash__nome {
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 1.75rem;
@@ -621,23 +617,11 @@
   opacity: 0;
 }
 
-.splash__tag {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: .6875rem;
-  line-height: 1.2;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: #646878;
-  opacity: 0;
-}
-
 /* A Space Grotesk não chegou antes do nome abrir: ele FICA na fonte de sistema.
    Deixar o swap acontecer trocava o glifo no meio da entrada — medido, e feio. */
 .splash--sem-fonte .splash__nome { font-family: ui-sans-serif, system-ui, sans-serif; }
 
 .splash__nome.is-in { animation: splash-sobe 440ms var(--ease-out) both; }
-.splash__tag.is-in  { animation: splash-sobe 440ms var(--ease-out) 90ms both; }
 
 @keyframes splash-aura {
   from { transform: scale(1); }
@@ -696,7 +680,6 @@
   .splash__rastro .nucleo { stroke: #C7BCFF; }
 
   .splash__nome { color: #E9E7F2; }
-  .splash__tag  { color: #8B88A2; }
 }
 
 /* Movimento reduzido: o mesmo desenho, sem deslocamento e mais curto. O rastro
@@ -717,13 +700,10 @@
      Reduzir Movimento vê a marca PISCAR para o app. */
   .splash { transition-duration: 300ms !important; }
 
-  .splash__nome.is-in,
-  .splash__tag.is-in {
+  .splash__nome.is-in {
     animation: splash-aparece 260ms var(--ease-inout) both;
     animation-duration: 260ms !important;
   }
-
-  .splash__tag.is-in { animation-delay: 60ms; }
 }
 
 @keyframes splash-aparece {
