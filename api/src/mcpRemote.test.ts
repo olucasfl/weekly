@@ -116,8 +116,8 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
   return body;
 }
 
-describe('/mcp — as seis tools', () => {
-  it('anuncia exatamente as seis, com os mesmos nomes do servidor local', async () => {
+describe('/mcp — as sete tools', () => {
+  it('anuncia exatamente as sete, com os mesmos nomes do servidor local', async () => {
     const app = await buildApp();
     const res = await app.inject({
       method: 'POST', url: '/mcp', headers: BOM,
@@ -128,7 +128,7 @@ describe('/mcp — as seis tools', () => {
       : res.json();
     const nomes = (body.result.tools as { name: string }[]).map((t) => t.name).sort();
     expect(nomes).toEqual([
-      'weekly_create_item', 'weekly_get_week', 'weekly_list_categories',
+      'weekly_create_item', 'weekly_delete_item', 'weekly_get_week', 'weekly_list_categories',
       'weekly_list_items', 'weekly_mark', 'weekly_update_item',
     ]);
     await app.close();
@@ -193,6 +193,12 @@ describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
   it('editar também é recusado', async () => {
     ESCOPO.atual = 'read';
     const body = await callTool('weekly_update_item', { id: 'x', patch: { title: 'novo' } });
+    expect(body.result.content[0].text).toMatch(/só de leitura/i);
+  });
+
+  it('apagar também é recusado', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_delete_item', { id: 'x' });
     expect(body.result.content[0].text).toMatch(/só de leitura/i);
   });
 

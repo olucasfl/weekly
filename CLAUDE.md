@@ -24,7 +24,7 @@ lembrete no celular por push.
 | `api/` | Fastify + Prisma + Postgres | Render/Railway/Fly | [api/CLAUDE.md](api/CLAUDE.md) |
 | `web/` | React + Vite, PWA | Vercel | [web/CLAUDE.md](web/CLAUDE.md) |
 | `shared/` | não publicado; importado via alias `@shared/*`. **Hoje só o `api/` de fato importa** (`recurrence.ts` e `dates.ts`). O alias existe no `tsconfig.json` do `web/`, mas nenhuma tela o usa | — (§4) |
-| `mcp/` | servidor MCP local (stdio, 6 tools) — roda na máquina do usuário, fala com a API por HTTP | não é deployado | [mcp/README.md](mcp/README.md) |
+| `mcp/` | servidor MCP local (stdio, 7 tools) — roda na máquina do usuário, fala com a API por HTTP | não é deployado | [mcp/README.md](mcp/README.md) |
 | `widgets/` | script Scriptable (iOS) e guia KWGT (Android) para widget de tela inicial | **fora do build** | [widgets/README.md](widgets/README.md) |
 
 Sem Docker, sem Turborepo/Nx, sem npm workspaces. Rodar local a partir da raiz:

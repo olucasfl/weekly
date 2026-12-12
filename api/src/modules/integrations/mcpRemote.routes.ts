@@ -30,7 +30,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
-import { createTask, listTasks, updateTask } from '../tasks/tasks.service.js';
+import { createTask, deleteTask, listTasks, updateTask } from '../tasks/tasks.service.js';
 import { listCategories } from '../categories/categories.service.js';
 import { markCompletion, skipOccurrence } from '../completions/completions.service.js';
 import { todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
@@ -197,6 +197,22 @@ function buildServer(userId: string, canWrite: boolean) {
       if (!canWrite) return RECUSA;
       if (skipped !== undefined) return asText(await skipOccurrence(userId, taskId, date, skipped));
       return asText(await markCompletion(userId, taskId, date, done ?? false));
+    },
+  );
+
+  /* ─── 7. apagar ──────────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_delete_item',
+    'Apaga um item. Por padrão (scope "forward") é um soft delete: o item some da semana a partir de hoje (ou da data dada) e o histórico anterior fica. Com scope "one", só a ocorrência de UM dia é removida (vira pulada). Não existe apagar de vez por aqui — o que se quer desfazer pode ser recuperado.',
+    {
+      id: z.string(),
+      scope: z.enum(['one', 'forward']).optional().describe('"forward" (padrão): deste dia em diante. "one": só o dia de `date`.'),
+      date: z.string().optional().describe('YYYY-MM-DD. Obrigatório em "one"; em "forward", o dia de corte (padrão: hoje).'),
+    },
+    async ({ id, scope, date }) => {
+      if (!canWrite) return RECUSA;
+      return asText(await deleteTask(userId, id, scope ?? 'forward', date));
     },
   );
 

@@ -142,6 +142,23 @@ server.tool(
   ),
 );
 
+/* ─── 7. apagar ───────────────────────────────────────────────────────────── */
+
+server.tool(
+  'weekly_delete_item',
+  'Apaga um item. Por padrão (scope "forward") é um soft delete: o item some da semana a partir de hoje (ou da data dada) e o histórico anterior fica. Com scope "one", só a ocorrência de UM dia é removida (vira pulada). Não existe apagar de vez por aqui.',
+  {
+    id: z.string(),
+    scope: z.enum(['one', 'forward']).optional().describe('"forward" (padrão): deste dia em diante. "one": só o dia de `date`.'),
+    date: z.string().optional().describe('YYYY-MM-DD. Obrigatório em "one"; em "forward", o dia de corte (padrão: hoje).'),
+  },
+  async ({ id, scope, date }) => {
+    const qs = new URLSearchParams({ scope: scope ?? 'forward' });
+    if (date) qs.set('date', date);
+    return asText(await call(`/tasks/${id}?${qs}`, { method: 'DELETE' }));
+  },
+);
+
 /* ─── 6. categorias ───────────────────────────────────────────────────────── */
 
 server.tool(

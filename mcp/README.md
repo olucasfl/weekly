@@ -10,7 +10,7 @@ aparecem no celular no próximo refresh.
 |---|---|
 | Cadastrar, editar, consultar e marcar itens em conversa | Usar pelo **celular** — o app móvel do Claude não roda servidor MCP local |
 | Cadastro em massa ("importa essas 30 rotinas") | Funcionar **sozinho**: não é automação, nem agente que vigia a agenda |
-| Depurar o motor ("por que a quinzenal não caiu nesta semana?") | O que as seis tools não expõem — o resto continua só no app |
+| Depurar o motor ("por que a quinzenal não caiu nesta semana?") | O que as sete tools não expõem — o resto continua só no app |
 | Rodar contra a API publicada **ou** local | Dispensar o app: o dia a dia continua sendo o PWA |
 
 ## Instalar
@@ -48,7 +48,7 @@ npm run build
 Sem `WEEKLY_API_URL`, o servidor fala com `http://localhost:3333` — útil para testar
 contra a API rodando na sua máquina.
 
-## As seis tools
+## As sete tools
 
 | Tool | Para |
 |---|---|
@@ -58,6 +58,7 @@ contra a API rodando na sua máquina.
 | `weekly_update_item` | Editar um item |
 | `weekly_mark` | Marcar feito / não feito / pulado |
 | `weekly_list_categories` | As categorias, com id e cor |
+| `weekly_delete_item` | Apagar (soft delete, "deste dia em diante" ou só um dia). Nunca apaga de vez |
 
 `weekly_get_week` devolve **ocorrências** (os dias em que a regra cai);
 `weekly_list_items` devolve **itens** (a regra em si). A diferença é o que resolve
