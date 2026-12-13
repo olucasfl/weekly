@@ -1,8 +1,19 @@
+/**
+ * Criar ou editar a sessão de estudos — na folha de baixo do app.
+ *
+ * Era um modal próprio com estilo escrito em linha (botões de + e − de 32px com
+ * borda cinza, datas sem rótulo acessível). Agora usa a mesma `Sheet`, `Field`
+ * e `Button` do resto: o botão de salvar fica no rodapé fixo, sempre à vista, e
+ * o resumo "início → término" mostra o que vai acontecer antes de confirmar.
+ */
 import { useState } from 'react';
-import { X, GraduationCap } from 'lucide-react';
+import { GraduationCap, Minus, Plus } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { localISO } from '../../lib/date';
+import { Sheet } from '../../components/Sheet';
+import { Button, Field, IconButton, Input } from '../../components/ui';
+import { fmtDuration } from './format';
 
 type ExistingSession = { startAt: string; totalCycles: number; cycleMinutes: number };
 
@@ -13,16 +24,6 @@ const TEMPLATES = [
 
 function timeHHMM(d: Date) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function stepperButtonStyle(color: string) {
-  return {
-    width: 32, height: 32, borderRadius: 8,
-    border: '1.5px solid var(--border-strong)',
-    background: 'var(--bg-surface-2)', cursor: 'pointer',
-    fontSize: '1.1rem', fontWeight: 700, color,
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-  } as const;
 }
 
 export function SetupModal({ onClose, session = null }: { onClose: () => void; session?: ExistingSession | null }) {
@@ -36,15 +37,11 @@ export function SetupModal({ onClose, session = null }: { onClose: () => void; s
   const [error, setError] = useState('');
 
   const totalMinutes = cycles * cycleMinutes;
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
-  const durationLabel = mins === 0 ? `${hours}h` : `${hours}h${String(mins).padStart(2, '0')}`;
 
   const start = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time)
     ? new Date(`${date}T${time}:00`)
     : null;
   const end = start ? new Date(start.getTime() + totalMinutes * 60_000) : null;
-  const fmtHM = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -58,95 +55,86 @@ export function SetupModal({ onClose, session = null }: { onClose: () => void; s
       qc.invalidateQueries({ queryKey: ['study-timer-session'] });
       onClose();
     },
-    onError: (e) => setError(e instanceof Error ? e.message : `Erro ao ${isEditing ? 'salvar' : 'criar'} sessão`),
+    onError: (e) => setError(e instanceof Error ? e.message : `Não deu para ${isEditing ? 'salvar' : 'criar'} a sessão.`),
   });
 
   return (
-    <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal">
-        <div className="modal-handle" />
-        <div className="modal-header">
-          <span className="modal-title">{isEditing ? 'Editar sessão' : 'Nova sessão de estudos'}</span>
-          <button className="modal-close" onClick={onClose} disabled={saveMutation.isPending}><X size={18} /></button>
+    <Sheet
+      open
+      onClose={onClose}
+      title={isEditing ? 'Editar sessão' : 'Nova sessão'}
+      footer={(
+        <div className="row" style={{ gap: 'var(--sp-3)' }}>
+          <Button variant="ghost" onClick={onClose} disabled={saveMutation.isPending}>Cancelar</Button>
+          <Button variant="primary" className="grow" loading={saveMutation.isPending}
+                  disabled={!start} onClick={() => { setError(''); saveMutation.mutate(); }}>
+            {isEditing ? 'Salvar' : 'Criar sessão'}
+          </Button>
+        </div>
+      )}
+    >
+      <fieldset className="timer-setup" disabled={saveMutation.isPending}>
+        <div>
+          <div className="timer-section-title">Modelos rápidos</div>
+          <div className="timer-templates">
+            {TEMPLATES.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => { setCycles(t.cycles); setTime(t.time); }}
+                className="timer-template-btn"
+              >
+                <GraduationCap size={16} strokeWidth={2} aria-hidden />
+                <span className="timer-template-label">{t.label}</span>
+                <span className="timer-template-hint">{t.hint}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        <fieldset
-          disabled={saveMutation.isPending}
-          style={{ display: 'flex', flexDirection: 'column', gap: 14, border: 'none', padding: 0, margin: 0 }}
-        >
-          <div style={{ minWidth: 0 }}>
-            <label className="label" style={{ marginBottom: 8, display: 'block' }}>Modelos rápidos</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 }}>
-              {TEMPLATES.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => { setCycles(t.cycles); setTime(t.time); }}
-                  className="timer-template-btn"
-                >
-                  <GraduationCap size={15} strokeWidth={2} />
-                  <span className="timer-template-label">{t.label}</span>
-                  <span className="timer-template-hint">{t.hint}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
-            <div className="field" style={{ minWidth: 0 }}>
-              <label className="label">Data</label>
-              <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: '100%', minWidth: 0 }} />
-            </div>
-            <div className="field" style={{ minWidth: 0 }}>
-              <label className="label">Início</label>
-              <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ width: '100%', minWidth: 0 }} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <label className="label" style={{ marginBottom: 0 }}>Ciclos ({cycleMinutes}min cada)</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button onClick={() => setCycles((c) => Math.max(1, c - 1))} style={stepperButtonStyle('var(--text-secondary)')}>–</button>
-              <span style={{ fontWeight: 800, fontSize: '1.3rem', color: 'var(--brand)', minWidth: 28, textAlign: 'center' }}>{cycles}</span>
-              <button onClick={() => setCycles((c) => Math.min(48, c + 1))} style={stepperButtonStyle('var(--brand)')}>+</button>
-            </div>
-          </div>
-
-          {start && end && (
-            <div
-              style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                background: 'var(--bg-surface-2)', borderRadius: 'var(--r-md)', padding: '12px 14px',
-              }}
-            >
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Início</div>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{fmtHM(start)}</div>
-              </div>
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>→</div>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Término</div>
-                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--brand)', fontVariantNumeric: 'tabular-nums' }}>
-                  {fmtHM(end)}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-            {cycles} ciclo{cycles !== 1 ? 's' : ''} · {durationLabel}
-          </div>
-        </fieldset>
-
-        {error && <div className="error-msg" style={{ marginTop: 12 }}>{error}</div>}
-
-        <div className="modal-actions">
-          <button className="btn btn-ghost" onClick={onClose} disabled={saveMutation.isPending}>Cancelar</button>
-          <button className="btn btn-primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? 'Salvando…' : isEditing ? 'Salvar' : 'Criar'}
-          </button>
+        <div className="timer-setup__pair">
+          <Field label="Data">
+            {({ id }) => <Input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}
+          </Field>
+          <Field label="Início">
+            {({ id }) => <Input id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} />}
+          </Field>
         </div>
-      </div>
-    </div>
+
+        <div className="timer-stepper">
+          <div>
+            <div className="timer-stepper__label">Ciclos</div>
+            <div className="timer-stepper__hint">{cycleMinutes} min cada · {fmtDuration(totalMinutes)} no total</div>
+          </div>
+          <div className="timer-stepper__controls">
+            <IconButton label="Menos um ciclo" disabled={cycles <= 1}
+                        onClick={() => setCycles((c) => Math.max(1, c - 1))}>
+              <Minus size={18} />
+            </IconButton>
+            <span className="timer-stepper__value tnum" aria-live="polite">{cycles}</span>
+            <IconButton label="Mais um ciclo" disabled={cycles >= 48}
+                        onClick={() => setCycles((c) => Math.min(48, c + 1))}>
+              <Plus size={18} />
+            </IconButton>
+          </div>
+        </div>
+
+        {start && end && (
+          <div className="timer-summary">
+            <div>
+              <div className="timer-summary__label">Início</div>
+              <div className="timer-summary__value tnum">{timeHHMM(start)}</div>
+            </div>
+            <span className="timer-summary__arrow" aria-hidden>→</span>
+            <div>
+              <div className="timer-summary__label">Término</div>
+              <div className="timer-summary__value timer-summary__value--accent tnum">{timeHHMM(end)}</div>
+            </div>
+          </div>
+        )}
+      </fieldset>
+
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </Sheet>
   );
 }
