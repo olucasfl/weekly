@@ -12,13 +12,13 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, Pause, Pencil, Play, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
-import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
 import {
   Badge, Button, Chip, Empty, IconButton, Input, ListSkeleton, Segmented,
 } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { ItemForm, draftFromItem, emptyDraft } from '../items/ItemForm';
 import { PauseSheet, isPaused } from './PauseSheet';
+import { DeleteConfirm } from './DeleteConfirm';
 import {
   useCategories, useDeleteCategory, useDeleteItem, useItems, useSaveCategory,
 } from '../../lib/hooks';
@@ -153,12 +153,13 @@ export function AgendaScreen() {
             </article>
   );
 
-  function onPickScope(scope: Scope) {
+  function confirmarApagar() {
     const item = delFor;
     if (!item) return;
-    setDelFor(null);
-    del.mutate({ id: item.id, scope, date: todayISO() }, {
-      onSuccess: () => toast.show(`“${item.title}” foi apagada.`),
+    // A Agenda lista ITENS, não dias: apagar aqui é sempre a coisa inteira. Quem
+    // quer tirar um dia só tira na Semana, onde a ocorrência existe.
+    del.mutate({ id: item.id, scope: 'all', date: todayISO() }, {
+      onSuccess: () => { setDelFor(null); toast.show(`“${item.title}” foi apagada.`); },
     });
   }
 
@@ -282,17 +283,11 @@ export function AgendaScreen() {
       )}
 
       {delFor && (
-        <ScopeDialog
-          open
-          action="delete"
-          date={todayISO()}
-          title={delFor.title}
-          /* Aqui a lista é de ITENS, não de dias: "só terça" não quer dizer nada
-             partindo daqui. Sempre a coisa inteira — quem quer tirar um dia tira na
-             Semana, onde a ocorrência existe. */
-          single
-          onClose={() => setDelFor(null)}
-          onPick={onPickScope}
+        <DeleteConfirm
+          item={delFor}
+          loading={del.isPending}
+          onCancel={() => setDelFor(null)}
+          onConfirm={confirmarApagar}
         />
       )}
 
