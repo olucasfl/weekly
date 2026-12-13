@@ -202,6 +202,35 @@ describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
     expect(body.result.content[0].text).toMatch(/só de leitura/i);
   });
 
+  // A conferência do patch roda antes de qualquer Prisma: dá para testar sem banco.
+  it('editar recusa data malformada em pausedUntil, sem gravar', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { pausedUntil: 'março' } });
+    expect(JSON.stringify(body)).toMatch(/YYYY-MM-DD/);
+  });
+
+  it('editar recusa campo desconhecido em vez de ignorar', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { deletedAt: '2026-12-13' } });
+    expect(JSON.stringify(body)).toMatch(/deletedAt/);
+  });
+
+  it('a descrição de editar cita pausedUntil', async () => {
+    ESCOPO.atual = 'readwrite';
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    const editar = (body.result.tools as { name: string; description: string }[])
+      .find((t) => t.name === 'weekly_update_item')!;
+    expect(editar.description).toMatch(/pausedUntil/);
+    await app.close();
+  });
+
   it('a tool continua no catálogo mesmo sem permissão, para o Claude saber explicar', async () => {
     ESCOPO.atual = 'read';
     const app = await buildApp();

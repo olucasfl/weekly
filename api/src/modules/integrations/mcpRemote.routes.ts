@@ -28,6 +28,7 @@ import type { FastifyInstance } from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
+import { isoDate } from '../../lib/routes.js';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
 import { createTask, deleteTask, listTasks, updateTask } from '../tasks/tasks.service.js';
@@ -51,6 +52,45 @@ function asText(value: unknown) {
 const RECUSA = asText({
   erro: 'Este acesso é só de leitura. Para criar ou alterar, mude a integração para "Ler e escrever" na tela de Integrações do Weekly.',
 });
+
+/**
+ * O que `weekly_update_item` aceita no patch.
+ *
+ * Antes era `z.record(z.unknown())`: qualquer coisa entrava, uma data malformada
+ * em `pausedUntil` era gravada, e um campo que o `updateTask` não lê (como
+ * `deletedAt`) era ignorado em silêncio — o modelo achava que tinha funcionado.
+ * Agora o formato é conferido (as mesmas regras de `PATCH /tasks/:id`) e campo
+ * desconhecido volta como erro, que o modelo lê e corrige.
+ */
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const hhmm = z.string().regex(HH_MM, 'Hora deve ser HH:MM');
+const PATCH_ITEM = z
+  .object({
+    title: z.string().min(1),
+    type: z.enum(['RECURRING', 'SCHEDULED']),
+    weekdays: z.array(z.number().int().min(0).max(6)),
+    date: isoDate.nullable(),
+    endDate: isoDate.nullable(),
+    startTime: hhmm,
+    endTime: z.union([hhmm, z.literal('')]).nullable(),
+    reminder: z.boolean(),
+    reminderMin: z.number().int(),
+    categoryId: z.string().nullable(),
+    active: z.boolean(),
+    notes: z.string().nullable(),
+    recurrenceType: z.enum(['weekly', 'biweekly', 'monthly_date', 'monthly_weekday', 'yearly']),
+    biweeklyAnchor: isoDate.nullable(),
+    monthlyDay: z.number().int().min(1).max(31).nullable(),
+    monthlyWeekday: z.number().int().min(0).max(6).nullable(),
+    monthlyWeek: z.number().int().nullable(),
+    yearlyMonth: z.number().int().min(1).max(12).nullable(),
+    important: z.boolean(),
+    countdownDays: z.number().int().min(0).max(365).nullable(),
+    pausedUntil: isoDate.nullable(),
+    steps: z.array(z.object({ id: z.string().optional(), title: z.string().min(1) })),
+  })
+  .partial()
+  .strict();
 
 /** O token vem no cabeçalho; devolve o dono e o escopo, ou null. */
 async function userFromHeader(header: string | undefined) {
@@ -170,10 +210,13 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_update_item',
-    'Edita um item que já existe. Manda só os campos que mudam, com os mesmos nomes de weekly_create_item.',
+    'Edita um item que já existe. Manda só os campos que mudam, com os mesmos nomes de weekly_create_item. '
+    + 'Também aceita: active (false esconde o item), pausedUntil (YYYY-MM-DD: as ocorrências de hoje até essa data somem e voltam sozinhas no dia seguinte, o passado fica; null retoma na hora), '
+    + 'categoryId (id de weekly_list_categories, ou null para tirar), reminder, reminderMin, countdownDays e steps. '
+    + 'Campo que não está nessa lista é recusado com erro — não é ignorado. Para apagar, use weekly_delete_item.',
     {
       id: z.string(),
-      patch: z.record(z.unknown()),
+      patch: PATCH_ITEM,
     },
     async ({ id, patch }) => {
       if (!canWrite) return RECUSA;
