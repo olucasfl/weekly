@@ -246,3 +246,39 @@ describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
     await app.close();
   });
 });
+
+describe('/mcp — as portas estreitas, agora que qualquer pessoa pode ligar', () => {
+  it('weekly_get_week recusa faixa de mais de 400 dias, sem ir ao banco', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_get_week', { weekStart: '2026-01-01', to: '9999-12-31' });
+    expect(body.result.content[0].text).toMatch(/400 dias/);
+  });
+
+  it('weekly_get_week recusa data que não é data', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_get_week', { weekStart: 'amanhã' });
+    expect(body.result.content[0].text).toMatch(/YYYY-MM-DD/);
+  });
+
+  it('criar recusa o que o app recusa: mensal sem dia do mês', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_create_item', {
+      title: 'Academia', type: 'RECURRING', startTime: '07:00', recurrenceType: 'monthly_date',
+    });
+    expect(body.result.content[0].text).toMatch(/dia do mês/);
+  });
+
+  it('criar recusa título gigante', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_create_item', {
+      title: 'x'.repeat(201), type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20',
+    });
+    expect(body.result.content[0].text).toMatch(/Título muito longo/);
+  });
+
+  it('editar recusa horário malformado', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { startTime: '7h' } });
+    expect(JSON.stringify(body)).toMatch(/HH:MM/);
+  });
+});

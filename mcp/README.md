@@ -13,7 +13,15 @@ aparecem no celular no próximo refresh.
 | Depurar o motor ("por que a quinzenal não caiu nesta semana?") | O que as sete tools não expõem — o resto continua só no app |
 | Rodar contra a API publicada **ou** local | Dispensar o app: o dia a dia continua sendo o PWA |
 
-## Instalar
+## Sem instalar nada: o servidor remoto
+
+A própria API já é um servidor MCP, em `POST <endereço da API>/mcp`. Qualquer IA que aceite
+servidor MCP remoto com cabeçalho fixo se conecta com **o endereço** e **o cabeçalho
+`Authorization: Bearer <token>`** — ambos aparecem em **Perfil → Integrações → Conectar uma IA
+(MCP)**. Funciona no celular, e é o caminho para quem não quer rodar nada local. As sete tools
+são as mesmas deste pacote. O que o token alcança está em [`api/CLAUDE.md`](../api/CLAUDE.md) §6.2.
+
+## Instalar (servidor local, stdio)
 
 ```bash
 cd mcp
@@ -23,7 +31,7 @@ npm run build
 
 ## Ligar
 
-1. No Weekly, **Perfil → Integrações → Conversar com o Claude**, ligue e escolha o
+1. No Weekly, **Perfil → Integrações → Conectar uma IA (MCP)**, ligue e escolha o
    escopo (**só ler** ou **ler e escrever**).
 2. Copie o token **na hora** — ele não é mostrado de novo.
 3. No `claude_desktop_config.json`:

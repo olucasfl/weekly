@@ -402,26 +402,30 @@ function McpBlock({ integration, onChange }: BlockProps) {
   // O token do MCP aparece UMA vez, no instante em que a resposta de ligar chega.
   // Depois disso o servidor não o devolve mais — é isso que o torna um segredo.
   const [shown, setShown] = useState<string | null>(null);
+  const token = shown ?? integration.token;
+  // O endereço do servidor MCP é o da própria API: `/mcp` na mesma origem.
+  const serverUrl = `${(import.meta.env.VITE_API_URL ?? 'http://localhost:3333').replace(/\/+$/, '')}/mcp`;
 
   return (
     <Opener
       icon={<Terminal size={18} />}
-      title="Conversar com o Claude"
-      summary="Cadastrar e consultar conversando, pelo app do Claude"
+      title="Conectar uma IA (MCP)"
+      summary="Cadastrar e consultar conversando, na IA que você preferir"
       enabled={integration.enabled}
     >
       <p className="integration__text">
-        Dá acesso ao Weekly de dentro do app do Claude — no celular, no computador ou no
-        navegador. Serve principalmente para <strong>cadastrar vários de uma vez</strong>:
-        você cola a grade inteira e ele cria item por item, perguntando o que faltar.
+        MCP é o jeito de ligar o Weekly a uma IA — Claude, Muse e outras que aceitem
+        servidor MCP remoto. Serve principalmente para <strong>cadastrar vários de uma
+        vez</strong>: você cola a grade inteira e ela cria item por item, perguntando o que
+        faltar. Também responde "o que tenho hoje?".
       </p>
       <p className="integration__text">
-        Usa a <strong>sua assinatura do Claude</strong>, sem custo à parte. E não faz nada
-        sozinho: só responde enquanto você conversa.
+        Cada pessoa gera o <strong>seu próprio</strong> acesso, e ele só alcança a sua
+        agenda. A IA não faz nada sozinha: só age enquanto você conversa com ela.
       </p>
 
       <SwitchRow
-        label="Ligar o acesso do Claude"
+        label="Ligar o acesso por MCP"
         on={integration.enabled}
         onChange={(next) => {
           setShown(null);
@@ -429,7 +433,7 @@ function McpBlock({ integration, onChange }: BlockProps) {
         }}
       >
         <div className="integration__body">
-          <Labelled label="O que o Claude pode fazer">
+          <Labelled label="O que a IA pode fazer">
             <Segmented
               ariaLabel="Escopo"
               value={o.access as 'read' | 'readwrite'}
@@ -440,21 +444,28 @@ function McpBlock({ integration, onChange }: BlockProps) {
               ]}
             />
           </Labelled>
+          <p className="integration__text">
+            {o.access === 'readwrite'
+              ? 'Ela pode criar, editar, marcar como feito e apagar itens. O apagar é sempre "deste dia em diante" ou um dia só — nunca de vez.'
+              : 'Ela só consulta. É o mais seguro: comece por aqui e mude se precisar cadastrar.'}
+          </p>
 
-          {(shown ?? integration.token) ? (
+          <CopyField label="Endereço do servidor MCP" value={serverUrl} />
+
+          {token ? (
             <>
-              <CopyField label="Token de serviço" value={(shown ?? integration.token)!} />
+              <CopyField label="Cabeçalho Authorization" value={`Bearer ${token}`} />
               <p className="integration__warn">
                 <AlertTriangle size={15} aria-hidden />
                 <span>
-                  <strong>Copie agora.</strong> Este token não é mostrado de novo. Se
+                  <strong>Copie agora.</strong> Este acesso não é mostrado de novo. Se
                   perder, gere outro — o anterior para de funcionar.
                 </span>
               </p>
             </>
           ) : (
             <p className="integration__text">
-              O token já foi criado e não é mostrado de novo. Perdeu?{' '}
+              O acesso já foi criado e não é mostrado de novo. Perdeu?{' '}
               <button
                 type="button"
                 className="link-btn"
@@ -466,7 +477,20 @@ function McpBlock({ integration, onChange }: BlockProps) {
           )}
 
           <p className="integration__text">
-            Como configurar está em <code>mcp/README.md</code>.
+            <strong>Como conectar:</strong> na IA, adicione um servidor MCP remoto com o
+            endereço acima e um cabeçalho <code>Authorization</code> com o valor mostrado
+            (<code>Bearer</code> e o código). Cada IA chama isso de um jeito
+            — procure por "conector" ou "servidor MCP".
+          </p>
+
+          <p className="integration__warn">
+            <AlertTriangle size={15} aria-hidden />
+            <span>
+              <strong>Esse código é uma senha da sua agenda.</strong> Quem o tiver lê (e,
+              em "Ler e escrever", altera) tudo que está nela, e a IA em que você o
+              colar passa a ver o que você pedir a ela. Use só em IA em que você
+              confia. Se vazar, gere um novo ou desligue: o antigo morre na hora.
+            </span>
           </p>
         </div>
       </SwitchRow>

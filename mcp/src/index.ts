@@ -25,7 +25,7 @@ if (!TOKEN) {
   // quebra o handshake com uma mensagem que ninguém consegue interpretar.
   process.stderr.write(
     'weekly-mcp: falta WEEKLY_TOKEN.\n' +
-    'Gere um em Perfil → Integrações → Conversar com o Claude.\n',
+    'Gere um em Perfil → Integrações → Conectar uma IA (MCP).\n',
   );
   process.exit(1);
 }

@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **201 testes** (ver §8) |
+| `npm test` | vitest — **231 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 201 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 231 testes.
 
 ## 2. Estrutura
 
@@ -131,7 +131,27 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
 | Feriados | Offline, sem chave. Nacionais e estaduais vêm da `date-holidays`; os **municipais** de uma tabela derivada (§6.1). Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`ibge`** | `integrations/holidays.service.ts` |
 | Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
-| MCP | Token de serviço + servidor local em `../mcp/` (stdio, 7 tools) | `../mcp/README.md` |
+| MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (7 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
+
+### 6.2 MCP aberto a todos: o que o token alcança
+
+Qualquer usuário liga o MCP e gera o próprio token; ele só alcança a agenda **dele**. Como o token
+passa por mãos de terceiros (IAs, conectores), a regra é: **o token abre a agenda, nunca a conta.**
+
+| Defesa | Onde | Por quê |
+|---|---|---|
+| Token em hash (SHA-256) no banco; em claro só na resposta que o cria | `integrations.service.ts` (`hashToken`) | uma cópia do banco não pode virar chave de escrita. Token antigo em claro entra uma vez e é regravado como hash; **um hash apresentado como token nunca entra** |
+| Escopo padrão `read`; escrever é escolha explícita | `DEFAULTS.mcp` | o seguro é o padrão |
+| Só alcança `/week`, `/tasks`, `/completions`, `/categories` (e `/mcp`) | hook em `app.ts` (`SERVICE_PATHS`) | sem isto, um token de escrita vazado apagava a conta e religava integrações. Lista de **permitidos**: rota nova nasce fechada |
+| Não apaga de vez nem em lote (`scope=all`, `/tasks/scheduled/past`) | hook em `app.ts` | o que o MCP apaga é sempre recuperável |
+| Mesmas validações do app (data, hora, tamanho, coerência da recorrência) | `mcpRemote.routes.ts` | o MCP aceitava o que o app recusa |
+| Faixa de `weekly_get_week` com teto de 400 dias | `mcpRemote.routes.ts` | sem teto, um `to` no ano 9999 fazia o motor expandir milhões de dias e derrubava a API para todos |
+| 120 chamadas/min **por token**; 30 tokens errados/min **por IP** | `mcpRemote.routes.ts` | o primeiro freia laço de IA ou token vazado; o segundo protege o Postgres de quem erra de propósito |
+
+**O que continua em aberto, de propósito:** não há cota de itens por usuário; `request.ip` atrás de
+proxy (Render) pode ser o IP do proxy, e aí o limite por IP vira global — ver `trustProxy` antes de
+confiar nele; o token de `ics`/`widget` viaja na URL e acaba em log de servidor (é assim por
+natureza do calendário). Desligar a integração apaga o token na hora.
 
 ### 6.1 A tabela de feriados municipais
 
@@ -185,7 +205,7 @@ deixaria Tasks e Goals sem categoria.
 > Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
 > Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
 > para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
-`npm test` roda 201. Nenhum toca o banco.
+`npm test` roda 231. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|

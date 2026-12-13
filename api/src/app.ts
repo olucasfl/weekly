@@ -63,6 +63,9 @@ export async function buildApp() {
   // dentro da rota, com o mesmo `resolveToken` das outras integrações.
   const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/, /^\/mcp$/];
 
+  // O que um token de serviço do MCP pode tocar (ver o hook abaixo).
+  const SERVICE_PATHS = /^\/(week|tasks|completions|categories)(\/|$)/;
+
   app.addHook('preHandler', async (request, reply) => {
     const path = request.url.split('?')[0];
     if (PUBLIC_PATHS.has(path)) {
@@ -92,6 +95,35 @@ export async function buildApp() {
        */
       const service = await resolveToken('mcp', token);
       if (service) {
+        /*
+         * Token de serviço é uma credencial para a AGENDA, não para a conta.
+         *
+         * Sem esta trava ele valia em qualquer rota autenticada: um token de
+         * escrita vazado podia apagar a conta (`DELETE /auth/account`), religar e
+         * trocar as outras integrações (`/integrations`) e mexer no perfil. Com o
+         * MCP aberto a qualquer pessoa, o token passa por mais mãos — o que ele
+         * alcança tem de ser só o que as ferramentas usam: semana, itens,
+         * marcações e categorias.
+         */
+        if (!SERVICE_PATHS.test(path)) {
+          reply.code(403).send({
+            statusCode: 403,
+            message: 'Este token só alcança a agenda (semana, itens, marcações e categorias).',
+          });
+          return;
+        }
+        // Apagar de vez e em lote ficam só para o app, com sessão. O que o MCP
+        // apaga é sempre recuperável: "deste dia em diante" ou um dia só.
+        if (request.method === 'DELETE') {
+          const scope = new URL(request.url, 'http://x').searchParams.get('scope');
+          if (scope === 'all' || path === '/tasks/scheduled/past') {
+            reply.code(403).send({
+              statusCode: 403,
+              message: 'Este token não apaga de vez. Use "deste dia em diante" ou só um dia.',
+            });
+            return;
+          }
+        }
         const access = (service.options as { access?: string })?.access ?? 'read';
         // Escopo `read` significa read: nada de POST, PATCH, PUT ou DELETE. O
         // usuário escolheu isso na tela, e é aqui que a escolha vira regra.

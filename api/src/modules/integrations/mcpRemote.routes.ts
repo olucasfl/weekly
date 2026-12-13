@@ -24,17 +24,20 @@
  * de uma instância, onde a sessão da segunda chamada cai noutro processo e
  * some. Sem sessão, cada requisição se basta.
  */
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { isoDate } from '../../lib/routes.js';
+import { zodMessage } from '../../lib/zodError.js';
+import { taskInputSchema, taskPatchSchema } from '../tasks/tasks.routes.js';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
 import { createTask, deleteTask, listTasks, updateTask } from '../tasks/tasks.service.js';
 import { listCategories } from '../categories/categories.service.js';
 import { markCompletion, skipOccurrence } from '../completions/completions.service.js';
-import { todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
+import { diffDays, todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
 
 /** Toda tool devolve texto; o modelo lê JSON melhor do que prosa. */
 function asText(value: unknown) {
@@ -123,7 +126,19 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async ({ weekStart, to }) => {
       const start = weekStart ?? weekStartISO(todayISO());
-      return asText(await loadWeek(userId, start, to ?? weekEndISO(start)));
+      const end = to ?? weekEndISO(start);
+      /*
+       * O mesmo teto de `GET /week`. Sem ele, uma chamada com `to` no ano 9999
+       * faz o motor expandir milhões de dias de uma vez: um pedido derrubava a
+       * API para todo mundo. Agora que qualquer pessoa pode ligar o MCP, esta
+       * porta precisa ser tão estreita quanto a do app.
+       */
+      if (!isoDate.safeParse(start).success || !isoDate.safeParse(end).success) {
+        return asText({ erro: 'As datas devem estar no formato YYYY-MM-DD.' });
+      }
+      if (end < start) return asText({ erro: '`to` é anterior a `weekStart`.' });
+      if (diffDays(start, end) > 400) return asText({ erro: 'Faixa maior que 400 dias. Peça em partes.' });
+      return asText(await loadWeek(userId, start, end));
     },
   );
 
@@ -170,8 +185,14 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async (input) => {
       if (!canWrite) return RECUSA;
+      // As mesmas regras de `POST /tasks`: formato de data e hora, tamanho do
+      // título e a coerência da recorrência (mensal precisa do dia do mês etc.).
+      // Sem isto o MCP aceitava o que o app recusa, e uma rotina mensal sem dia
+      // era salva e nunca aparecia.
+      const valido = taskInputSchema.safeParse(input);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const criado = await createTask(userId, input as any);
+      const criado = await createTask(userId, valido.data as any);
 
       /*
        * O item é criado ANTES de cobrar o que falta, e não depois de perguntar.
@@ -220,8 +241,10 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async ({ id, patch }) => {
       if (!canWrite) return RECUSA;
+      const valido = taskPatchSchema.safeParse(patch);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return asText(await updateTask(userId, id, patch as any));
+      return asText(await updateTask(userId, id, valido.data as any));
     },
   );
 
@@ -262,11 +285,56 @@ function buildServer(userId: string, canWrite: boolean) {
   return server;
 }
 
+/**
+ * Tentativas com token errado, por IP, na janela de um minuto.
+ *
+ * O limite por token (abaixo) não protege o banco de quem manda um token
+ * diferente a cada pedido: cada um é um balde novo, e todo pedido vira uma
+ * consulta ao Postgres. Os acertos não entram na conta, então uma IA legítima
+ * nunca esbarra aqui — só quem fica errando.
+ *
+ * Em memória, por instância: basta para frear inundação; não é cota de cobrança.
+ */
+const FALHAS_POR_MINUTO = 30;
+const falhas = new Map<string, { n: number; ate: number }>();
+
+function contarFalha(ip: string): boolean {
+  const agora = Date.now();
+  const atual = falhas.get(ip);
+  if (!atual || atual.ate < agora) {
+    falhas.set(ip, { n: 1, ate: agora + 60_000 });
+    // Varre de vez em quando, senão o mapa cresce com cada IP que já errou.
+    if (falhas.size > 5_000) for (const [k, v] of falhas) if (v.ate < agora) falhas.delete(k);
+    return false;
+  }
+  atual.n += 1;
+  return atual.n > FALHAS_POR_MINUTO;
+}
+
 export async function mcpRemoteRoutes(app: FastifyInstance) {
-  app.post('/mcp', async (request, reply) => {
+  app.post('/mcp', {
+    config: {
+      rateLimit: {
+        // 120 chamadas por minuto POR TOKEN. Uma conversa longa não chega perto;
+        // um laço descontrolado de uma IA, ou um token vazado, sim. Chave é o
+        // hash do cabeçalho — nunca o token em claro — e, sem cabeçalho, o IP.
+        max: 120,
+        timeWindow: '1 minute',
+        keyGenerator: (req: { headers: { authorization?: string }; ip: string }) =>
+          `mcp:${crypto.createHash('sha256').update(req.headers.authorization ?? req.ip).digest('hex')}`,
+      },
+    },
+  }, async (request, reply) => {
     const auth = await userFromHeader(request.headers.authorization);
 
     if (!auth) {
+      if (contarFalha(request.ip)) {
+        return reply.code(429).send({
+          jsonrpc: '2.0',
+          error: { code: -32002, message: 'Muitas tentativas. Aguarde um minuto.' },
+          id: null,
+        });
+      }
       // 401 em JSON-RPC, não no formato de erro da API: quem lê isto é um
       // cliente MCP, e o 401 é o que dispara o pedido de credencial dele.
       return reply.code(401).send({
