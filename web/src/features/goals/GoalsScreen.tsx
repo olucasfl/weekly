@@ -45,6 +45,7 @@ export function GoalsScreen() {
 
   const recurring = goals.filter((g) => g.weekStart === null);
   const thisWeek = goals.filter((g) => g.weekStart !== null);
+  const doneCount = goals.filter((g) => g.done).length;
   const isCurrent = weekStart === weekStartOf(todayISO());
 
   function submit() {
@@ -101,6 +102,18 @@ export function GoalsScreen() {
         </header>
 
         {isLoading && <ListSkeleton rows={3} />}
+
+        {goals.length > 0 && (
+          <section className="goal-summary" aria-label="Resumo da semana">
+            <div className="goal-summary__text">
+              <span className="goal-summary__value tnum">{doneCount}<span className="dim">/{goals.length}</span></span>
+              <span className="goal-summary__label">
+                {doneCount === goals.length ? 'metas batidas. Semana feita!' : doneCount === 1 ? 'meta batida' : 'metas batidas'}
+              </span>
+            </div>
+            <Meter value={doneCount} max={goals.length} label={`${doneCount} de ${goals.length} metas batidas`} />
+          </section>
+        )}
 
         {!isLoading && goals.length === 0 && (
           <Empty
@@ -249,11 +262,11 @@ function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
   onDelete: (g: Goal) => void;
 }) {
   return (
-    <section className="stack" style={{ marginBottom: 'var(--sp-8)' }}>
+    <section className="stack goal-section">
       <div className="section-head">
         <h2 className="section-head__title">{title}</h2>
       </div>
-      {hint && <p className="meta dim" style={{ marginTop: -4 }}>{hint}</p>}
+      {hint && <p className="meta dim goal-section__hint">{hint}</p>}
 
       {goals.map((g) => (
         <article key={g.id} className={`goal-card${g.done ? ' is-done' : ''}`}>
@@ -273,14 +286,19 @@ function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
           </div>
 
           <div className="goal-card__counter">
-            <IconButton label={`Diminuir ${g.title}`} disabled={g.count === 0}
-                        onClick={() => onBump(g, -1)}>
-              <Minus size={18} />
-            </IconButton>
-            <span className="goal-card__count tnum">{g.count}<span className="dim">/{g.target}</span></span>
-            <IconButton label={`Contar mais um em ${g.title}`} onClick={() => onBump(g, 1)}>
-              <Plus size={18} />
-            </IconButton>
+            <span className="goal-card__count tnum">
+              {g.count}<span className="goal-card__target">de {g.target}</span>
+            </span>
+            <div className="goal-card__steps">
+              <IconButton label={`Diminuir ${g.title}`} className="goal-card__step" disabled={g.count === 0}
+                          onClick={() => onBump(g, -1)}>
+                <Minus size={18} />
+              </IconButton>
+              <IconButton label={`Contar mais um em ${g.title}`} className="goal-card__step goal-card__step--plus"
+                          onClick={() => onBump(g, 1)}>
+                <Plus size={18} />
+              </IconButton>
+            </div>
           </div>
 
           <Meter value={g.count} max={g.target} label={`${g.title}: ${g.count} de ${g.target}`} />
