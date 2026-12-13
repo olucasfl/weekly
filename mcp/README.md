@@ -58,7 +58,7 @@ contra a API rodando na sua máquina.
 | `weekly_update_item` | Editar um item |
 | `weekly_mark` | Marcar feito / não feito / pulado |
 | `weekly_list_categories` | As categorias, com id e cor |
-| `weekly_delete_item` | Apagar (soft delete, "deste dia em diante" ou só um dia). Nunca apaga de vez |
+| `weekly_delete_item` | Apagar (soft delete, "deste dia em diante" ou só um dia, que some da Semana). Nunca apaga de vez |
 
 `weekly_get_week` devolve **ocorrências** (os dias em que a regra cai);
 `weekly_list_items` devolve **itens** (a regra em si). A diferença é o que resolve

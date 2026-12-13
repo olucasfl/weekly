@@ -170,6 +170,9 @@ model Completion {
   date      String
   done      Boolean @default(false)
   skipped   Boolean @default(false)
+  // "Só este dia" do apagar: o dia some da Semana de vez. Sempre vem junto com
+  // `skipped: true`, para progresso, streak e push o tratarem como pulado.
+  removed   Boolean @default(false)
 
   @@unique([userId, taskId, date])
   @@index([userId, date])

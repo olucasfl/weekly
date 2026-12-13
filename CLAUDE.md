@@ -38,7 +38,7 @@ Sem Docker, sem Turborepo/Nx, sem npm workspaces. Rodar local a partir da raiz:
 | User | email, password (hash), emailVerified, tokens de verificação/reset/troca-email | 1 usuário = todos os dados abaixo via `userId` |
 | Task | title, type(`RECURRING`\|`SCHEDULED`), weekdays[], date, endDate, startTime/endTime, recurrenceType, biweeklyAnchor, monthlyDay, monthlyWeekday, monthlyWeek, yearlyMonth, important, countdownDays, active, deletedAt, pausedUntil, **externalSource, externalId, readOnly** | linha única representa rotina OU evento; ocorrências são *derivadas*, não persistidas |
 | ExtraOccurrence | taskId, date | dia extra adicionado manualmente a uma rotina |
-| Completion | taskId, date, done, **skipped** | estado por ocorrência (`userId+taskId+date`) |
+| Completion | taskId, date, done, **skipped**, **removed** | estado por ocorrência (`userId+taskId+date`) |
 | TaskStep / StepCompletion | checklist de uma task, e o estado dele por dia | |
 | Goal / GoalProgress | title, target, weekStart (null = toda semana) · contador semanal | |
 | Category | name, color | `@@unique(userId, name)` |
@@ -53,6 +53,9 @@ Sem Docker, sem Turborepo/Nx, sem npm workspaces. Rodar local a partir da raiz:
 
 - **`skipped`** — "pulei". A ocorrência **continua aparecendo**, com chip e sem risco, e **não
   conta** no denominador do progresso. Sumir seria indistinguível de nunca ter caído naquele dia.
+- **`removed`** — "apaguei só este dia". Some da Semana de vez, ao contrário do `skipped`. Sempre
+  vem junto com `skipped: true`, então progresso, streak e push o tratam como pulado sem mudar.
+  Só `deleteTask(scope: 'one')` o liga; desfazer o pulo o desliga.
 - **`readOnly`** — veio de fora (hoje, feriado). Sem lápis, sem lixeira, sem caixa de marcar; fora
   do progresso, do streak e do push.
 

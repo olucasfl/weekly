@@ -247,7 +247,7 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_delete_item',
-    'Apaga um item. Por padrão (scope "forward") é um soft delete: o item some da semana a partir de hoje (ou da data dada) e o histórico anterior fica. Com scope "one", só a ocorrência de UM dia é removida (vira pulada). Não existe apagar de vez por aqui — o que se quer desfazer pode ser recuperado.',
+    'Apaga um item. Por padrão (scope "forward") é um soft delete: o item some da semana a partir de hoje (ou da data dada) e o histórico anterior fica. Com scope "one", só a ocorrência de UM dia some da Semana (para só pular, sem sumir, use weekly_mark com skipped). Não existe apagar de vez por aqui — o que se quer desfazer pode ser recuperado.',
     {
       id: z.string(),
       scope: z.enum(['one', 'forward']).optional().describe('"forward" (padrão): deste dia em diante. "one": só o dia de `date`.'),

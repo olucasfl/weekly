@@ -163,9 +163,11 @@ export type DeleteScope = 'one' | 'forward' | 'all';
  * de UMA terça não tinha como — ou perdia o histórico, ou perdia a rotina daí para a
  * frente.
  *
- *  - `one`      a ocorrência daquele dia vira `skipped`. O motor não muda: o filtro de
- *               pulados já existe em `week.service`, e pular é exatamente "esse dia
- *               não aconteceu". Zero migration.
+ *  - `one`      a ocorrência daquele dia SOME da Semana (`removed`, que vem junto com
+ *               `skipped`, então progresso e push a tratam como pulada). Não é o mesmo
+ *               que "pulei": pular deixa o cartão na tela, com chip, de propósito;
+ *               apagar um dia não pode deixar nada. O motor não muda — o corte é em
+ *               `week.service`.
  *  - `forward`  `deletedAt = véspera`, porque `notDeleted` mantém a data igual e só
  *               esconde o que vem **depois** dela. Com a véspera, o corte cai no dia
  *               pedido, que é o que "deste dia em diante" quer dizer.
@@ -190,8 +192,10 @@ export async function deleteTask(
     if (!date) throw Object.assign(new Error('Data obrigatória para apagar só um dia'), { statusCode: 400 });
     await prisma.completion.upsert({
       where: { userId_taskId_date: { userId, taskId: id, date } },
-      create: { userId, taskId: id, date, done: false, skipped: true },
-      update: { skipped: true, done: false },
+      // `removed` faz o dia SUMIR da Semana; `skipped` junto mantém progresso,
+      // streak e push tratando-o como pulado, sem mexer em nenhum deles.
+      create: { userId, taskId: id, date, done: false, skipped: true, removed: true },
+      update: { skipped: true, done: false, removed: true },
     });
     return { success: true, scope };
   }
@@ -236,7 +240,7 @@ export async function addExtraOccurrence(userId: string, taskId: string, date: s
   // tê-lo tirado dele. `updateMany` porque pode não existir Completion nenhuma.
   await prisma.completion.updateMany({
     where: { userId, taskId, date },
-    data: { skipped: false },
+    data: { skipped: false, removed: false },
   });
 
   return { success: true };

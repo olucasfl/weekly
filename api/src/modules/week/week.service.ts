@@ -69,6 +69,9 @@ export async function getWeekOccurrences(
   const all = [...regular, ...extraItems].sort((a, b) => a.date.localeCompare(b.date));
 
   return all
+    // "Apagar só este dia": some de vez, diferente de pulado (abaixo). Vem antes de
+    // tudo porque nada mais deve ver essa ocorrência.
+    .filter((item) => !completionMap.get(`${item.task.id}:${item.date}`)?.removed)
     // F8: ocorrência pulada NÃO sai mais da lista.
     //
     // Antes ela sumia — e sumir é indistinguível de nunca ter existido. A pessoa

@@ -92,7 +92,9 @@ export async function skipOccurrence(userId: string, taskId: string, date: strin
   return prisma.completion.upsert({
     where: { userId_taskId_date: { userId, taskId, date } },
     create: { userId, taskId, date, done: false, skipped },
-    update: { skipped },
+    // Desfazer o pulo também desfaz o "apagar só este dia" (é o que o Desfazer do
+    // aviso chama). Pular de novo NÃO apaga o dia: só `deleteTask` liga `removed`.
+    update: skipped ? { skipped: true } : { skipped: false, removed: false },
   });
 }
 
