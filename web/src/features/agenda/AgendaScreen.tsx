@@ -9,7 +9,7 @@
  * lugar certo é aqui, onde as categorias são usadas — não no Perfil, que é conta.
  */
 import { useMemo, useState } from 'react';
-import { ChevronDown, Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react';
+import { ChevronDown, Pause, Pencil, Play, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
 import { ScopeDialog, type Scope } from '../../components/ScopeDialog';
@@ -18,6 +18,7 @@ import {
 } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { ItemForm, draftFromItem, emptyDraft } from '../items/ItemForm';
+import { PauseSheet, isPaused } from './PauseSheet';
 import {
   useCategories, useDeleteCategory, useDeleteItem, useItems, useSaveCategory,
 } from '../../lib/hooks';
@@ -35,6 +36,7 @@ export function AgendaScreen() {
   const [cat, setCat] = useState<string | null>(null);
   const [form, setForm] = useState<{ id?: string; draft: ItemDraft } | null>(null);
   const [delFor, setDelFor] = useState<Item | null>(null);
+  const [pauseFor, setPauseFor] = useState<Item | null>(null);
   const [manageCats, setManageCats] = useState(false);
   const [verPassados, setVerPassados] = useState(false);
 
@@ -121,7 +123,7 @@ export function AgendaScreen() {
                   {item.title}
                   {item.important && <Badge tone="info">importante</Badge>}
                   {!item.active && <Badge>desligada</Badge>}
-                  {item.pausedUntil && <Badge>pausada</Badge>}
+                  {isPaused(item, hoje) && <Badge>pausada</Badge>}
                 </div>
                 <div className="item__meta">
                   <span>{describeItem(item)}</span>
@@ -133,6 +135,13 @@ export function AgendaScreen() {
                 </div>
               </div>
               <div className="item__actions">
+                {item.type === 'RECURRING' && (
+                  <IconButton
+                    label={isPaused(item, hoje) ? `Pausa de ${item.title}` : `Pausar ${item.title}`}
+                    onClick={() => setPauseFor(item)}>
+                    {isPaused(item, hoje) ? <Play size={17} /> : <Pause size={17} />}
+                  </IconButton>
+                )}
                 <IconButton label={`Editar ${item.title}`}
                             onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
                   <Pencil size={17} />
@@ -260,6 +269,15 @@ export function AgendaScreen() {
           onClose={() => setForm(null)}
           onError={onError}
           onSaved={() => toast.show(form.id ? 'Salvo.' : 'Criado.')}
+        />
+      )}
+
+      {pauseFor && (
+        <PauseSheet
+          item={pauseFor}
+          onClose={() => setPauseFor(null)}
+          onError={onError}
+          onDone={(m) => toast.show(m)}
         />
       )}
 
