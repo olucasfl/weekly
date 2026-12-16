@@ -34,6 +34,9 @@ model User {
   taskSteps         TaskStep[]
   stepCompletions   StepCompletion[]
   integrations      Integration[]
+  agendaMemberships AgendaMember[]
+  agendasCreated    Agenda[]           @relation("AgendaCreator")
+  agendaLogs        AgendaLog[]
 }
 
 /**
@@ -112,6 +115,12 @@ model Task {
   important       Boolean      @default(false)
   countdownDays   Int?
   yearlyMonth     Int?
+  // Agendas compartilhadas. A Pessoal NÃO é uma linha de tabela: é `inPersonal`.
+  // Todo item que já existe nasce `true`, então nada muda para quem não usa
+  // agendas. Um item é visível para X se (userId = X E inPersonal) OU se está
+  // numa agenda da qual X é membro.
+  inPersonal       Boolean      @default(true)
+  agendas          TaskAgenda[]
   completions      Completion[]
   extraOccurrences ExtraOccurrence[]
   steps            TaskStep[]
@@ -173,6 +182,10 @@ model Completion {
   // "Só este dia" do apagar: o dia some da Semana de vez. Sempre vem junto com
   // `skipped: true`, para progresso, streak e push o tratarem como pulado.
   removed   Boolean @default(false)
+  // Em item de agenda compartilhada o estado é um só por (taskId, date), gravado na
+  // linha do criador; aqui fica quem concluiu e quando (sem FK: sobrevive à conta).
+  doneById  String?
+  doneAt    DateTime?
 
   @@unique([userId, taskId, date])
   @@index([userId, date])
@@ -187,9 +200,13 @@ model Goal {
   weekStart  String?        // null = recurring every week; ISO date = only for that week
   categoryId String?
   category   Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // null = meta Pessoal. Preenchido = meta da agenda compartilhada (contador único).
+  agendaId   String?
+  agenda     Agenda?        @relation(fields: [agendaId], references: [id], onDelete: Cascade)
   progresses GoalProgress[]
 
   @@index([userId])
+  @@index([agendaId])
 }
 
 model GoalProgress {
@@ -243,4 +260,90 @@ model StudySession {
   createdAt     DateTime  @default(now())
 
   @@index([userId, createdAt])
+}
+
+/* ─── Agendas compartilhadas ──────────────────────────────────────────────────
+ * Spec: docs/agendas-compartilhadas.md. Só agendas COMPARTILHADAS têm linha aqui;
+ * a Pessoal é `Task.inPersonal`, e por isso não há como convidar ninguém para ela. */
+
+enum AgendaRole {
+  VIEW         // só vê
+  PARTICIPATE  // marca, cria e edita o que criou
+  EDIT_ALL     // edita e apaga tudo da agenda
+  ADMIN        // + pessoas, convite, apagar a agenda, ver a Atividade
+}
+
+model Agenda {
+  id          String         @id @default(cuid())
+  name        String
+  color       String
+  description String         @default("")
+  // `SetNull`: quem criou pode apagar a conta e a agenda continua com os outros admins.
+  createdById String?
+  createdBy   User?          @relation("AgendaCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  members     AgendaMember[]
+  invite      AgendaInvite?
+  tasks       TaskAgenda[]
+  goals       Goal[]
+  logs        AgendaLog[]
+}
+
+model AgendaMember {
+  id       String     @id @default(cuid())
+  agendaId String
+  agenda   Agenda     @relation(fields: [agendaId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     AgendaRole @default(VIEW)
+  notify   Boolean    @default(true)
+  joinedAt DateTime   @default(now())
+
+  @@unique([agendaId, userId])
+  @@index([userId])
+}
+
+/// Um convite por agenda. Só o HASH do código fica no banco (como o token do MCP):
+/// uma cópia do banco não pode virar chave de entrada. Gerar outro substitui este.
+model AgendaInvite {
+  id        String    @id @default(cuid())
+  agendaId  String    @unique
+  agenda    Agenda    @relation(fields: [agendaId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  enabled   Boolean   @default(true)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model TaskAgenda {
+  id       String @id @default(cuid())
+  taskId   String
+  task     Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  agendaId String
+  agenda   Agenda @relation(fields: [agendaId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, agendaId])
+  @@index([agendaId])
+}
+
+/// Atividade da agenda. SÓ INSERÇÃO: nenhuma rota edita nem apaga. `actorName` é cópia,
+/// para o log sobreviver à conta de quem agiu (`actorId` vira null).
+model AgendaLog {
+  id           String   @id @default(cuid())
+  agendaId     String
+  agenda       Agenda   @relation(fields: [agendaId], references: [id], onDelete: Cascade)
+  actorId      String?
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorName    String
+  via          String   @default("app") // "app" | "mcp"
+  action       String
+  taskId       String?
+  goalId       String?
+  targetUserId String?
+  summary      String
+  changes      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([agendaId, createdAt])
 }

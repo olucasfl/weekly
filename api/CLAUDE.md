@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **257 testes** (ver §8) |
+| `npm test` | vitest — **312 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 257 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 312 testes.
 
 ## 2. Estrutura
 
@@ -186,6 +186,17 @@ momento em que a pessoa escolhe — ver `PlacePicker`.
 streak e fora do push. `/week` precisa devolver `readOnly` — aquele mapeamento reconstrói a task
 campo a campo, e o que não estiver escrito lá some.
 
+### 6.3 Agendas compartilhadas (em construção — Fase 0 feita)
+
+Spec: [`../docs/agendas-compartilhadas.md`](../docs/agendas-compartilhadas.md). **Ainda não há rota nem tela**:
+só o chão. `Agenda`, `AgendaMember` (papel `VIEW`/`PARTICIPATE`/`EDIT_ALL`/`ADMIN`), `AgendaInvite` (só o
+hash), `TaskAgenda`, `AgendaLog`, e `Task.inPersonal` (default `true`: **a Pessoal não é uma linha**, é
+esta coluna). Migration `20261216120000_agendas_compartilhadas`, aditiva.
+
+Toda decisão de "quem pode" vive em `modules/agendas/access.ts` — **nenhum serviço compara papel à
+mão**. Não-membro recebe **404**, nunca 403. O log (`agendaLog.service.ts`) é só inserção e nunca grava
+categoria nem lembrete pessoais.
+
 ## 7. Banco
 
 `prisma/schema.prisma` é a fonte de verdade do modelo (ver [`../CLAUDE.md`](../CLAUDE.md) §3).
@@ -207,7 +218,7 @@ deixaria Tasks e Goals sem categoria.
 > Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
 > Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
 > para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
-`npm test` roda 257. Nenhum toca o banco.
+`npm test` roda 312. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|
@@ -217,6 +228,7 @@ deixaria Tasks e Goals sem categoria.
 | `jobs/notifications.test.ts` | datas e fusos do push, com relógio fixo |
 | `modules/integrations/ics.service.test.ts` | o `.ics` (o primeiro teste falha se alguém "otimizar" para RRULE) e os feriados |
 | `modules/tasks/tasks.routes.test.ts` | que `GET /tasks` pede a lista **sem** o que veio de integração — o feriado é `Task` como qualquer outra, e sem o filtro volta calado para a Agenda |
+| `modules/agendas/access.test.ts` | **agendas compartilhadas (Fase 0)**: a matriz de papéis inteira, não-membro = 404 (nunca 403), item da Pessoal invisível a outros membros, último admin, e a Atividade (só admin lê; só inserção; sem campo pessoal) |
 | `isolamento.test.ts` | **a conta A não alcança nada da conta B** — 17 operações (marcar, editar, apagar, categoria, meta) com ids alheios, todas 404 e nenhuma grava |
 | `app.routes.test.ts` | que toda rota registra, que validação é 400 com frase legível, e que `/calendar` e `/widget` são 404 |
 

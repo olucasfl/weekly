@@ -258,6 +258,13 @@ dela** (`isolamento.test.ts`), e compartilhar abre uma exceção controlada. A r
 - O teste de isolamento ganha uma segunda família: *não-membro não alcança*, *Ver não escreve*,
   *Participar não edita o dos outros*, *quem saiu perde acesso na hora*, *convite desligado não entra*.
 
+### 3.5 Conta apagada
+
+`Task.userId` continua apontando para quem criou, com `onDelete: Cascade`. Para os itens **ficarem**
+quando o criador apaga a conta (decisão #5), o fluxo de apagar conta (Fase 1) **antes** repassa cada
+item que está em alguma agenda compartilhada para o admin mais antigo daquela agenda, e o log guarda o
+nome de quem criou (`actorName`). O que está só na Pessoal da pessoa some com ela, como hoje.
+
 ## 4. API (esboço)
 
 | Rota | Quem |
@@ -309,7 +316,7 @@ Duas diferenças de propósito em relação ao que existe hoje:
 
 | Fase | Entrega | Visível? |
 |---|---|---|
-| **0 — Fundação** | Tabelas (inclusive `AgendaLog`), função central de permissão, função única `registrar()` do log, migration (nada muda para quem já usa), testes de isolamento | não |
+| **0 — Fundação (feita, na branch)** | Tabelas (inclusive `AgendaLog`), função central de permissão, função única `registrar()` do log, migration (nada muda para quem já usa), testes de isolamento | não |
 | **1 — Agendas e pessoas** | Tela Agendas (criar/editar/apagar/sair), abas Geral · Pessoas · Convite · **Atividade** (já registra entradas, papéis e convite), fluxo do link com cadastro e redirecionamento | sim |
 | **2 — Itens nas agendas** | Seletor do topo, etiquetas no formulário, Semana/Agenda com cores e filtro, "quem criou", concluído compartilhado, **log de itens e marcações + Restaurar** | sim |
 | **3 — Metas e Progresso** | Metas compartilhadas agrupadas (com log), estado vazio do Progresso | sim |
