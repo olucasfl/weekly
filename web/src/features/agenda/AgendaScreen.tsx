@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, Pause, Pencil, Play, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { AgendaSwitcher } from '../../components/AgendaSwitcher';
 import { AppNav } from '../../components/AppNav';
+import { CreatedBy } from '../../components/Byline';
 import { Sheet } from '../../components/Sheet';
 import {
   Badge, Button, Chip, Empty, IconButton, Input, ListSkeleton, Segmented,
@@ -129,6 +130,14 @@ export function AgendaScreen() {
                 <div className="item__meta">
                   <span>{describeItem(item)}</span>
                   <span className="tnum">{formatTimeRange(item.startTime, item.endTime) || item.startTime}</span>
+                  {(item.agendas ?? []).map((a) => (
+                    <span key={a.id} className="item__agenda">
+                      <span className="agenda-dot" style={{ background: a.color }} aria-hidden />{a.name}
+                    </span>
+                  ))}
+                  {item.createdBy && item.createdBy.isMe === false && (
+                    <CreatedBy name={item.createdBy.name} color={item.agendas?.[0]?.color} />
+                  )}
                   {item.category && <span className="item__meta--full">{item.category.name}</span>}
                   {item.steps && item.steps.length > 0 && (
                     <span className="item__meta--full">{item.steps.length} etapas</span>
@@ -143,13 +152,17 @@ export function AgendaScreen() {
                     {isPaused(item, hoje) ? <Play size={17} /> : <Pause size={17} />}
                   </IconButton>
                 )}
-                <IconButton label={`Editar ${item.title}`}
-                            onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
-                  <Pencil size={17} />
-                </IconButton>
-                <IconButton label={`Apagar ${item.title}`} danger onClick={() => setDelFor(item)}>
-                  <Trash2 size={17} />
-                </IconButton>
+                {item.canEdit !== false && (
+                  <>
+                    <IconButton label={`Editar ${item.title}`}
+                                onClick={() => setForm({ id: item.id, draft: draftFromItem(item) })}>
+                      <Pencil size={17} />
+                    </IconButton>
+                    <IconButton label={`Apagar ${item.title}`} danger onClick={() => setDelFor(item)}>
+                      <Trash2 size={17} />
+                    </IconButton>
+                  </>
+                )}
               </div>
             </article>
   );
