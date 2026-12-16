@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { copiasParaMembros, LEMBRETE_PADRAO_MIN } from './sharedPush.js';
+import { copiasParaMembros, creditoDoItem, LEMBRETE_PADRAO_MIN } from './sharedPush.js';
 
 const membro = (userId: string) => ({ userId, user: { id: userId, pushSubscriptions: [] } });
 const tarefa = (membros: ReturnType<typeof membro>[][]) => ({
   id: 't', userId: 'ana', reminder: false, reminderMin: 5, important: true, countdownDays: 7,
   agendas: membros.map((m) => ({ agenda: { members: m } })),
+});
+
+describe('crédito no texto do push', () => {
+  it('cópia traz quem criou e a agenda; item da Pessoal fica como era', () => {
+    const t = { ...tarefa([[membro('ana'), membro('maria')]]), user: { name: 'Ana Souza' } };
+    t.agendas[0].agenda = { ...t.agendas[0].agenda, name: 'Igreja' } as never;
+    const [c] = copiasParaMembros(t as never);
+    expect(creditoDoItem(c)).toBe(' — por Ana · Igreja');
+    expect(creditoDoItem({})).toBe('');
+    expect(creditoDoItem({ agendaNome: 'Igreja' })).toBe(' — Igreja'); // criei eu: só a agenda, sem meu nome
+  });
 });
 
 describe('push de agenda compartilhada', () => {

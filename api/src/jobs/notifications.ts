@@ -2,7 +2,7 @@ import webpush from 'web-push';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../env.js';
 import { buildWeekOccurrences } from '../../../shared/src/recurrence.js';
-import { copiasParaMembros } from './sharedPush.js';
+import { copiasParaMembros, creditoDoItem } from './sharedPush.js';
 
 /*
  * As funções puras abaixo são exportadas só para o teste (T4) poder chamá-las.
@@ -149,6 +149,7 @@ export function startNotificationJob() {
             select: {
               agenda: {
                 select: {
+                  name: true,
                   members: {
                     where: { notify: true },
                     select: { userId: true, user: { include: { pushSubscriptions: true } } },
@@ -186,6 +187,9 @@ export function startNotificationJob() {
       // Group by userId so we run recurrence logic once per user
       const byUser = new Map<string, typeof tasks>();
       for (const t of tasks) {
+        // Meu item numa agenda compartilhada: o aviso diz só a agenda (não preciso do meu nome).
+        const nomeAgenda = (t.agendas ?? [])[0]?.agenda?.name;
+        if (nomeAgenda) (t as unknown as { agendaNome?: string }).agendaNome = nomeAgenda;
         const list = byUser.get(t.userId) ?? [];
         list.push(t);
         byUser.set(t.userId, list);
@@ -281,7 +285,7 @@ export function startNotificationJob() {
               // abrir, para o lembrete levar à ocorrência em vez da semana atual.
               await sendToSubs(tzSubs, JSON.stringify({
                 title: 'Weekly — lembrete',
-                body: `${task.title} às ${task.startTime}`,
+                body: `${task.title} às ${task.startTime}${creditoDoItem(task as never)}`,
                 url: `/dia/${dateStr}`,
               }));
             }
@@ -323,7 +327,7 @@ export function startNotificationJob() {
                 console.log(`[push] Day-level reminder "${task.title}" (in ${reminderDays} days, tz=${tz})`);
                 await sendToSubs(tzSubs, JSON.stringify({
                   title: 'Weekly — lembrete',
-                  body: `${task.title} ${timeLabel}`,
+                  body: `${task.title} ${timeLabel}${creditoDoItem(task as never)}`,
                   url: `/dia/${targetDate}`,
                 }));
               }
@@ -357,9 +361,9 @@ export function startNotificationJob() {
             if (sentThisMinute.has(dedupeKey)) continue;
             sentThisMinute.set(dedupeKey, nowMs);
 
-            const body = daysUntil === 1
+            const body = (daysUntil === 1
               ? `falta 1 dia para ${task.title}`
-              : `faltam ${daysUntil} dias para ${task.title}`;
+              : `faltam ${daysUntil} dias para ${task.title}`) + creditoDoItem(task as never);
 
             console.log(`[push] Countdown "${task.title}" (${daysUntil} days left, tz=${tz})`);
             await sendToSubs(tzSubs, JSON.stringify({
