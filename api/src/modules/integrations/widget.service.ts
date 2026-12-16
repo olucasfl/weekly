@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma.js';
 import { getWeekOccurrences } from '../week/week.service.js';
-import { getExtraOccurrencesForUser } from '../tasks/tasks.service.js';
+import { agendaIdsOf } from '../agendas/access.js';
+import { getExtraOccurrencesForTasks } from '../tasks/tasks.service.js';
 import { computeStreak } from '../dashboard/dashboard.service.js';
 import { diffDays, todayISO } from '../../../../shared/src/dates.js';
 import type { TaskLike } from '../../../../shared/src/recurrence.js';
@@ -36,13 +37,26 @@ export async function buildWidgetPayload(
   userId: string,
   today = todayISO(),
   now = new Date(),
+  /** Agendas compartilhadas escolhidas (opção `sharedAgendas`); só valem as que a pessoa ainda integra. */
+  sharedAgendas: string[] = [],
 ): Promise<WidgetPayload> {
-  const tasks = await prisma.task.findMany({
-    where: { userId, active: true, inPersonal: true, archivedAt: null },
+  const meus = sharedAgendas.length > 0 ? new Set(await agendaIdsOf(userId)) : new Set<string>();
+  const incluidas = sharedAgendas.filter((a) => typeof a === 'string' && meus.has(a));
+  const tasksRaw = await prisma.task.findMany({
+    where: {
+      OR: [
+        { userId, inPersonal: true },
+        ...(incluidas.length > 0 ? [{ agendas: { some: { agendaId: { in: incluidas } } } }] : []),
+      ],
+      active: true,
+      archivedAt: null,
+    },
     include: { category: true },
   });
+  // Categoria é de quem criou: item de outra pessoa chega sem ela (o widget não vaza a categoria alheia).
+  const tasks = tasksRaw.map((t) => (t.userId === userId ? t : { ...t, categoryId: null, category: null }));
 
-  const extras = await getExtraOccurrencesForUser(userId, today, today);
+  const extras = await getExtraOccurrencesForTasks(tasks.map((t) => t.id), today, today);
   const extraByTask = new Map<string, string[]>();
   for (const e of extras) {
     extraByTask.set(e.taskId, [...(extraByTask.get(e.taskId) ?? []), e.date]);
@@ -71,7 +85,7 @@ export async function buildWidgetPayload(
     ?? null;
 
   const countdowns = tasks
-    .filter((t) => t.important && t.countdownDays && t.date && t.date >= today)
+    .filter((t) => t.userId === userId && t.important && t.countdownDays && t.date && t.date >= today)
     .map((t) => ({ title: t.title, date: t.date!, daysLeft: diffDays(today, t.date!) }))
     .filter((c) => c.daysLeft <= 365)
     .sort((a, b) => a.daysLeft - b.daysLeft)

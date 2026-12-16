@@ -126,7 +126,7 @@ export const publicIntegrationRoutes: FastifyPluginAsyncZod = async (app) => {
     return reply
       .header('Cache-Control', 'private, max-age=60')
       .header('X-Robots-Tag', 'noindex, nofollow')
-      .send(await buildWidgetPayload(row.userId));
+      .send(await buildWidgetPayload(row.userId, undefined, undefined, ((row.options ?? {}) as { sharedAgendas?: string[] }).sharedAgendas ?? []));
   });
 };
 

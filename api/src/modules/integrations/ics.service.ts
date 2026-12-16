@@ -97,7 +97,7 @@ export async function collectForIcs(
   const compartilhadas = escolhidas.length > 0
     ? escolhidas.filter((a) => new Set<string>(meusIds).has(a))
     : [];
-  const tasks = await prisma.task.findMany({
+  const tasksRaw = await prisma.task.findMany({
     where: {
       OR: [
         { userId, inPersonal: true },
@@ -113,6 +113,8 @@ export async function collectForIcs(
     },
     include: { category: true },
   });
+  // Categoria é de quem criou: o calendário não leva o nome da categoria alheia.
+  const tasks = tasksRaw.map((t) => (t.userId === userId ? t : { ...t, categoryId: null, category: null }));
 
   const extras = await getExtraOccurrencesForUser(userId, from, to);
   const extraByTask = new Map<string, string[]>();

@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { idParam, requireUser } from '../../lib/routes.js';
 import { addExtraOccurrence, createTask, deletePastEvents, deleteTask, listTasks, updateTask } from './tasks.service.js';
+import { listAgendas } from '../agendas/agendas.service.js';
 import { toggleStepCompletion } from '../completions/completions.service.js';
 
 // B7: formato e coerência, não só tipo.
@@ -114,6 +115,19 @@ export const tasksRoutes: FastifyPluginAsyncZod = async (app) => {
     const { type, includeDeleted } = request.query;
     const taskType = type === 'recurring' ? 'RECURRING' : type === 'scheduled' ? 'SCHEDULED' : undefined;
     return listTasks(userId, taskType, includeDeleted === true, { includeExternal: false, visibility: 'visible', agenda: request.query.agenda });
+  });
+
+  // As agendas da pessoa (id, nome, papel). Mora sob `/tasks` de propósito: o token do MCP
+  // alcança `/tasks` mas NUNCA `/agendas` (pessoas e convite só no app), e a IA precisa
+  // saber em quais agendas pode pôr um item. Só leitura, só o que ela mesma integra.
+  app.get('/agendas', async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    const agendas = await listAgendas(userId);
+    return [
+      { id: 'personal', nome: 'Pessoal', papel: 'ADMIN' },
+      ...agendas.map((a) => ({ id: a.id, nome: a.name, papel: a.role })),
+    ];
   });
 
   app.post('/', { schema: { body: taskInputSchema } }, async (request, reply) => {

@@ -132,7 +132,7 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 |---|---|---|
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
 | Feriados | Offline, sem chave. Nacionais e estaduais vêm da `date-holidays`; os **municipais** de uma tabela derivada (§6.1). Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`ibge`** | `integrations/holidays.service.ts` |
-| Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
+| Widget | JSON pequeno de campos estáveis (opção `sharedAgendas`: agendas compartilhadas que entram), lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
 | MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (19 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
 
 ### 6.2 MCP aberto a todos: o que o token alcança

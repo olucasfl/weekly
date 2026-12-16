@@ -61,8 +61,9 @@ contra a API rodando na sua máquina.
 | Tool | Para |
 |---|---|
 | `weekly_get_week` | As ocorrências de uma semana ou faixa, com feito/pulado/etapas |
+| `weekly_list_agendas` | As agendas da pessoa (Pessoal + compartilhadas) e o papel dela em cada uma. **Chame antes de criar item** |
 | `weekly_list_items` | Os itens cadastrados, com a regra de recorrência de cada um |
-| `weekly_create_item` | Criar rotina ou evento |
+| `weekly_create_item` | Criar rotina ou evento. **`agendaIds` é obrigatório** (`"personal"` = Pessoal): sem ele nada é criado e a IA é mandada perguntar |
 | `weekly_update_item` | Editar um item |
 | `weekly_mark` | Marcar feito / não feito / pulado |
 | `weekly_list_categories` | As categorias, com id e cor |

@@ -63,7 +63,7 @@ export type HolidayOptions = {
 
 export type McpOptions = { access: 'read' | 'readwrite' };
 
-export type WidgetOptions = Record<string, never>;
+export type WidgetOptions = { sharedAgendas?: string[] };
 
 export const DEFAULTS: Record<IntegrationKind, unknown> = {
   ics: {
@@ -90,7 +90,7 @@ export const DEFAULTS: Record<IntegrationKind, unknown> = {
    */
   holidays: { scope: 'national', years: 'current+next' } satisfies HolidayOptions,
   mcp: { access: 'read' } satisfies McpOptions,
-  widget: {},
+  widget: { sharedAgendas: [] } satisfies WidgetOptions,
 };
 
 /* ─── token ───────────────────────────────────────────────────────────────── */

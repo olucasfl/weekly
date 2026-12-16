@@ -371,6 +371,8 @@ function HolidaysBlock({ integration, onChange, busy }: BlockProps) {
 /* ─── widget ──────────────────────────────────────────────────────────────── */
 
 function WidgetBlock({ integration, onChange, busy }: BlockProps) {
+  const { data: agendas = [] } = useAgendas();
+  const incluidas = (integration.options as { sharedAgendas?: string[] }).sharedAgendas ?? [];
   return (
     <Opener
       icon={<LayoutGrid size={18} />}
@@ -399,6 +401,21 @@ function WidgetBlock({ integration, onChange, busy }: BlockProps) {
                 <AlertTriangle size={15} aria-hidden />
                 <span><strong>Este link também é a senha.</strong> Vale o mesmo cuidado do calendário.</span>
               </p>
+              {agendas.length > 0 && (
+                <Labelled label="Agendas compartilhadas" hint="Os itens delas entram no widget, junto com os seus. Sair da agenda tira do widget sozinho.">
+                  <div className="agenda-tags">
+                    {agendas.map((a) => {
+                      const on = incluidas.includes(a.id);
+                      return (
+                        <button key={a.id} type="button" className="chip" aria-pressed={on}
+                                onClick={() => onChange({ options: { sharedAgendas: on ? incluidas.filter((x) => x !== a.id) : [...incluidas, a.id] } })}>
+                          <span className="agenda-dot" style={{ background: a.color }} aria-hidden /> {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Labelled>
+              )}
               <button
                 type="button" className="btn btn--ghost" disabled={busy}
                 onClick={() => onChange({ rotate: true })}

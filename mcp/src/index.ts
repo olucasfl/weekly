@@ -56,6 +56,11 @@ function asText(value: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] };
 }
 
+/** `agendaIds` da IA → o que a API entende: `"personal"` vira `inPersonal`. */
+function lugares(agendaIds: string[]) {
+  return { inPersonal: agendaIds.includes('personal'), agendaIds: agendaIds.filter((a) => a !== 'personal') };
+}
+
 const server = new McpServer({ name: 'weekly', version: '1.0.0' });
 
 /* ─── 1. a semana ─────────────────────────────────────────────────────────── */
@@ -66,10 +71,12 @@ server.tool(
   {
     weekStart: z.string().describe('Primeiro dia da faixa, YYYY-MM-DD. Segunda ou domingo, conforme a preferência do usuário.'),
     to: z.string().optional().describe('Último dia da faixa, YYYY-MM-DD. Sem ele, são 7 dias.'),
+    agendaId: z.string().optional().describe('Só desta agenda: "personal" ou o id de weekly_list_agendas. Omitido: todas.'),
   },
-  async ({ weekStart, to }) => {
-    const qs = new URLSearchParams({ weekStart });
-    if (to) qs.set('to', to);
+  async ({ weekStart, to, agendaId }) => {
+    // A API lê `from`/`to` (ou `start` para 7 dias); `weekStart` não existe lá.
+    const qs = new URLSearchParams(to ? { from: weekStart, to } : { start: weekStart });
+    if (agendaId) qs.set('agenda', agendaId);
     return asText(await call(`/week?${qs}`));
   },
 );
@@ -78,9 +85,16 @@ server.tool(
 
 server.tool(
   'weekly_list_items',
-  'Lista as rotinas e eventos cadastrados, com a regra de recorrência de cada um. Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
+  'Lista as rotinas e eventos cadastrados (da Pessoal e das agendas compartilhadas), com a regra de recorrência de cada um e em quais agendas está. Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
+  { agendaId: z.string().optional().describe('"personal" ou o id de weekly_list_agendas. Omitido: todas.') },
+  async ({ agendaId }) => asText(await call(agendaId ? `/tasks?agenda=${encodeURIComponent(agendaId)}` : '/tasks')),
+);
+
+server.tool(
+  'weekly_list_agendas',
+  'Lista as agendas da pessoa: a Pessoal ("personal") e as compartilhadas de que ela participa, com o papel dela (VIEW só vê; PARTICIPATE cria e marca; EDIT_ALL edita tudo; ADMIN gerencia). Chame antes de criar itens ou metas. Convidar gente e mudar permissões só se faz no app.',
   {},
-  async () => asText(await call('/tasks')),
+  async () => asText(await call('/tasks/agendas')),
 );
 
 /* ─── 3. criar ────────────────────────────────────────────────────────────── */
@@ -107,8 +121,18 @@ server.tool(
     important: z.boolean().optional(),
     reminder: z.boolean().optional(),
     reminderMin: z.number().optional().describe('Minutos antes. 1440 ou mais vira lembrete do dia.'),
+    agendaIds: z.array(z.string()).optional().describe('OBRIGATÓRIO: em quais agendas o item vai — ids de weekly_list_agendas, "personal" para a Pessoal. Pode ser mais de uma (é um item só, que aparece em todas). Se a pessoa não disse, PERGUNTE: sem isto nada é criado.'),
   },
-  async (input) => asText(await call('/tasks', { method: 'POST', body: JSON.stringify(input) })),
+  async ({ agendaIds, ...input }) => {
+    if (!agendaIds || agendaIds.length === 0) {
+      return asText({
+        erro: 'Nada foi criado: falta saber em quais agendas o item vai.',
+        façaAgora: 'Chame weekly_list_agendas, pergunte à pessoa em quais agendas (pode ser mais de uma) e chame de novo com agendaIds.',
+        agendas: await call('/tasks/agendas'),
+      });
+    }
+    return asText(await call('/tasks', { method: 'POST', body: JSON.stringify({ ...input, ...lugares(agendaIds) }) }));
+  },
 );
 
 /* ─── 4. editar ───────────────────────────────────────────────────────────── */
@@ -119,8 +143,12 @@ server.tool(
   {
     id: z.string(),
     patch: z.record(z.unknown()).describe('Os campos a mudar, com os mesmos nomes de weekly_create_item.'),
+    agendaIds: z.array(z.string()).optional().describe('Muda as agendas do item (ids, "personal" para a Pessoal). Omitido: não mexe.'),
   },
-  async ({ id, patch }) => asText(await call(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })),
+  async ({ id, patch, agendaIds }) => asText(await call(`/tasks/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ ...patch, ...(agendaIds ? lugares(agendaIds) : {}) }),
+  })),
 );
 
 /* ─── 5. marcar ───────────────────────────────────────────────────────────── */
@@ -186,9 +214,9 @@ server.tool(
 
 server.tool(
   'weekly_list_goals',
-  'Lista as metas da semana, com o contador e se já foi batida.',
-  { weekStart: z.string().describe('YYYY-MM-DD, um dia da semana a olhar.') },
-  async ({ weekStart }) => asText(await call(`/goals?weekStart=${encodeURIComponent(weekStart)}`)),
+  'Lista as metas da semana (Pessoal e agendas compartilhadas), com o contador e se já foi batida.',
+  { weekStart: z.string().describe('YYYY-MM-DD, um dia da semana a olhar.'), agendaId: z.string().optional().describe('"personal" ou id de agenda. Omitido: todas.') },
+  async ({ weekStart, agendaId }) => asText(await call(`/goals?weekStart=${encodeURIComponent(weekStart)}${agendaId ? `&agenda=${encodeURIComponent(agendaId)}` : ''}`)),
 );
 
 server.tool(
@@ -199,8 +227,12 @@ server.tool(
     target: z.number().describe('1 a 99.'),
     weekStart: z.string().optional(),
     categoryId: z.string().optional(),
+    agendaId: z.string().optional().describe('Meta de uma agenda compartilhada (id de weekly_list_agendas): contador único, sem categoria. Omitido ou "personal": Pessoal.'),
   },
-  async (input) => asText(await call('/goals', { method: 'POST', body: JSON.stringify(input) })),
+  async (input) => asText(await call('/goals', {
+    method: 'POST',
+    body: JSON.stringify({ ...input, agendaId: input.agendaId === 'personal' ? undefined : input.agendaId }),
+  })),
 );
 
 server.tool(
