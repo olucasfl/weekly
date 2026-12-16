@@ -125,8 +125,8 @@ function GeralTab({ id }: { id: string }) {
       {agenda.role !== 'VIEW' && (
         <section className="card stack">
           <div className="col">
-            <span className="form-label">Trazer da Pessoal</span>
-            <span className="meta dim">Põe aqui itens que já são seus. Continua sendo um item só.</span>
+            <span className="form-label">Trazer itens de outra agenda</span>
+            <span className="meta dim">Escolha a Pessoal ou outra agenda sua e traga itens para esta. Continua sendo um item só.</span>
           </div>
           <Button variant="ghost" icon={<Download size={16} />} onClick={() => setTrazer(true)}>Escolher itens</Button>
         </section>

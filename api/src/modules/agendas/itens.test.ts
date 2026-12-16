@@ -60,8 +60,11 @@ vi.mock('../../lib/prisma.js', () => {
           return t;
         }),
         delete: vi.fn(async ({ where }: { where: { id: string } }) => { db.deletadas.push(where.id); }),
-        findMany: vi.fn(async ({ where }: { where: { userId: string; id?: { in: string[] }; agendas: { none: { agendaId: string } } } }) =>
-          db.tarefas.filter((t) => t.userId === where.userId && !t.agendas.includes(where.agendas.none.agendaId)
+        findMany: vi.fn(async ({ where }: { where: { userId?: string; inPersonal?: boolean; id?: { in: string[] }; agendas?: { some: { agendaId: string } }; NOT: { agendas: { some: { agendaId: string } } } } }) =>
+          db.tarefas.filter((t) => (where.userId === undefined || t.userId === where.userId)
+            && (where.inPersonal === undefined || t.inPersonal === where.inPersonal)
+            && (!where.agendas || t.agendas.includes(where.agendas.some.agendaId))
+            && !t.agendas.includes(where.NOT.agendas.some.agendaId)
             && (!where.id || where.id.in.includes(t.id)))),
       },
       taskAgenda: {
@@ -80,13 +83,13 @@ vi.mock('../../lib/prisma.js', () => {
       agendaLog: {
         create: vi.fn(async ({ data }: { data: { agendaId: string; action: string; actorId: string } }) => { db.logs.push(data); return data; }),
       },
-      agenda: { findMany: vi.fn(async () => []) },
+      agenda: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => ({ name: 'Coral' })) },
     },
   };
 });
 
 const { createTask, deleteTask, restoreItem } = await import('../tasks/tasks.service.js');
-const { trazerDaPessoal } = await import('./agendas.service.js');
+const { trazerItens } = await import('./agendas.service.js');
 const { markCompletion } = await import('../completions/completions.service.js');
 
 const novo = { title: 'Culto', type: 'SCHEDULED', weekdays: [], date: '2026-12-20', startTime: '19:00', reminder: false, reminderMin: 0, active: true } as never;
@@ -165,7 +168,7 @@ describe('apagar item de agenda compartilhada', () => {
   });
 });
 
-describe('trazer da Pessoal', () => {
+describe('trazer itens da Pessoal', () => {
   beforeEach(() => {
     db.tarefas.push(
       { id: 'dela1', userId: 'maria', title: 'Ensaio', inPersonal: true, archivedAt: null, agendas: [] },
@@ -173,19 +176,50 @@ describe('trazer da Pessoal', () => {
     );
   });
   it('quem só vê não traz (403); estranho recebe 404', async () => {
-    await expect(trazerDaPessoal('joao', 'igreja', null)).rejects.toMatchObject({ statusCode: 403 });
-    await expect(trazerDaPessoal('intruso', 'igreja', null)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(trazerItens('joao', 'igreja', 'personal', null)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(trazerItens('intruso', 'igreja', 'personal', null)).rejects.toMatchObject({ statusCode: 404 });
   });
   it('"todos" traz só o que é dela e ainda não está na agenda — item continua único', async () => {
-    const r = await trazerDaPessoal('maria', 'igreja', null);
+    const r = await trazerItens('maria', 'igreja', 'personal', null);
     expect(r).toEqual({ count: 1 });
     expect(db.tarefas.find((t) => t.id === 'dela1')!.agendas).toEqual(['igreja']);
     expect(db.tarefas.filter((t) => t.title === 'Ensaio')).toHaveLength(1);
     expect(db.logs.map((l) => l.action)).toEqual(['item.agendas']);
   });
   it('id de item alheio não entra (nem avisa que existe)', async () => {
-    const r = await trazerDaPessoal('maria', 'igreja', ['culto']);
+    const r = await trazerItens('maria', 'igreja', 'personal', ['culto']);
     expect(r).toEqual({ count: 0 });
     expect(db.tarefas.find((t) => t.id === 'culto')!.agendas).toEqual(['igreja']);
+  });
+});
+
+describe('trazer itens de outra agenda', () => {
+  beforeEach(() => {
+    db.membros.push(
+      { agendaId: 'coral', userId: 'maria', role: 'PARTICIPATE' },
+      { agendaId: 'coral', userId: 'pedro', role: 'EDIT_ALL' },
+      { agendaId: 'coral', userId: 'joao', role: 'VIEW' },
+    );
+    db.tarefas.push(
+      { id: 'c1', userId: 'maria', title: 'Ensaio', inPersonal: false, archivedAt: null, agendas: ['coral'] },
+      { id: 'c2', userId: 'ana', title: 'Apresentação', inPersonal: false, archivedAt: null, agendas: ['coral'] },
+    );
+  });
+  it('"Ver" na origem: 403; não-membro da origem: 404', async () => {
+    await expect(trazerItens('joao', 'igreja', 'coral', null)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(trazerItens('ana', 'igreja', 'coral', null)).rejects.toMatchObject({ statusCode: 404 });
+  });
+  it('Participar leva só o que ela mesma criou', async () => {
+    expect(await trazerItens('maria', 'igreja', 'coral', null)).toEqual({ count: 1 });
+    expect(db.tarefas.find((t) => t.id === 'c1')!.agendas).toEqual(['coral', 'igreja']);
+    expect(db.tarefas.find((t) => t.id === 'c2')!.agendas).toEqual(['coral']);
+  });
+  it('Editar tudo leva qualquer item da origem; log cita a origem', async () => {
+    db.membros.find((m) => m.agendaId === 'igreja' && m.userId === 'pedro')!.role = 'EDIT_ALL';
+    expect(await trazerItens('pedro', 'igreja', 'coral', ['c1', 'c2'])).toEqual({ count: 2 });
+    expect(db.logs).toHaveLength(2);
+  });
+  it('origem igual ao destino: 400', async () => {
+    await expect(trazerItens('maria', 'igreja', 'igreja', null)).rejects.toMatchObject({ statusCode: 400 });
   });
 });

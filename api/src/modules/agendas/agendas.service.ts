@@ -330,19 +330,36 @@ export async function prepararExclusaoDeConta(userId: string) {
 const MAX_TRAZER = 500;
 
 /**
- * "Trazer da Pessoal": põe itens que já são MEUS (e estão na minha Pessoal) também nesta
- * agenda. Continua sendo um item só — editar vale nos dois lugares, como sempre.
+ * "Trazer itens de X para esta agenda": X é a Pessoal ou OUTRA agenda da pessoa. O item
+ * continua sendo um só — passa a estar nas duas, e editar vale nas duas.
  *
- * Só o que é da própria pessoa: o filtro é por `userId`, então um id alheio simplesmente
- * não entra (nem avisa que existe). Feriado (`readOnly`/externo) fica de fora.
- * `taskIds: null` = todos os elegíveis (até 500).
+ * Quem tem o que tirar: só o que a pessoa **pode editar** na origem. Isso impede de
+ * vazar o conteúdo de uma agenda para outra: com "Participar" ela leva só o que ela
+ * mesma criou; com "Editar tudo"/"Admin", qualquer item da origem; com "Ver", nada (403).
+ * Id que não entra no filtro simplesmente não é trazido (nem avisa que existe).
+ * Feriado (`readOnly`/externo) fica de fora. `taskIds: null` = todos os elegíveis (até 500).
  */
-export async function trazerDaPessoal(userId: string, agendaId: string, taskIds: string[] | null) {
+export async function trazerItens(userId: string, agendaId: string, de: string, taskIds: string[] | null) {
   await requireRole(userId, agendaId, 'create');
+  if (de === agendaId) throw Object.assign(new Error('A origem é a própria agenda.'), { statusCode: 400 });
+
+  let origem: Record<string, unknown>;
+  let nomeOrigem = 'Pessoal';
+  if (de === 'personal') {
+    origem = { userId, inPersonal: true };
+  } else {
+    const papel = await requireMember(userId, de);                 // não-membro: 404
+    if (!roleCan(papel, 'editOwn')) {
+      throw Object.assign(new Error('Você só vê a agenda de origem; não dá para levar itens dela.'), { statusCode: 403 });
+    }
+    origem = { agendas: { some: { agendaId: de } }, ...(roleCan(papel, 'editAny') ? {} : { userId }) };
+    nomeOrigem = (await prisma.agenda.findUnique({ where: { id: de }, select: { name: true } }))?.name ?? 'outra agenda';
+  }
+
   const itens = await prisma.task.findMany({
     where: {
-      userId, inPersonal: true, archivedAt: null, readOnly: false, externalSource: 'manual',
-      agendas: { none: { agendaId } },
+      ...origem, archivedAt: null, readOnly: false, externalSource: 'manual',
+      NOT: { agendas: { some: { agendaId } } },
       ...(taskIds ? { id: { in: taskIds } } : {}),
     },
     select: { id: true, title: true },
@@ -352,7 +369,7 @@ export async function trazerDaPessoal(userId: string, agendaId: string, taskIds:
   await prisma.taskAgenda.createMany({ data: itens.map((i) => ({ taskId: i.id, agendaId })), skipDuplicates: true });
   const actor = await actorOf(userId);
   for (const i of itens) {
-    await registrar({ agendaId, actor, action: 'item.agendas', summary: `trouxe "${i.title}" da Pessoal`, taskId: i.id });
+    await registrar({ agendaId, actor, action: 'item.agendas', summary: `trouxe "${i.title}" de ${nomeOrigem}`, taskId: i.id });
   }
   return { count: itens.length };
 }

@@ -1,5 +1,5 @@
 /**
- * "Trazer da Pessoal": escolhe itens que já são seus e põe também nesta agenda.
+ * "Trazer itens": escolhe a origem (Pessoal ou outra agenda sua) e os itens que entram também nesta agenda.
  * Continua sendo um item só — editar vale nos dois lugares.
  */
 import { useMemo, useState } from 'react';
@@ -7,19 +7,27 @@ import { Check } from 'lucide-react';
 import { Sheet } from '../../components/Sheet';
 import { Button, ListSkeleton } from '../../components/ui';
 import { useToast } from '../../components/Toast';
-import { useBringFromPersonal, usePersonalItems } from '../../lib/hooks';
+import { useAgendas, useBringFromPersonal, useItemsFrom } from '../../lib/hooks';
 import { formatDayMonth } from '../../lib/date';
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 export function TrazerSheet({ agendaId, onClose }: { agendaId: string; onClose: () => void }) {
   const toast = useToast();
-  const { data = [], isLoading } = usePersonalItems();
+  const [de, setDe] = useState('personal');
+  const { data: agendas = [] } = useAgendas();
+  const { data = [], isLoading } = useItemsFrom(de);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  // Origem: Pessoal + outras agendas em que dá para levar itens (quem só vê não leva).
+  const origens = agendas.filter((a) => a.id !== agendaId && a.role !== 'VIEW');
+  const nomeOrigem = de === 'personal' ? 'Pessoal' : (agendas.find((a) => a.id === de)?.name ?? 'outra agenda');
   const bring = useBringFromPersonal(agendaId, (m) => toast.error(m));
 
   // Só os que ainda não estão nesta agenda.
-  const lista = useMemo(() => data.filter((i) => !(i.agendas ?? []).some((a) => a.id === agendaId)), [data, agendaId]);
+  const lista = useMemo(
+    () => data.filter((i) => i.canEdit !== false && !(i.agendas ?? []).some((a) => a.id === agendaId)),
+    [data, agendaId],
+  );
   const todos = lista.length > 0 && sel.size === lista.length;
 
   const toggle = (id: string) => setSel((s) => {
@@ -29,7 +37,7 @@ export function TrazerSheet({ agendaId, onClose }: { agendaId: string; onClose: 
   });
 
   function trazer() {
-    bring.mutate({ taskIds: [...sel] }, {
+    bring.mutate({ de, taskIds: [...sel] }, {
       onSuccess: (r) => { toast.show(r.count === 1 ? '1 item trazido.' : `${r.count} itens trazidos.`); onClose(); },
     });
   }
@@ -38,7 +46,7 @@ export function TrazerSheet({ agendaId, onClose }: { agendaId: string; onClose: 
     <Sheet
       open
       onClose={onClose}
-      title="Trazer da Pessoal"
+      title="Trazer itens"
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
@@ -49,12 +57,20 @@ export function TrazerSheet({ agendaId, onClose }: { agendaId: string; onClose: 
       )}
     >
       <p className="field-hint">
-        O item continua sendo um só: aparece na sua Pessoal e aqui, e editar vale nos dois lugares.
+        De qual agenda? O item continua sendo um só: aparece lá e aqui, e editar vale nos dois lugares.
       </p>
+      <div className="agenda-tags" role="group" aria-label="Origem">
+        <button type="button" className="chip chip--lg" aria-pressed={de === 'personal'} onClick={() => { setDe('personal'); setSel(new Set()); }}>Pessoal</button>
+        {origens.map((a) => (
+          <button key={a.id} type="button" className="chip chip--lg" aria-pressed={de === a.id} onClick={() => { setDe(a.id); setSel(new Set()); }}>
+            {a.name}
+          </button>
+        ))}
+      </div>
 
       {isLoading && <ListSkeleton rows={4} />}
       {!isLoading && lista.length === 0 && (
-        <p className="meta dim">Tudo da sua Pessoal já está nesta agenda (ou você ainda não criou nada).</p>
+        <p className="meta dim">Nada para trazer de {nomeOrigem}: tudo já está nesta agenda, ou você não pode levar itens de lá.</p>
       )}
 
       {lista.length > 0 && (

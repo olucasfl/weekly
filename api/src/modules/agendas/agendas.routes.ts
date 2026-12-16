@@ -3,7 +3,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { idParam, requireUser } from '../../lib/routes.js';
 import {
   acceptInvite, createAgenda, deleteAgenda, disableInvite, getAgenda, getInvite, leaveAgenda,
-  listAgendas, listMembers, trazerDaPessoal, previewInvite, removeMember, rotateInvite, setMemberRole, setMyNotify, updateAgenda,
+  listAgendas, listMembers, trazerItens, previewInvite, removeMember, rotateInvite, setMemberRole, setMyNotify, updateAgenda,
 } from './agendas.service.js';
 import { exportarAtividadeCsv, listarAtividade } from './agendaLog.service.js';
 import { ROLES } from './access.js';
@@ -127,18 +127,18 @@ export const agendasRoutes: FastifyPluginAsyncZod = async (app) => {
     return listarAtividade(userId, request.params.id, { actorId: q.pessoa, action: q.tipo, de: q.de, ate: q.ate, before: q.antes });
   });
 
-  /** Põe itens da minha Pessoal também nesta agenda (`taskIds`) ou todos (`todos: true`). */
+  /** Traz itens da Pessoal (`de: "personal"`, padrão) ou de outra agenda minha para esta (`taskIds` ou `todos: true`). */
   app.post('/:id/trazer', {
     schema: {
       params: idParam,
-      body: z.object({ taskIds: z.array(z.string().min(1)).max(500).optional(), todos: z.boolean().optional() })
+      body: z.object({ de: z.string().min(1).default('personal'), taskIds: z.array(z.string().min(1)).max(500).optional(), todos: z.boolean().optional() })
         .refine((b) => b.todos === true || (b.taskIds?.length ?? 0) > 0, 'Escolha os itens ou "todos".'),
     },
   }, async (request, reply) => {
     const userId = requireUser(request, reply);
     if (!userId) return reply;
-    const { taskIds, todos } = request.body;
-    return trazerDaPessoal(userId, request.params.id, todos ? null : taskIds!);
+    const { de, taskIds, todos } = request.body;
+    return trazerItens(userId, request.params.id, de, todos ? null : taskIds!);
   });
 
   /** A Atividade em CSV, para guardar fora do app (admin). */
