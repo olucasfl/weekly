@@ -133,6 +133,14 @@ O admin dá papéis; quem entra pelo link começa em **Ver**.
 | **Editar tudo** | ✓ | ✓ | ✓ | todos da agenda | — |
 | **Admin** | ✓ | ✓ | ✓ | todos | ✓ (pessoas, convite, apagar agenda) |
 
+**Editar e apagar valem para todas as agendas do item.** É um item só (ver §3.1):
+- quem tem permissão e **edita** → muda em todas as agendas onde ele está;
+- quem tem permissão e **apaga** → some de todas, inclusive da Pessoal de quem criou;
+- em item de agenda compartilhada, **apagar nunca é definitivo**: o item fica guardado e o admin
+  consegue **restaurar** pela Atividade (§2.9). "Apagar só este dia" também vale para todos.
+- Tirar um item de **uma** agenda (sem apagar) ou pô-lo em outra: quem pode editar o item, só entre
+  agendas onde tem pelo menos Participar. Estar ou não na **Pessoal** de quem criou só o criador muda.
+
 - Quem cria a agenda é Admin. Pode haver mais de um admin (na "Eu e Ana", os dois).
 - O último admin não pode sair nem se rebaixar sem passar o cargo.
 - **[DECIDIR]** "Ver" marca concluído? Proposta: **não** (você disse "apenas ver"). Pode virar uma
@@ -154,6 +162,41 @@ Só da **Pessoal** (o que está em Pessoal, inclusive os itens que também estã
 Sem seletor de agenda nessa tela. Se a Pessoal não tem nenhum item:
 
 > **Adicione algo na sua agenda pessoal para ver seu progresso**
+
+### 2.9 Atividade (log) — só o admin vê
+
+Aba **Atividade** dentro de cada agenda compartilhada, **visível só para Admin**. Uma linha do tempo
+de quem fez o quê, agrupada por dia:
+
+```
+  Hoje
+  14:32  Pedro editou "Ensaio sábado"        horário 19:00 → 19:30
+  11:05  Ana concluiu "Comprar velas"
+  09:40  Lucas deu "Editar tudo" para Pedro
+  Ontem
+  18:12  Maria apagou "Reunião de jovens"            [ Restaurar ]
+  17:50  Maria entrou pelo link                      (Ver)
+  15:02  Ana (via IA) criou "Culto domingo"
+```
+
+- Filtros: **pessoa**, **tipo** (itens, concluídos, pessoas, metas, convite) e **período**.
+- **Restaurar**: item apagado volta para todas as agendas onde estava (ver §2.6).
+- Marca **"via IA"** quando a ação veio do MCP — é a IA da pessoa escrevendo, e o admin precisa saber.
+- O log **não se edita nem se apaga** (nem o admin). Guardado por 12 meses.
+
+O que entra no log:
+
+| Grupo | Ações |
+|---|---|
+| Itens | criou · editou (campo: antes → depois) · apagou · restaurou · mudou de agenda |
+| Marcações | concluiu · desfez · pulou |
+| Metas | criou · editou · mudou a contagem · apagou |
+| Pessoas | entrou pelo link · mudou papel · removeu · saiu |
+| Agenda | renomeou · mudou cor · gerou/desligou o convite |
+
+**Privacidade do log.** Item que está na Igreja **e** na Pessoal de alguém: o log da Igreja guarda só o
+que é da Igreja (título, data, hora, notas). **Nunca** a categoria nem o lembrete pessoal do criador. Item
+que está só na Pessoal de alguém nunca vai para log nenhum.
 
 ## 3. Modelo de dados
 
@@ -179,6 +222,7 @@ Um item é **visível** para a pessoa X se:
 | `Agenda` | id, name, color, description, createdById | só compartilhadas |
 | `AgendaMember` | agendaId, userId, role (`VIEW`\|`PARTICIPATE`\|`EDIT_ALL`\|`ADMIN`), notify, joinedAt | `@@unique(agendaId, userId)` |
 | `AgendaInvite` | agendaId, tokenHash, enabled, createdAt, expiresAt? | token **em hash** (como o do MCP); gerar outro mata o anterior |
+| `AgendaLog` | id, agendaId, actorId, actorName (cópia), via (`app`\|`mcp`), action, taskId?, goalId?, targetUserId?, summary, changes (JSON antes/depois), createdAt | **só inserção**: nenhuma rota edita ou apaga; sobrevive à conta de quem agiu (por isso `actorName`) |
 | `TaskAgenda` | taskId, agendaId | `@@unique(taskId, agendaId)`; cascade ao apagar agenda |
 
 Colunas novas: `Task.inPersonal` (default `true`), `Goal.agendaId` (nulo = Pessoal), e em `Completion`
@@ -220,6 +264,7 @@ dela** (`isolamento.test.ts`), e compartilhar abre uma exceção controlada. A r
 |---|---|
 | `GET/POST /agendas`, `PATCH/DELETE /agendas/:id` | membro / qualquer logado / admin |
 | `GET /agendas/:id/members`, `PATCH/DELETE /agendas/:id/members/:userId` | membro / admin |
+| `GET /agendas/:id/atividade?pessoa=&tipo=&de=&ate=` · `POST /agendas/:id/atividade/:logId/restaurar` | **admin** |
 | `POST /agendas/:id/leave` | membro (menos o último admin) |
 | `POST /agendas/:id/invite` (gera/gira), `DELETE …/invite` (desliga) | admin |
 | `GET /convites/:codigo` (prévia, **público**), `POST /convites/:codigo/aceitar` | qualquer / logado |
@@ -264,12 +309,12 @@ Duas diferenças de propósito em relação ao que existe hoje:
 
 | Fase | Entrega | Visível? |
 |---|---|---|
-| **0 — Fundação** | Tabelas, função central de permissão, migration (nada muda para quem já usa), testes de isolamento | não |
-| **1 — Agendas e pessoas** | Tela Agendas (criar/editar/apagar/sair), abas Geral · Pessoas · Convite, fluxo do link com cadastro e redirecionamento | sim |
-| **2 — Itens nas agendas** | Seletor do topo, etiquetas no formulário, Semana/Agenda com cores e filtro, "quem criou", concluído compartilhado | sim |
-| **3 — Metas e Progresso** | Metas compartilhadas agrupadas, estado vazio do Progresso | sim |
+| **0 — Fundação** | Tabelas (inclusive `AgendaLog`), função central de permissão, função única `registrar()` do log, migration (nada muda para quem já usa), testes de isolamento | não |
+| **1 — Agendas e pessoas** | Tela Agendas (criar/editar/apagar/sair), abas Geral · Pessoas · Convite · **Atividade** (já registra entradas, papéis e convite), fluxo do link com cadastro e redirecionamento | sim |
+| **2 — Itens nas agendas** | Seletor do topo, etiquetas no formulário, Semana/Agenda com cores e filtro, "quem criou", concluído compartilhado, **log de itens e marcações + Restaurar** | sim |
+| **3 — Metas e Progresso** | Metas compartilhadas agrupadas (com log), estado vazio do Progresso | sim |
 | **4 — MCP e avisos** | Tools com agenda obrigatória, push para membros, mute por agenda | sim |
-| **5 — Acabamento** | `.ics`/widget por agenda, "Concluído por…", histórico de quem mudou | sim |
+| **5 — Acabamento** | `.ics`/widget por agenda, exportar o log | sim |
 
 A Fase 0 é onde se ganha ou perde a segurança. Eu **não começaria a 1 sem a 0 testada**.
 
@@ -286,24 +331,21 @@ com `npx prisma migrate deploy`, sem tocar nos dados.
 | 4 | Filtro do topo ao abrir o app | **sempre volta para Todas** (exceto ao chegar por convite) |
 | 5 | Quem sai da agenda ou apaga a conta: itens que criou | **ficam** |
 | 6 | Meta compartilhada | **contador manual na v1; automático por categoria só na Pessoal** |
-| 7 | Quem muda as agendas de um item que já existe | **em aberto** (ver abaixo) |
+| 7 | Editar/apagar/mudar agenda de um item | **quem tem permissão faz, e vale para todas as agendas do item** (ver §2.6) |
+| 13 | Log de atividade | **sim, só admin vê, tela própria, com Restaurar** (§2.9) |
 | 8 | Push de item compartilhado | **ligado por padrão, com opção de desligar por agenda** |
 | 9 | Papéis | **Ver, Participar, Editar tudo, Admin**; o último admin não sai sem passar o cargo |
 | 10 | Categoria em item compartilhado | **pessoal; os outros não veem. Vale a cor da agenda** |
 | 11 | MCP | **todas as agendas**; convidar e mudar permissão só no app |
 | 12 | Limites (10 agendas por pessoa, 30 membros por agenda) | proposta mantida, sem objeção |
 
-### Em aberto: #7 — mexer em "onde o item mora"
+### Um detalhe para confirmar
 
-Um item pode estar em várias agendas. A pergunta é quem, **depois de criado**, pode tirá-lo de uma
-agenda ou pô-lo em outra.
-
-- **A (proposta):** o **criador** decide, só entre agendas onde ele tem pelo menos Participar. O
-  **admin** de uma agenda pode tirar qualquer item **daquela agenda**. Ninguém mexe na **Pessoal** de
-  outra pessoa (o item continua na Pessoal de quem o criou, não importa o que aconteça).
-- **B:** quem pode **editar** o item também pode mexer nas agendas dele.
+Como apagar vale para todas, quem tem "Editar tudo" na Igreja pode apagar um item que **também está
+na Pessoal de outra pessoa** — e ele some de lá. Está de acordo com o que você disse, e o log + o
+**Restaurar** do admin são a rede. Se preferir que a Pessoal de quem criou seja intocável, é só dizer.
 
 ## 9. Próximo passo
 
-Fechando o #7, começa a **Fase 0** (tabelas + função central de permissão + testes de que quem não é
+Com isso, começa a **Fase 0** (tabelas + função central de permissão + testes de que quem não é
 membro não alcança nada), sem nenhuma tela nova.
