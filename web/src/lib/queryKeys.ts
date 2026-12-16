@@ -20,16 +20,16 @@ export const qk = {
   week: {
     all: ['week'] as const,
     /** Uma semana de 7 dias. */
-    one: (weekStart: string) => ['week', 'week', weekStart] as const,
+    one: (weekStart: string, agenda = 'all') => ['week', 'week', weekStart, agenda] as const,
     /** Uma faixa arbitrária de dias (o mês do MonthView em 1 request — ideia B1). */
-    range: (from: string, to: string) => ['week', 'range', from, to] as const,
+    range: (from: string, to: string, agenda = 'all') => ['week', 'range', from, to, agenda] as const,
   },
 
   /** Rotinas e eventos — `GET /tasks?type=`. */
   tasks: {
     all: ['tasks'] as const,
-    list: (scope: TaskScope = 'all', includeDeleted = false) =>
-      ['tasks', 'list', scope, includeDeleted] as const,
+    list: (scope: TaskScope = 'all', includeDeleted = false, agenda = 'all') =>
+      ['tasks', 'list', scope, includeDeleted, agenda] as const,
     one: (id: string) => ['tasks', 'one', id] as const,
   },
 

@@ -20,7 +20,7 @@ import { WeekRingLockup } from './WeekRing';
 
 const TABS = [
   { to: '/',          Icon: CalendarDays, label: 'Semana' },
-  { to: '/agenda',    Icon: ListTodo,     label: 'Agenda' },
+  { to: '/agenda',    Icon: ListTodo,     label: 'Rotinas' },
   { to: '/metas',     Icon: Target,       label: 'Metas' },
   { to: '/progresso', Icon: BarChart2,    label: 'Progresso' },
   { to: '/perfil',    Icon: User,         label: 'Perfil' },

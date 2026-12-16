@@ -24,7 +24,8 @@ import { CategoryPicker } from '../../components/CategoryPicker';
 import {
   Badge, Button, Chip, Field, Input, Select, SwitchRow, Textarea,
 } from '../../components/ui';
-import { useSaveItem } from '../../lib/hooks';
+import { useAgendas, useSaveItem } from '../../lib/hooks';
+import { currentAgenda } from '../../store/agendaFilter';
 import { addDaysISO, mondayOfISO, orderedDayNames, orderedWeekdays, todayISO } from '../../lib/date';
 import { DAY_NAMES, MONTH_NAMES_FULL, REMINDER_OPTIONS, COUNTDOWN_OPTIONS } from '../../lib/constants';
 import type { Item, ItemDraft, Recurrence } from '../../lib/types';
@@ -68,6 +69,10 @@ export function emptyDraft(date = todayISO()): ItemDraft {
     monthlyWeekday: null,
     monthlyWeek: null,
     yearlyMonth: null,
+    // Pré-seleção = o filtro do topo (Todas → Pessoal).
+    inPersonal: currentAgenda() === 'all' || currentAgenda() === 'personal',
+    agendaIds: currentAgenda() === 'all' || currentAgenda() === 'personal' ? [] : [currentAgenda()],
+    mine: true,
   };
 }
 
@@ -95,6 +100,9 @@ export function draftFromItem(item: Item): ItemDraft {
     monthlyWeekday: item.monthlyWeekday ?? null,
     monthlyWeek: item.monthlyWeek ?? null,
     yearlyMonth: item.yearlyMonth ?? null,
+    inPersonal: item.inPersonal ?? true,
+    agendaIds: (item.agendas ?? []).map((a) => a.id),
+    mine: item.createdBy ? item.createdBy.isMe !== false : true,
   };
 }
 
@@ -121,6 +129,10 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
   const pristine = useRef(base);
 
   const save = useSaveItem(onError);
+  const { data: agendas = [] } = useAgendas();
+  // Só dá para pôr o item onde se pode criar (Ver não cria) — mas mantém as que ele já está.
+  const escolhiveis = agendas.filter((a) => a.role !== 'VIEW' || draft.agendaIds.includes(a.id));
+  const mostrarAgendas = escolhiveis.length > 0;
 
   useEffect(() => {
     if (!open) return;
@@ -221,7 +233,15 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
       return;
     }
 
+    if (!draft.inPersonal && draft.agendaIds.length === 0) {
+      onError('Escolhe pelo menos uma agenda para o item.');
+      return;
+    }
+
     const body = {
+      agendaIds: draft.agendaIds,
+      // Só quem criou decide a Pessoal; categoria e lembrete também são dele.
+      ...(draft.mine ? { inPersonal: draft.inPersonal } : {}),
       title,
       type: draft.type,
       weekdays: draft.type === 'RECURRING' ? draft.weekdays : [],
@@ -231,7 +251,7 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
       endTime: draft.endTime || undefined,
       reminder: draft.reminder,
       reminderMin: draft.reminderMin,
-      categoryId: draft.categoryId,
+      ...(draft.mine ? { categoryId: draft.categoryId } : {}),
       active: draft.active,
       notes: draft.notes,
       recurrenceType: draft.type === 'RECURRING' ? draft.recurrenceType : 'weekly',
@@ -479,6 +499,31 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
         </section>
 
         {/* ─── como aparece ─────────────────────────────────────────── */}
+        {mostrarAgendas && (
+          <section className="form-sec">
+            <h3 className="form-sec__title">Em quais agendas</h3>
+            <div className="agenda-tags" role="group" aria-label="Agendas do item">
+              {draft.mine && (
+                <button type="button" className="chip chip--lg" aria-pressed={draft.inPersonal}
+                        onClick={() => set('inPersonal', !draft.inPersonal)}>
+                  Pessoal
+                </button>
+              )}
+              {escolhiveis.map((a) => {
+                const on = draft.agendaIds.includes(a.id);
+                return (
+                  <button key={a.id} type="button" className="chip chip--lg" aria-pressed={on}
+                          onClick={() => set('agendaIds', on ? draft.agendaIds.filter((x) => x !== a.id) : [...draft.agendaIds, a.id])}>
+                    <span className="agenda-dot" style={{ background: a.color }} aria-hidden /> {a.name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="form-hint">É um item só: editar ou apagar vale em todas as agendas dele.</p>
+          </section>
+        )}
+
+        {draft.mine && (
         <section className="form-sec">
           <h3 className="form-sec__title">Categoria</h3>
 
@@ -496,6 +541,7 @@ export function ItemForm({ open, onClose, id, initial, onSaved, onError }: ItemF
               />
           </div>
         </section>
+        )}
 
         {/* ─── U2: mais opções ───────────────────────────────────────── */}
         <div className="stack">

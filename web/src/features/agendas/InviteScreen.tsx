@@ -6,6 +6,7 @@
  * e quando ela entra, cai direto na agenda — sem ninguém colar link de novo.
  * Com conta: um toque para entrar (e entra sozinho se acabou de vir do login/cadastro).
  */
+import { useAgendaFilter } from '../../store/agendaFilter';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,7 +44,9 @@ export function InviteScreen() {
       const r = await api<{ agendaId: string }>(`/convites/${codigo}/aceitar`, { method: 'POST' });
       pendingInvite.clear();
       await qc.invalidateQueries({ queryKey: qk.agendas.all });
-      navigate(`/agendas/${r.agendaId}`, { replace: true });
+      // Chegou por convite: abre já filtrando por esta agenda (a única vez que o filtro não começa em Todas).
+      useAgendaFilter.getState().set(r.agendaId);
+      navigate('/', { replace: true });
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não deu para entrar na agenda.');
       setEntrando(false);

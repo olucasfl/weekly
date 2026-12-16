@@ -37,6 +37,15 @@ export type Item = {
   important: boolean;
   countdownDays?: number | null;
   steps?: TaskStep[];
+} & Shared;
+
+/** O que as agendas compartilhadas acrescentam a um item (lista) ou ocorrência (semana). */
+export type Shared = {
+  createdBy?: { id: string; name: string; isMe?: boolean } | null;
+  agendas?: { id: string; name: string; color: string }[];
+  inPersonal?: boolean;
+  canEdit?: boolean;
+  canMark?: boolean;
 };
 
 /** O que `GET /week` devolve: a ocorrência já cruzada com o estado do dia. */
@@ -61,7 +70,9 @@ export type Occurrence = {
   /** I6: feriado e afins — sem lápis, sem lixeira, fora do progresso. */
   readOnly?: boolean;
   externalSource?: string;
-};
+  /** Quem concluiu (vale para todos da agenda). */
+  doneBy?: { id: string; name: string | null } | null;
+} & Shared;
 
 /** Uma integração da Etapa 4, como `GET /integrations` devolve. */
 export type Integration = {
@@ -130,6 +141,11 @@ export type ItemDraft = {
   monthlyWeekday: number | null;
   monthlyWeek: number | null;
   yearlyMonth: number | null;
+  /** Onde o item mora: a Pessoal de quem criou e/ou agendas compartilhadas. */
+  inPersonal: boolean;
+  agendaIds: string[];
+  /** O item é meu? (Só o criador decide a Pessoal; categoria e lembrete também são dele.) Não vai no corpo. */
+  mine: boolean;
 };
 
 /**
@@ -178,6 +194,9 @@ export type AgendaLogEntry = {
   summary: string;
   changes: Record<string, { de: unknown; para: unknown }> | null;
   createdAt: string;
+  taskId?: string | null;
+  /** O item apagado ainda está apagado — o botão Restaurar só aparece então. */
+  restauravel?: boolean;
 };
 
 export type InvitePreview = { name: string; color: string; invitedBy: string | null };

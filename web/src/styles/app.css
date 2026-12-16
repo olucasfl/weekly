@@ -888,3 +888,18 @@ button.agenda-card:active { background: var(--surface-2); }
 }
 .invite-card__title { margin: 0; font-family: var(--font-display); font-size: var(--fs-title); font-weight: 600; }
 .invite-card .stack { width: 100%; }
+
+
+/* ── agendas compartilhadas: seletor do topo, etiquetas, cartão ─────────────── */
+.agenda-switch {
+  display: flex; gap: var(--sp-2); overflow-x: auto; padding: 0 0 var(--sp-3);
+  margin-bottom: var(--sp-2); scrollbar-width: none;
+}
+.agenda-switch::-webkit-scrollbar { display: none; }
+.agenda-switch .chip { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.agenda-switch__manage { color: var(--text-dim); text-decoration: none; }
+.agenda-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.agenda-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.agenda-tags .chip { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.form-hint { margin: var(--sp-2) 0 0; font-size: 13px; color: var(--text-dim); }
+.item__agenda { display: inline-flex; align-items: center; gap: 5px; }

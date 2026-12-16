@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CategoryPicker } from '../../components/CategoryPicker';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, CheckCheck, ChevronLeft, ChevronRight, LayoutGrid, List, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
+import { AgendaSwitcher } from '../../components/AgendaSwitcher';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { Sheet } from '../../components/Sheet';
@@ -253,6 +254,8 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
             />
           </div>
         </header>
+
+        <AgendaSwitcher />
 
         <div className="week-toolbar">
           <Segmented

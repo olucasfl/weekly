@@ -45,6 +45,10 @@ export function ItemCard({
    * próximo sync desfazia.
    */
   const locked = item.readOnly === true;
+  // Agenda compartilhada: quem só vê não marca; quem não pode editar não vê lápis nem lixeira.
+  const noMark = item.canMark === false;
+  const noEdit = item.canEdit === false;
+  const sharedBy = item.createdBy && item.createdBy.isMe === false ? item.createdBy.name : null;
 
   /*
    * F8: pulado é um terceiro estado, não "meio feito".
@@ -61,7 +65,7 @@ export function ItemCard({
   const swipe = useSwipe({
     onRight: () => onToggle(!item.done),
     onLeft: onSwipeAway,
-    disabled: item.isMultiDay || locked,
+    disabled: item.isMultiDay || locked || noMark,
   });
   const committing = Math.abs(swipe.dx) > 120 * SWIPE_COMMIT;
 
@@ -91,7 +95,7 @@ export function ItemCard({
       )}
       {color && <span className="item__bar" style={{ background: color }} aria-hidden />}
 
-      {locked ? (
+      {locked || noMark ? (
         // Um ponto no lugar da caixa: marca a coluna sem prometer um toque que não
         // faz nada. `aria-hidden` porque a informação já está no título do item.
         <span className="item__dot" aria-hidden />
@@ -117,6 +121,15 @@ export function ItemCard({
           {skipped && <span className="chip chip--skip">pulei</span>}
           {showDate && <span>{formatDayMonth(item.date)}</span>}
           {time && <span className="tnum">{time}</span>}
+          {(item.agendas ?? []).map((a) => (
+            <span key={a.id} className="item__agenda">
+              <span className="agenda-dot" style={{ background: a.color }} aria-hidden />{a.name}
+            </span>
+          ))}
+          {sharedBy && <span className="item__meta--full">por {sharedBy}</span>}
+          {item.done && item.doneBy?.name && item.doneBy.id !== item.createdBy?.id && (
+            <span className="item__meta--full">feito por {item.doneBy.name}</span>
+          )}
           {item.category && <span className="item__meta--full">{item.category.name}</span>}
           {item.type === 'SCHEDULED' && !item.isMultiDay && (
             <span className="item__meta--full">evento</span>
@@ -160,7 +173,7 @@ export function ItemCard({
       <div className="item__actions">
         {/* F8: pular é o terceiro caminho, ao lado de feito e de não feito. Só
             aparece em item ainda não marcado, ou já pulado (para desfazer). */}
-        {!locked && onSkip && !item.done && (
+        {!locked && !noMark && onSkip && !item.done && (
           <IconButton
             label={skipped ? `Não pulei ${item.title}` : `Pulei ${item.title}`}
             onClick={() => { tap(); onSkip(!skipped); }}
@@ -168,17 +181,17 @@ export function ItemCard({
             {skipped ? <Undo2 size={17} /> : <SkipForward size={17} />}
           </IconButton>
         )}
-        {!locked && onEdit && (
+        {!locked && !noEdit && onEdit && (
           <IconButton label={`Editar ${item.title}`} onClick={onEdit}>
             <Pencil size={17} />
           </IconButton>
         )}
-        {!locked && onDuplicate && (
+        {!locked && !noEdit && onDuplicate && (
           <IconButton label={`Duplicar ${item.title}`} onClick={onDuplicate}>
             <Copy size={17} />
           </IconButton>
         )}
-        {!locked && onDelete && (
+        {!locked && !noEdit && onDelete && (
           <IconButton label={`Apagar ${item.title}`} danger onClick={onDelete}>
             <Trash2 size={17} />
           </IconButton>

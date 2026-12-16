@@ -10,6 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ChevronDown, Pause, Pencil, Play, Plus, Search, Tag, Trash2 } from 'lucide-react';
+import { AgendaSwitcher } from '../../components/AgendaSwitcher';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
 import {
@@ -171,7 +172,7 @@ export function AgendaScreen() {
         <header className="screen-head">
           <div className="screen-head__text">
             <div className="screen-head__eyebrow">Tudo o que existe</div>
-            <h1 className="screen-head__title">Agenda</h1>
+            <h1 className="screen-head__title">Rotinas</h1>
           </div>
           <div className="screen-head__actions">
             <Button size="sm" variant="ghost" icon={<Tag size={16} />}
@@ -180,6 +181,8 @@ export function AgendaScreen() {
             </Button>
           </div>
         </header>
+
+        <AgendaSwitcher />
 
         <div className="stack" style={{ marginBottom: 'var(--sp-6)' }}>
           <Segmented

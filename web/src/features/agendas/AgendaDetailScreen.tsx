@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Bot, Check, Copy, Link2, Pencil, Share2, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bot, Check, Copy, Link2, Pencil, Share2, Trash2, Undo2, X } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
 import {
@@ -16,6 +16,7 @@ import { useToast } from '../../components/Toast';
 import {
   useAgenda, useAgendaInvite, useAgendaLog, useAgendaMembers, useDeleteAgenda, useDisableInvite,
   useLeaveAgenda, useRemoveMember, useRotateInvite, useSetMemberRole, useSetMyNotify, useUpdateAgenda,
+  useRestoreItem,
 } from '../../lib/hooks';
 import type { AgendaLogEntry, AgendaRole } from '../../lib/types';
 import { AgendaFormSheet } from './AgendaFormSheet';
@@ -412,6 +413,8 @@ function mudancas(c: AgendaLogEntry['changes']) {
 function AtividadeTab({ id }: { id: string }) {
   const [tipo, setTipo] = useState('');
   const q = useAgendaLog(id, tipo, true);
+  const toast = useToast();
+  const restaurar = useRestoreItem(id, (m) => toast.error(m));
   const linhas = (q.data?.pages ?? []).flat();
 
   const grupos: { dia: string; itens: AgendaLogEntry[] }[] = [];
@@ -449,6 +452,13 @@ function AtividadeTab({ id }: { id: string }) {
                   </span>
                   {mudancas(l.changes) && <span className="log-row__changes">{mudancas(l.changes)}</span>}
                 </span>
+                {l.restauravel && l.taskId && (
+                  <Button size="sm" variant="ghost" icon={<Undo2 size={14} />}
+                          loading={restaurar.isPending && restaurar.variables === l.taskId}
+                          onClick={() => restaurar.mutate(l.taskId!)}>
+                    Restaurar
+                  </Button>
+                )}
               </div>
             ))}
           </div>

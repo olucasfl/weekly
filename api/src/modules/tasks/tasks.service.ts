@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma.js';
 import { assertOwnCategory } from '../categories/categories.service.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 import {
-  personalTaskWhere, requireCanCreateIn, requireItemEdit, requireRole, taskScopeWhere, visibleTaskWhere,
+  capabilitiesFor, personalTaskWhere, requireCanCreateIn, requireItemEdit, requireRole, taskScopeWhere, visibleTaskWhere,
 } from '../agendas/access.js';
 import { actorOf, diffCampos, logItem, type Via } from '../agendas/itemLog.js';
 
@@ -89,9 +89,11 @@ export async function listTasks(
       agendas: { select: { agenda: { select: { id: true, name: true, color: true } } } },
     },
   });
+  const caps = await capabilitiesFor(userId);
   return rows.map(({ user, agendas, ...t }) => {
     const mine = t.userId === userId;
     return {
+      ...caps({ userId: t.userId, inPersonal: t.inPersonal, agendaIds: agendas.map((a) => a.agenda.id) }),
       ...t,
       // Categoria é da pessoa: quem vê o item de outra pessoa não vê a dela.
       ...(mine ? {} : { categoryId: null, category: null }),

@@ -13,7 +13,9 @@ import type { Occurrence } from './types';
  * vermelho: evento é data marcada, a coisa que não se repete e por isso não
  * pode passar batida. Rotina sem categoria segue neutra — ela volta amanhã.
  */
-export function occurrenceColor(o: Pick<Occurrence, 'type' | 'category'>): string | undefined {
+export function occurrenceColor(o: Pick<Occurrence, 'type' | 'category' | 'agendas'>): string | undefined {
   if (o.category?.color) return o.category.color;
+  // Item de agenda compartilhada, sem categoria (categoria é de quem criou): vale a cor da agenda.
+  if (o.agendas?.length) return o.agendas[0].color;
   return o.type === 'SCHEDULED' ? 'var(--event)' : undefined;
 }

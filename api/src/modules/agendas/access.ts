@@ -131,6 +131,23 @@ export async function taskScopeWhere(userId: string, agenda?: string) {
   return agendaTaskWhere(agenda);
 }
 
+/**
+ * O que a pessoa pode fazer com cada item de uma LISTA (uma consulta de papéis só,
+ * em vez de uma por item). Mesma regra de `itemAccess`.
+ */
+export async function capabilitiesFor(userId: string) {
+  const meus = await prisma.agendaMember.findMany({ where: { userId }, select: { agendaId: true, role: true } });
+  const papel = new Map(meus.map((m) => [m.agendaId, m.role as Role]));
+  return (t: { userId: string; inPersonal: boolean; agendaIds: string[] }) => {
+    const dono = t.userId === userId && t.inPersonal;
+    const algum = (a: Action) => t.agendaIds.some((id) => roleCan(papel.get(id), a));
+    return {
+      canMark: dono || algum('mark'),
+      canEdit: dono || algum(t.userId === userId ? 'editOwn' : 'editAny'),
+    };
+  };
+}
+
 export type ItemAccess = { canView: true; canMark: boolean; canEdit: boolean; isCreator: boolean; ownerId: string; agendaIds: string[]; inPersonal: boolean; title: string };
 
 /**

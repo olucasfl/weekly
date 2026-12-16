@@ -10,29 +10,33 @@ import { api } from './api';
 import { invalidationGroups, qk } from './queryKeys';
 import type { AgendaInvite, AgendaLogEntry, AgendaMember, AgendaRole, AgendaSummary, Category, Dashboard, Goal, HolidayCity, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
 import { weekEndISO } from './date';
+import { agendaParam, currentAgenda, useAgendaFilter } from '../store/agendaFilter';
 
 /* ─── leitura ─────────────────────────────────────────────────────────────── */
 
 export function useWeek(weekStart: string) {
+  const agenda = useAgendaFilter((s) => s.agenda);
   return useQuery<Occurrence[]>({
-    queryKey: qk.week.one(weekStart),
-    queryFn: () => api(`/week?start=${weekStart}`),
+    queryKey: qk.week.one(weekStart, agenda),
+    queryFn: () => api(`/week?start=${weekStart}${agendaParam(agenda)}`),
   });
 }
 
 /** B1: o mês inteiro num request só, em vez de um por semana. */
 export function useRange(from: string, to: string, enabled = true) {
+  const agenda = useAgendaFilter((s) => s.agenda);
   return useQuery<Occurrence[]>({
-    queryKey: qk.week.range(from, to),
-    queryFn: () => api(`/week?from=${from}&to=${to}`),
+    queryKey: qk.week.range(from, to, agenda),
+    queryFn: () => api(`/week?from=${from}&to=${to}${agendaParam(agenda)}`),
     enabled,
   });
 }
 
 export function useItems(scope: 'all' | 'recurring' | 'scheduled' = 'all', enabled = true) {
+  const agenda = useAgendaFilter((s) => s.agenda);
   return useQuery<Item[]>({
-    queryKey: qk.tasks.list(scope),
-    queryFn: () => api(scope === 'all' ? '/tasks' : `/tasks?type=${scope}`),
+    queryKey: qk.tasks.list(scope, false, agenda),
+    queryFn: () => api((scope === 'all' ? '/tasks' : `/tasks?type=${scope}`) + agendaParam(agenda, scope === 'all')),
     enabled,
   });
 }
@@ -95,7 +99,7 @@ export function useInvalidate() {
  */
 export function useToggleDone(weekStart: string, onError: (msg: string) => void) {
   const qc = useQueryClient();
-  const key = qk.week.one(weekStart);
+  const key = qk.week.one(weekStart, currentAgenda());
 
   return useMutation({
     mutationFn: (v: { taskId: string; date: string; done: boolean }) =>
@@ -123,7 +127,7 @@ export function useToggleDone(weekStart: string, onError: (msg: string) => void)
 
 export function useToggleStep(weekStart: string, onError: (msg: string) => void) {
   const qc = useQueryClient();
-  const key = qk.week.one(weekStart);
+  const key = qk.week.one(weekStart, currentAgenda());
 
   return useMutation({
     mutationFn: (v: { taskId: string; stepId: string; date: string; done: boolean }) =>
@@ -161,7 +165,7 @@ export function useToggleStep(weekStart: string, onError: (msg: string) => void)
  */
 export function useBulkDone(weekStart: string, onError: (msg: string) => void) {
   const qc = useQueryClient();
-  const key = qk.week.one(weekStart);
+  const key = qk.week.one(weekStart, currentAgenda());
 
   return useMutation({
     mutationFn: ({ items, date, done }: { items: Occurrence[]; date: string; done: boolean }) =>
@@ -202,7 +206,7 @@ export function useBulkDone(weekStart: string, onError: (msg: string) => void) {
 /** Pular (ou despular) uma ocorrência. É também o "só este dia" do diálogo de escopo. */
 export function useSkip(weekStart: string, onError: (msg: string) => void) {
   const qc = useQueryClient();
-  const key = qk.week.one(weekStart);
+  const key = qk.week.one(weekStart, currentAgenda());
 
   return useMutation({
     mutationFn: (v: { taskId: string; date: string; skipped: boolean }) =>
@@ -540,4 +544,18 @@ export function useRotateInvite(id: string, onError: (m: string) => void) {
 
 export function useDisableInvite(id: string, onError: (m: string) => void) {
   return useAgendaMutation(() => api(`/agendas/${id}/invite`, { method: 'DELETE' }), onError, 'Não deu para desligar o link.');
+}
+
+
+/** Admin: traz de volta um item apagado de uma agenda (botão da Atividade). */
+export function useRestoreItem(agendaId: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => api(`/agendas/${agendaId}/itens/${taskId}/restaurar`, { method: 'POST' }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para restaurar.'),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.agendas.all });
+      for (const k of invalidationGroups.itemChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
 }
