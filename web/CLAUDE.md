@@ -140,7 +140,7 @@ Navegação: **5 abas** — Semana, **Rotinas** (rota `/agenda`; antes "Agenda")
 `.bottom-nav` com um botão central de criar; no PC, `.top-nav`.
 
 **Seletor de agenda** (`components/AgendaSwitcher`, estado em `store/agendaFilter.ts`): Todas · Pessoal · cada agenda
-compartilhada, no topo de Semana, Rotinas e Metas. **Só aparece para quem tem agenda compartilhada** e **nunca é
+compartilhada, no topo de Semana, Rotinas e Metas. Sem agenda compartilhada mostra só o atalho "Agendas compartilhadas" (criar e convidar); o seletor completo vem com a primeira. **Nunca é
 persistido** — o app sempre abre em "Todas" (exceto ao chegar por convite). O filtro entra nas chaves de
 `qk.week/tasks/goals` e vira `?agenda=` na API. No formulário do item, "Em quais agendas" começa pelo filtro atual
 (Todas → Pessoal); item é um só, editar vale em todas. O cartão mostra cor da agenda, "por fulano" e "feito por

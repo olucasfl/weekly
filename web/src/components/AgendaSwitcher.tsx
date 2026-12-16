@@ -1,12 +1,11 @@
 /**
  * O seletor do topo: Todas · Pessoal · cada agenda compartilhada.
  *
- * Só aparece para quem tem alguma agenda compartilhada — quem usa o app sozinho não vê
- * nada novo. Sempre abre em "Todas" (a escolha não é guardada; ver store/agendaFilter).
+ * Sem agenda compartilhada, mostra só o atalho "Agendas compartilhadas" (criar e convidar). Sempre abre em "Todas" (a escolha não é guardada; ver store/agendaFilter).
  */
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings2 } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { useAgendas } from '../lib/hooks';
 import { useAgendaFilter } from '../store/agendaFilter';
 
@@ -20,7 +19,16 @@ export function AgendaSwitcher() {
     if (isSuccess && agenda !== 'all' && agenda !== 'personal' && !agendas.some((a) => a.id === agenda)) set('all');
   }, [isSuccess, agenda, agendas, set]);
 
-  if (agendas.length === 0) return null;
+  // Ainda sem agenda compartilhada: só o atalho para criar a primeira (e convidar gente).
+  if (agendas.length === 0) {
+    return (
+      <div className="agenda-switch" role="group" aria-label="Agendas">
+        <Link to="/agendas" className="chip agenda-switch__manage agenda-switch__new">
+          <Users size={14} aria-hidden /> Agendas compartilhadas
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="agenda-switch" role="group" aria-label="Agenda">
@@ -31,8 +39,8 @@ export function AgendaSwitcher() {
           <span className="agenda-dot" style={{ background: a.color }} aria-hidden /> {a.name}
         </button>
       ))}
-      <Link to="/agendas" className="chip agenda-switch__manage" aria-label="Gerenciar agendas">
-        <Settings2 size={14} aria-hidden /> Gerenciar
+      <Link to="/agendas" className="chip agenda-switch__manage" aria-label="Criar e gerenciar agendas">
+        <Users size={14} aria-hidden /> Agendas
       </Link>
     </div>
   );

@@ -903,3 +903,5 @@ button.agenda-card:active { background: var(--surface-2); }
 .agenda-tags .chip { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .form-hint { margin: var(--sp-2) 0 0; font-size: 13px; color: var(--text-dim); }
 .item__agenda { display: inline-flex; align-items: center; gap: 5px; }
+
+.agenda-switch__new { color: var(--accent); border-color: var(--accent); }
