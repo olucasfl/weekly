@@ -915,6 +915,7 @@ button.agenda-card:active { background: var(--surface-2); }
   background: color-mix(in srgb, var(--ag) 30%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ag) 45%, transparent);
 }
 .author[aria-expanded='true'] .author__avatar { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ag) 55%, transparent); }
+.author__name { font-size: var(--fs-meta); font-weight: 600; color: var(--text); }
 .author__done { color: var(--success); }
 .author-detail {
   flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4);
