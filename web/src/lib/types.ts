@@ -143,3 +143,41 @@ export type HolidayPlace = { uf: string; nome: string };
 
 /** `temFeriado: false` = a cidade existe, mas a base não tem feriado dela. */
 export type HolidayCity = { id: number; nome: string; temFeriado: boolean };
+
+/* ─── Agendas compartilhadas (spec: docs/agendas-compartilhadas.md) ─────────── */
+
+export type AgendaRole = 'VIEW' | 'PARTICIPATE' | 'EDIT_ALL' | 'ADMIN';
+
+export type AgendaSummary = {
+  id: string;
+  name: string;
+  color: string;
+  description: string;
+  role: AgendaRole;
+  notify: boolean;
+  memberCount: number;
+};
+
+export type AgendaMember = {
+  userId: string;
+  name: string;
+  /** Só o admin recebe. */
+  email?: string;
+  role: AgendaRole;
+  joinedAt: string;
+  isMe: boolean;
+};
+
+export type AgendaInvite = { code: string | null; enabled: boolean; expiresAt: string | null };
+
+export type AgendaLogEntry = {
+  id: string;
+  actorName: string;
+  via: 'app' | 'mcp';
+  action: string;
+  summary: string;
+  changes: Record<string, { de: unknown; para: unknown }> | null;
+  createdAt: string;
+};
+
+export type InvitePreview = { name: string; color: string; invitedBy: string | null };

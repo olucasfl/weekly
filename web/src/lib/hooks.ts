@@ -5,10 +5,10 @@
  * exatamente a invalidação feita à mão em cada tela que produzia os bugs de cache da
  * §1.5 ("editar evento em /eventos não atualiza a Semana").
  */
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api } from './api';
 import { invalidationGroups, qk } from './queryKeys';
-import type { Category, Dashboard, Goal, HolidayCity, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
+import type { AgendaInvite, AgendaLogEntry, AgendaMember, AgendaRole, AgendaSummary, Category, Dashboard, Goal, HolidayCity, HolidayPlace, Integration, Item, Occurrence, Profile } from './types';
 import { weekEndISO } from './date';
 
 /* ─── leitura ─────────────────────────────────────────────────────────────── */
@@ -380,7 +380,8 @@ export function useHolidayPlaces() {
     gcTime: Infinity,
   });
 }
-
+
+
 
 /**
  * Os municípios de um estado. Só busca depois de o estado estar escolhido:
@@ -432,4 +433,111 @@ export function useItemStats(taskId: string | null) {
     enabled: !!taskId,
     staleTime: 60_000,
   });
+}
+
+
+/* ─── agendas compartilhadas ──────────────────────────────────────────────── */
+
+export function useAgendas() {
+  return useQuery<AgendaSummary[]>({ queryKey: qk.agendas.list(), queryFn: () => api('/agendas') });
+}
+
+export function useAgenda(id: string) {
+  return useQuery<AgendaSummary & { createdAt: string }>({
+    queryKey: qk.agendas.one(id),
+    queryFn: () => api(`/agendas/${id}`),
+    retry: false,
+  });
+}
+
+export function useAgendaMembers(id: string) {
+  return useQuery<AgendaMember[]>({ queryKey: qk.agendas.members(id), queryFn: () => api(`/agendas/${id}/members`) });
+}
+
+export function useAgendaInvite(id: string, enabled: boolean) {
+  return useQuery<AgendaInvite>({ queryKey: qk.agendas.invite(id), queryFn: () => api(`/agendas/${id}/invite`), enabled });
+}
+
+/** A Atividade, 50 por vez, da mais nova para a mais antiga. `tipo` é o prefixo da ação. */
+export function useAgendaLog(id: string, tipo: string, enabled: boolean) {
+  return useInfiniteQuery<AgendaLogEntry[]>({
+    queryKey: qk.agendas.log(id, tipo),
+    enabled,
+    initialPageParam: '' as string,
+    queryFn: ({ pageParam }) => {
+      const qs = new URLSearchParams();
+      if (tipo) qs.set('tipo', tipo);
+      if (pageParam) qs.set('antes', pageParam as string);
+      return api(`/agendas/${id}/atividade${qs.size ? `?${qs}` : ''}`);
+    },
+    getNextPageParam: (last) => (last.length >= 50 ? last[last.length - 1].createdAt : undefined),
+  });
+}
+
+/** Uma mutação de agenda: avisa erro com a frase da API e atualiza o que depende dela. */
+function useAgendaMutation<V, R = unknown>(
+  fn: (v: V) => Promise<R>,
+  onError: (msg: string) => void,
+  fallback: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onError: (err) => onError(err instanceof Error ? err.message : fallback),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: qk.agendas.all }); },
+  });
+}
+
+type AgendaInput = { name: string; color: string; description?: string };
+
+export function useCreateAgenda(onError: (m: string) => void) {
+  return useAgendaMutation(
+    (v: AgendaInput) => api<AgendaSummary>('/agendas', { method: 'POST', body: JSON.stringify(v) }),
+    onError, 'Não deu para criar a agenda.',
+  );
+}
+
+export function useUpdateAgenda(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(
+    (v: Partial<AgendaInput>) => api(`/agendas/${id}`, { method: 'PATCH', body: JSON.stringify(v) }),
+    onError, 'Não deu para salvar a agenda.',
+  );
+}
+
+export function useDeleteAgenda(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(() => api(`/agendas/${id}`, { method: 'DELETE' }), onError, 'Não deu para apagar a agenda.');
+}
+
+export function useLeaveAgenda(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(() => api(`/agendas/${id}/leave`, { method: 'POST' }), onError, 'Não deu para sair da agenda.');
+}
+
+export function useSetMyNotify(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(
+    (notify: boolean) => api(`/agendas/${id}/me`, { method: 'PATCH', body: JSON.stringify({ notify }) }),
+    onError, 'Não deu para mudar os avisos.',
+  );
+}
+
+export function useSetMemberRole(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(
+    (v: { userId: string; role: AgendaRole }) =>
+      api(`/agendas/${id}/members/${v.userId}`, { method: 'PATCH', body: JSON.stringify({ role: v.role }) }),
+    onError, 'Não deu para mudar a permissão.',
+  );
+}
+
+export function useRemoveMember(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(
+    (userId: string) => api(`/agendas/${id}/members/${userId}`, { method: 'DELETE' }),
+    onError, 'Não deu para remover a pessoa.',
+  );
+}
+
+export function useRotateInvite(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(() => api<AgendaInvite>(`/agendas/${id}/invite`, { method: 'POST' }), onError, 'Não deu para gerar o link.');
+}
+
+export function useDisableInvite(id: string, onError: (m: string) => void) {
+  return useAgendaMutation(() => api(`/agendas/${id}/invite`, { method: 'DELETE' }), onError, 'Não deu para desligar o link.');
 }

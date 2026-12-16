@@ -58,6 +58,16 @@ export const qk = {
     item: (taskId: string) => ['dashboard', 'item', taskId] as const,
   },
 
+  agendas: {
+    all: ['agendas'] as const,
+    list: () => ['agendas', 'list'] as const,
+    one: (id: string) => ['agendas', 'one', id] as const,
+    members: (id: string) => ['agendas', 'members', id] as const,
+    invite: (id: string) => ['agendas', 'invite', id] as const,
+    log: (id: string, tipo: string) => ['agendas', 'log', id, tipo] as const,
+    preview: (code: string) => ['agendas', 'preview', code] as const,
+  },
+
   notes: {
     all: ['notes'] as const,
     one: (date: string) => ['notes', 'one', date] as const,

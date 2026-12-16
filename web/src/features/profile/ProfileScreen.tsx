@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { User, Bell, BellOff, LogOut, Smartphone, Info, Moon, Sun, Pencil, Key, Trash2, X, Check, ChevronRight, Clock, AlertCircle, Timer, Plug } from 'lucide-react';
+import { User, Bell, BellOff, LogOut, Smartphone, Info, Moon, Sun, Pencil, Key, Trash2, X, Check, ChevronRight, Clock, AlertCircle, Timer, Plug, Users } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { WeekRing } from '../../components/WeekRing';
 import { useAuthStore } from '../../store/auth';
@@ -454,6 +454,17 @@ export function ProfileScreen() {
             Agora mora em /integracoes. O contador diz se há algo ligado sem obrigar
             ninguém a entrar para descobrir.
           */}
+          <button
+            className="profile-action-row"
+            onClick={() => navigate('/agendas')}
+          >
+            <div className="row" style={{ gap: 10 }}>
+              <Users size={15} strokeWidth={2} color="var(--brand)" />
+              <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Agendas compartilhadas</span>
+            </div>
+            <ChevronRight size={15} color="var(--text-muted)" />
+          </button>
+
           <button
             className="profile-action-row"
             onClick={() => navigate('/integracoes')}

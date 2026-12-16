@@ -77,6 +77,8 @@ recarregar não perde o lugar, e dá para mandar link de um dia.
 | `/metas` | GoalsScreen | sim |
 | `/progresso` | ProgressScreen (streak global, 8 semanas, por categoria, **por rotina**) | sim |
 | `/perfil` | ProfileScreen (conta, tema, notificações, **Integrações**) | sim |
+| `/agendas`, `/agendas/:id` | AgendasScreen, AgendaDetailScreen (Geral · Pessoas · Convite · Atividade) — abre pelo Perfil | sim |
+| `/convite/:codigo` | InviteScreen (pública; código guardado em `localStorage` até o login) | não |
 | `/novo` | WeekScreen com o formulário aberto | sim |
 | `/foco`, `/foco/historico` | cronômetro de estudo (liberado por usuário) | sim |
 | `*` | NotFoundScreen | — |

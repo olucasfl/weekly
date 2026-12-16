@@ -4,6 +4,7 @@ import { Eye, EyeOff, Mail } from 'lucide-react';
 import { WeekRingLockup } from '../../components/WeekRing';
 import { api } from '../../lib/api';
 import { useAuthStore, type User } from '../../store/auth';
+import { pendingInvite } from '../../lib/invite';
 
 type Mode = 'login' | 'register';
 
@@ -52,9 +53,10 @@ export function AuthScreen() {
   // Sem isto, abrir o link de um dia específico sem sessão sempre terminava na semana
   // atual, e a notificação do celular perdia justamente o dia que queria mostrar.
   const from = (location.state as { from?: string } | null)?.from;
+  const startMode = (location.state as { mode?: Mode } | null)?.mode;
   const setSession = useAuthStore((s) => s.setSession);
 
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(startMode ?? 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,7 +95,9 @@ export function AuthScreen() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       setSession(result.user, result.accessToken, result.refreshToken);
-      navigate(from && from !== '/auth' ? from : '/', { replace: true });
+      // Convite em andamento (cadastro → e-mail → login): vai direto para a agenda.
+      const convite = pendingInvite.get();
+      navigate(convite ? `/convite/${convite}` : from && from !== '/auth' ? from : '/', { replace: true });
     } catch (err) {
       const e = err as Error & { code?: string };
       if (e.code === 'EMAIL_NOT_VERIFIED') {

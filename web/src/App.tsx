@@ -27,6 +27,9 @@ const AgendaScreen = lazy(() => import('./features/agenda/AgendaScreen').then((m
 const GoalsScreen = lazy(() => import('./features/goals/GoalsScreen').then((m) => ({ default: m.GoalsScreen })));
 const ProgressScreen = lazy(() => import('./features/progress/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
 const ProfileScreen = lazy(() => import('./features/profile/ProfileScreen').then((m) => ({ default: m.ProfileScreen })));
+const AgendasScreen = lazy(() => import('./features/agendas/AgendasScreen').then((m) => ({ default: m.AgendasScreen })));
+const AgendaDetailScreen = lazy(() => import('./features/agendas/AgendaDetailScreen').then((m) => ({ default: m.AgendaDetailScreen })));
+const InviteScreen = lazy(() => import('./features/agendas/InviteScreen').then((m) => ({ default: m.InviteScreen })));
 const IntegrationsScreen = lazy(() => import('./features/integrations/IntegrationsScreen').then((m) => ({ default: m.IntegrationsScreen })));
 const StudyTimerScreen = lazy(() => import('./features/study-timer/StudyTimerScreen').then((m) => ({ default: m.StudyTimerScreen })));
 const HistoryScreen = lazy(() => import('./features/study-timer/HistoryScreen').then((m) => ({ default: m.HistoryScreen })));
@@ -112,8 +115,8 @@ export default function App() {
 
   const location = useLocation();
   const isWideScreen = WIDE_SCREEN_PATHS.has(location.pathname);
-  const isBare = BARE_PATHS.has(location.pathname);
-  const canPull = !NO_PULL_PATHS.has(location.pathname);
+  const isBare = BARE_PATHS.has(location.pathname) || location.pathname.startsWith('/convite/');
+  const canPull = !NO_PULL_PATHS.has(location.pathname) && !location.pathname.startsWith('/convite/');
 
   /*
    * `/`, `/dia/:date`, `/semana/:ws`, `/mes/:ym` e `/novo` são A MESMA tela.
@@ -152,6 +155,8 @@ export default function App() {
               <Route path="/auth" element={<AuthScreen />} />
               <Route path="/verificar-email" element={<VerifyEmailScreen />} />
               <Route path="/verificar-troca-email" element={<VerifyEmailChangeScreen />} />
+              {/* o convite funciona com e sem conta: não passa pelo ProtectedRoute */}
+              <Route path="/convite/:codigo" element={<InviteScreen />} />
               <Route path="/esqueci-senha" element={<ForgotPasswordScreen />} />
               <Route path="/redefinir-senha" element={<ResetPasswordScreen />} />
 
@@ -172,6 +177,8 @@ export default function App() {
               <Route path="/metas" element={<ProtectedRoute><GoalsScreen /></ProtectedRoute>} />
               <Route path="/progresso" element={<ProtectedRoute><ProgressScreen /></ProtectedRoute>} />
               <Route path="/perfil" element={<ProtectedRoute><ProfileScreen /></ProtectedRoute>} />
+              <Route path="/agendas" element={<ProtectedRoute><AgendasScreen /></ProtectedRoute>} />
+              <Route path="/agendas/:id" element={<ProtectedRoute><AgendaDetailScreen /></ProtectedRoute>} />
               <Route path="/integracoes" element={<ProtectedRoute><IntegrationsScreen /></ProtectedRoute>} />
               {/* atalho do manifest ("Nova rotina"): abre a Semana com o formulário
                   já aberto, em vez de largar a pessoa numa lista para procurar o botão */}
