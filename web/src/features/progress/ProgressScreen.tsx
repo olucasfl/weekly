@@ -9,6 +9,7 @@
  * poucos em vez de travar a tela. Não vale um endpoint novo no backend por isso.
  */
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Flame, Search, Target, TrendingUp } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
@@ -64,6 +65,14 @@ export function ProgressScreen() {
             <h1 className="screen-head__title">Progresso</h1>
           </div>
         </header>
+
+        <div className="scope-note" role="note">
+          <span className="scope-note__icon" aria-hidden><Lock size={16} /></span>
+          <span className="scope-note__text">
+            <strong>Progresso da sua agenda Pessoal</strong>
+            <span>Só conta o que é seu. Itens de agendas compartilhadas não entram aqui.</span>
+          </span>
+        </div>
 
         {/* Progresso é só da Pessoal. Quem só usa agendas compartilhadas vê isto, e não um zero que parece defeito. */}
         {!isLoading && (dashboard?.total ?? 0) === 0 && history.every((h) => !h.isLoading && (h.data?.total ?? 0) === 0) && (

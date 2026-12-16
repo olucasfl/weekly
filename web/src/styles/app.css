@@ -937,6 +937,14 @@ button.agenda-card:active { background: var(--surface-2); }
 .trazer-row__text { display: flex; flex-direction: column; min-width: 0; }
 .trazer-row__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.scope-note {
+  display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-4);
+  border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface-2);
+}
+.scope-note__icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--text); }
+.scope-note__text { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-meta); color: var(--text-dim); }
+.scope-note__text strong { color: var(--text); font-size: 15px; }
+
 /* ── seletor de agenda do topo: o estado atual é o destaque ─────────────────── */
 .agenda-bar { display: flex; gap: var(--sp-3); align-items: stretch; margin-bottom: var(--sp-4); }
 @media (min-width: 720px) { .agenda-bar { justify-content: flex-start; } }
