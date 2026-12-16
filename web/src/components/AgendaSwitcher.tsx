@@ -56,8 +56,8 @@ export function AgendaSwitcher() {
           <span className="agenda-now__text">
             <span className="agenda-now__eyebrow">Vendo</span>
             <span className="agenda-now__label">{label}</span>
+            <span className="agenda-now__hint">{hint}</span>
           </span>
-          <span className="agenda-now__hint">{hint}</span>
           <ChevronDown size={18} aria-hidden />
         </button>
 

@@ -918,10 +918,11 @@ button.agenda-card:active { background: var(--surface-2); }
 
 /* ── seletor de agenda do topo: o estado atual é o destaque ─────────────────── */
 .agenda-bar { display: flex; gap: var(--sp-3); align-items: stretch; margin-bottom: var(--sp-4); }
+@media (min-width: 720px) { .agenda-bar { justify-content: flex-start; } }
 .agenda-now {
   --ag: var(--accent);
   flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md);
+  padding: var(--sp-2) var(--sp-4); min-height: 56px; border-radius: var(--r-md);
   border: 2px solid var(--ag); background: color-mix(in srgb, var(--ag) 14%, var(--surface));
   color: var(--text); cursor: pointer; text-align: left;
 }
@@ -934,13 +935,20 @@ button.agenda-card:active { background: var(--surface-2); }
 .agenda-now__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .agenda-now__eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
 .agenda-now__label { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agenda-now__hint { display: none; font-size: 13px; color: var(--text-dim); }
-@media (min-width: 640px) { .agenda-now__hint { display: inline; } }
+.agenda-now__hint { display: none; font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 640px) { .agenda-now__hint { display: block; } }
+/* No PC o seletor tem largura de botão, não de barra: não estica pela tela. */
+@media (min-width: 720px) { .agenda-now { flex: 0 1 380px; } }
 .agenda-dot--lg { width: 14px; height: 14px; }
 .agenda-manage {
   flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--line-strong);
+  padding: 0 var(--sp-4); min-height: 56px; border-radius: var(--r-md); border: 1px solid var(--line-strong);
   background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 600; text-decoration: none;
+}
+/* PC: vira botão de verdade, ícone ao lado do texto, na mesma altura do seletor. */
+@media (min-width: 720px) {
+  .agenda-manage { flex-direction: row; gap: var(--sp-2); font-size: 14px; padding: 0 var(--sp-5, 20px); background: var(--accent-soft); border-color: transparent; }
+  .agenda-manage:hover { border-color: var(--accent); }
 }
 .agenda-pick { display: grid; gap: var(--sp-2); }
 .agenda-pick__row {
