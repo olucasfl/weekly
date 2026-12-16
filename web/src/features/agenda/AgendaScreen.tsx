@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { ChevronDown, Pause, Pencil, Play, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { AgendaSwitcher } from '../../components/AgendaSwitcher';
 import { AppNav } from '../../components/AppNav';
-import { CreatedBy } from '../../components/Byline';
+import { AuthorInfo } from '../../components/Byline';
 import { Sheet } from '../../components/Sheet';
 import {
   Badge, Button, Chip, Empty, IconButton, Input, ListSkeleton, Segmented,
@@ -135,8 +135,8 @@ export function AgendaScreen() {
                       <span className="agenda-dot" style={{ background: a.color }} aria-hidden />{a.name}
                     </span>
                   ))}
-                  {item.createdBy && item.createdBy.isMe === false && (
-                    <CreatedBy name={item.createdBy.name} color={item.agendas?.[0]?.color} />
+                  {(item.agendas ?? []).length > 0 && (
+                    <AuthorInfo createdBy={item.createdBy} color={item.agendas?.[0]?.color} />
                   )}
                   {item.category && <span className="item__meta--full">{item.category.name}</span>}
                   {item.steps && item.steps.length > 0 && (

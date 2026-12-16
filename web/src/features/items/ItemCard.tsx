@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Copy, Pencil, SkipForward, Trash2, Undo2, X } from 'lucide-react';
 import { IconButton } from '../../components/ui';
-import { CreatedBy, DoneBy } from '../../components/Byline';
+import { AuthorInfo } from '../../components/Byline';
 import { formatTimeRange, formatDayMonth } from '../../lib/date';
 import { tap } from '../../lib/motion';
 import { SWIPE_COMMIT, useSwipe } from '../../lib/swipe';
@@ -127,8 +127,9 @@ export function ItemCard({
               <span className="agenda-dot" style={{ background: a.color }} aria-hidden />{a.name}
             </span>
           ))}
-          {sharedBy && <CreatedBy name={sharedBy} color={item.agendas?.[0]?.color} />}
-          {item.done && item.doneBy?.name && item.doneBy.id !== item.createdBy?.id && <DoneBy name={item.doneBy.name} />}
+          {(item.agendas ?? []).length > 0 && (
+            <AuthorInfo createdBy={item.createdBy} doneBy={item.doneBy} done={item.done} color={item.agendas?.[0]?.color} />
+          )}
           {item.category && <span className="item__meta--full">{item.category.name}</span>}
           {item.type === 'SCHEDULED' && !item.isMultiDay && (
             <span className="item__meta--full">evento</span>

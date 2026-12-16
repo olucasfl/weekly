@@ -1,21 +1,38 @@
-/** "criado por" / "feito por": selo com a inicial na cor da agenda. Usado no cartão da Semana e da Agenda. */
-import type { CSSProperties } from 'react';
+/**
+ * Quem criou / quem concluiu, sem poluir o cartão: fica um selo só (a inicial de quem criou, na cor da
+ * agenda) e, ao tocar, abre a linha com os detalhes. Aparece em todo item de agenda, inclusive os meus.
+ */
+import { useState, type CSSProperties } from 'react';
 import { Check } from 'lucide-react';
 
-export function CreatedBy({ name, color }: { name: string; color?: string }) {
-  return (
-    <span className="byline item__meta--full" style={{ '--ag': color } as CSSProperties} title={`Criado por ${name}`}>
-      <span className="byline__avatar" aria-hidden>{name.trim().charAt(0).toUpperCase()}</span>
-      <span className="byline__text"><span className="byline__label">criado por</span> <strong>{name.split(' ')[0]}</strong></span>
-    </span>
-  );
-}
+type Pessoa = { id: string; name: string | null; isMe?: boolean } | null | undefined;
 
-export function DoneBy({ name }: { name: string }) {
+export function AuthorInfo({ createdBy, doneBy, done, color }: {
+  createdBy: Pessoa; doneBy?: Pessoa; done?: boolean; color?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!createdBy?.name) return null;
+  const quem = (p: Pessoa) => (p?.isMe || (p && p.id === createdBy.id && createdBy.isMe) ? 'você' : p?.name ?? '');
+  const feito = done && doneBy?.name ? doneBy : null;
   return (
-    <span className="byline byline--done item__meta--full" title={`Concluído por ${name}`}>
-      <Check size={12} strokeWidth={3} aria-hidden />
-      <span className="byline__text"><span className="byline__label">feito por</span> <strong>{name.split(' ')[0]}</strong></span>
-    </span>
+    <>
+      <button
+        type="button"
+        className="author" style={{ '--ag': color } as CSSProperties}
+        aria-expanded={open} aria-label={`Criado por ${quem(createdBy)}. Toque para ver detalhes`}
+        onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+      >
+        <span className="author__avatar" aria-hidden>{createdBy.name.trim().charAt(0).toUpperCase()}</span>
+        {feito && <Check size={12} strokeWidth={3} className="author__done" aria-hidden />}
+      </button>
+      {open && (
+        <span className="author-detail" style={{ '--ag': color } as CSSProperties}>
+          <span><span className="author-detail__k">Criado por</span> <strong>{createdBy.isMe ? 'você' : createdBy.name}</strong></span>
+          {feito && (
+            <span><span className="author-detail__k">Feito por</span> <strong>{feito.id === createdBy.id && createdBy.isMe ? 'você' : feito.name}</strong></span>
+          )}
+        </span>
+      )}
+    </>
   );
 }
