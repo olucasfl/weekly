@@ -24,16 +24,32 @@
  * de uma instância, onde a sessão da segunda chamada cai noutro processo e
  * some. Sem sessão, cada requisição se basta.
  */
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
+import { isoDate } from '../../lib/routes.js';
+import { zodMessage } from '../../lib/zodError.js';
+import { taskInputSchema, taskPatchSchema } from '../tasks/tasks.routes.js';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
-import { createTask, listTasks, updateTask } from '../tasks/tasks.service.js';
-import { listCategories } from '../categories/categories.service.js';
-import { markCompletion, skipOccurrence } from '../completions/completions.service.js';
-import { todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
+import { createTask, deleteTask, listTasks, updateTask } from '../tasks/tasks.service.js';
+import {
+  assertOwnCategory, createCategory, deleteCategory, listCategories, updateCategory,
+} from '../categories/categories.service.js';
+import { categoryBody } from '../categories/categories.routes.js';
+import {
+  createGoal, listGoals, updateGoal, updateGoalProgress,
+} from '../goals/goals.service.js';
+import { goalBody } from '../goals/goals.routes.js';
+import { getNote, upsertNote } from '../notes/notes.service.js';
+import { prisma } from '../../lib/prisma.js';
+import {
+  markCompletion, skipOccurrence, toggleStepCompletion,
+} from '../completions/completions.service.js';
+import { addExtraOccurrence } from '../tasks/tasks.service.js';
+import { diffDays, todayISO, weekStartISO, weekEndISO } from '../../../../shared/src/dates.js';
 
 /** Toda tool devolve texto; o modelo lê JSON melhor do que prosa. */
 function asText(value: unknown) {
@@ -51,6 +67,45 @@ function asText(value: unknown) {
 const RECUSA = asText({
   erro: 'Este acesso é só de leitura. Para criar ou alterar, mude a integração para "Ler e escrever" na tela de Integrações do Weekly.',
 });
+
+/**
+ * O que `weekly_update_item` aceita no patch.
+ *
+ * Antes era `z.record(z.unknown())`: qualquer coisa entrava, uma data malformada
+ * em `pausedUntil` era gravada, e um campo que o `updateTask` não lê (como
+ * `deletedAt`) era ignorado em silêncio — o modelo achava que tinha funcionado.
+ * Agora o formato é conferido (as mesmas regras de `PATCH /tasks/:id`) e campo
+ * desconhecido volta como erro, que o modelo lê e corrige.
+ */
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const hhmm = z.string().regex(HH_MM, 'Hora deve ser HH:MM');
+const PATCH_ITEM = z
+  .object({
+    title: z.string().min(1),
+    type: z.enum(['RECURRING', 'SCHEDULED']),
+    weekdays: z.array(z.number().int().min(0).max(6)),
+    date: isoDate.nullable(),
+    endDate: isoDate.nullable(),
+    startTime: hhmm,
+    endTime: z.union([hhmm, z.literal('')]).nullable(),
+    reminder: z.boolean(),
+    reminderMin: z.number().int(),
+    categoryId: z.string().nullable(),
+    active: z.boolean(),
+    notes: z.string().nullable(),
+    recurrenceType: z.enum(['weekly', 'biweekly', 'monthly_date', 'monthly_weekday', 'yearly']),
+    biweeklyAnchor: isoDate.nullable(),
+    monthlyDay: z.number().int().min(1).max(31).nullable(),
+    monthlyWeekday: z.number().int().min(0).max(6).nullable(),
+    monthlyWeek: z.number().int().nullable(),
+    yearlyMonth: z.number().int().min(1).max(12).nullable(),
+    important: z.boolean(),
+    countdownDays: z.number().int().min(0).max(365).nullable(),
+    pausedUntil: isoDate.nullable(),
+    steps: z.array(z.object({ id: z.string().optional(), title: z.string().min(1) })),
+  })
+  .partial()
+  .strict();
 
 /** O token vem no cabeçalho; devolve o dono e o escopo, ou null. */
 async function userFromHeader(header: string | undefined) {
@@ -83,7 +138,19 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async ({ weekStart, to }) => {
       const start = weekStart ?? weekStartISO(todayISO());
-      return asText(await loadWeek(userId, start, to ?? weekEndISO(start)));
+      const end = to ?? weekEndISO(start);
+      /*
+       * O mesmo teto de `GET /week`. Sem ele, uma chamada com `to` no ano 9999
+       * faz o motor expandir milhões de dias de uma vez: um pedido derrubava a
+       * API para todo mundo. Agora que qualquer pessoa pode ligar o MCP, esta
+       * porta precisa ser tão estreita quanto a do app.
+       */
+      if (!isoDate.safeParse(start).success || !isoDate.safeParse(end).success) {
+        return asText({ erro: 'As datas devem estar no formato YYYY-MM-DD.' });
+      }
+      if (end < start) return asText({ erro: '`to` é anterior a `weekStart`.' });
+      if (diffDays(start, end) > 400) return asText({ erro: 'Faixa maior que 400 dias. Peça em partes.' });
+      return asText(await loadWeek(userId, start, end));
     },
   );
 
@@ -130,8 +197,14 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async (input) => {
       if (!canWrite) return RECUSA;
+      // As mesmas regras de `POST /tasks`: formato de data e hora, tamanho do
+      // título e a coerência da recorrência (mensal precisa do dia do mês etc.).
+      // Sem isto o MCP aceitava o que o app recusa, e uma rotina mensal sem dia
+      // era salva e nunca aparecia.
+      const valido = taskInputSchema.safeParse(input);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const criado = await createTask(userId, input as any);
+      const criado = await createTask(userId, valido.data as any);
 
       /*
        * O item é criado ANTES de cobrar o que falta, e não depois de perguntar.
@@ -170,15 +243,20 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_update_item',
-    'Edita um item que já existe. Manda só os campos que mudam, com os mesmos nomes de weekly_create_item.',
+    'Edita um item que já existe. Manda só os campos que mudam, com os mesmos nomes de weekly_create_item. '
+    + 'Também aceita: active (false esconde o item), pausedUntil (YYYY-MM-DD: as ocorrências de hoje até essa data somem e voltam sozinhas no dia seguinte, o passado fica; null retoma na hora), '
+    + 'categoryId (id de weekly_list_categories, ou null para tirar), reminder, reminderMin, countdownDays e steps. '
+    + 'Campo que não está nessa lista é recusado com erro — não é ignorado. Para apagar, use weekly_delete_item.',
     {
       id: z.string(),
-      patch: z.record(z.unknown()),
+      patch: PATCH_ITEM,
     },
     async ({ id, patch }) => {
       if (!canWrite) return RECUSA;
+      const valido = taskPatchSchema.safeParse(patch);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return asText(await updateTask(userId, id, patch as any));
+      return asText(await updateTask(userId, id, valido.data as any));
     },
   );
 
@@ -195,19 +273,288 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async ({ taskId, date, done, skipped }) => {
       if (!canWrite) return RECUSA;
+      if (!isoDate.safeParse(date).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
       if (skipped !== undefined) return asText(await skipOccurrence(userId, taskId, date, skipped));
       return asText(await markCompletion(userId, taskId, date, done ?? false));
+    },
+  );
+
+  /* ─── 7. apagar ──────────────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_delete_item',
+    'Apaga um item. Por padrão (scope "forward") é um soft delete: o item some da semana a partir de hoje (ou da data dada) e o histórico anterior fica. Com scope "one", só a ocorrência de UM dia some da Semana (para só pular, sem sumir, use weekly_mark com skipped). Não existe apagar de vez por aqui — o que se quer desfazer pode ser recuperado.',
+    {
+      id: z.string(),
+      scope: z.enum(['one', 'forward']).optional().describe('"forward" (padrão): deste dia em diante. "one": só o dia de `date`.'),
+      date: z.string().optional().describe('YYYY-MM-DD. Obrigatório em "one"; em "forward", o dia de corte (padrão: hoje).'),
+    },
+    async ({ id, scope, date }) => {
+      if (!canWrite) return RECUSA;
+      return asText(await deleteTask(userId, id, scope ?? 'forward', date));
+    },
+  );
+
+  /* ─── 8. categorias: criar, renomear, apagar as que não são usadas ───────── */
+
+  /*
+   * Tetos para o que a IA cria sozinha. Ninguém organiza a vida em mais de 50
+   * categorias nem em mais de 100 metas; passar disso é laço descontrolado, e
+   * cada linha é do mesmo Postgres que atende todo mundo.
+   */
+  const MAX_CATEGORIAS = 50;
+  const MAX_METAS = 100;
+
+  /** Nome repetido (sem ligar para maiúscula) é erro de frase, não 500 do banco. */
+  async function nomeEmUso(name: string, exceptId?: string) {
+    const outra = await prisma.category.findFirst({
+      where: { userId, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+      select: { id: true },
+    });
+    return !!outra;
+  }
+
+  server.tool(
+    'weekly_create_category',
+    'Cria uma categoria (nome + cor hex, ex.: #5B46E5). Se a pessoa não disse a cor, escolha uma que combine com o nome e diga qual foi. Nome repetido é recusado. Máximo de 50 categorias.',
+    {
+      name: z.string().describe('Até 40 caracteres.'),
+      color: z.string().describe('Hex de 3 ou 6 dígitos, como #5B46E5.'),
+    },
+    async (input) => {
+      if (!canWrite) return RECUSA;
+      const valido = categoryBody.safeParse(input);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
+      if ((await prisma.category.count({ where: { userId } })) >= MAX_CATEGORIAS) {
+        return asText({ erro: `Limite de ${MAX_CATEGORIAS} categorias. Apague alguma que não use.` });
+      }
+      if (await nomeEmUso(valido.data.name)) return asText({ erro: 'Já existe uma categoria com esse nome.' });
+      return asText(await createCategory(userId, valido.data));
+    },
+  );
+
+  server.tool(
+    'weekly_update_category',
+    'Renomeia uma categoria ou troca a cor. Manda só o que muda. Os itens e metas dela continuam nela.',
+    {
+      id: z.string(),
+      name: z.string().optional(),
+      color: z.string().optional(),
+    },
+    async ({ id, ...patch }) => {
+      if (!canWrite) return RECUSA;
+      const valido = categoryBody.partial().safeParse(patch);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
+      if (valido.data.name && await nomeEmUso(valido.data.name, id)) {
+        return asText({ erro: 'Já existe uma categoria com esse nome.' });
+      }
+      return asText(await updateCategory(userId, id, valido.data));
+    },
+  );
+
+  server.tool(
+    'weekly_delete_category',
+    'Apaga uma categoria que NÃO está em uso. Se ainda houver rotina, evento ou meta nela, é recusado e volta a lista do que usa: mude esses itens de categoria com weekly_update_item (categoryId) e tente de novo. É de propósito — apagar uma categoria em uso tiraria os itens dela do agrupamento e não dá para desfazer.',
+    { id: z.string() },
+    async ({ id }) => {
+      if (!canWrite) return RECUSA;
+      await assertOwnCategory(userId, id);
+      const [itens, metas] = await Promise.all([
+        prisma.task.findMany({ where: { userId, categoryId: id, deletedAt: null }, select: { id: true, title: true }, take: 20 }),
+        prisma.goal.findMany({ where: { userId, categoryId: id }, select: { id: true, title: true }, take: 20 }),
+      ]);
+      if (itens.length > 0 || metas.length > 0) {
+        return asText({ erro: 'A categoria ainda está em uso. Mude estes de categoria e tente de novo.', itens, metas });
+      }
+      return asText(await deleteCategory(userId, id));
+    },
+  );
+
+  /* ─── 9. metas semanais ──────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_list_goals',
+    'Lista as metas da semana (as de toda semana + as só daquela), com o contador atual e se já foi batida.',
+    { weekStart: z.string().optional().describe('YYYY-MM-DD, dia da semana a olhar. Omitido: a semana atual.') },
+    async ({ weekStart }) => {
+      const dia = weekStart ?? todayISO();
+      if (!isoDate.safeParse(dia).success) return asText({ erro: 'weekStart deve estar no formato YYYY-MM-DD.' });
+      return asText(await listGoals(userId, weekStartISO(dia)));
+    },
+  );
+
+  server.tool(
+    'weekly_create_goal',
+    'Cria uma meta semanal: um contador com alvo ("academia 3x"). Sem weekStart vale TODA semana; com weekStart vale só aquela semana. Com categoryId, riscar um item dessa categoria na Semana conta +1 sozinho — pergunte a categoria se a pessoa não disse (weekly_list_categories). Máximo de 100 metas.',
+    {
+      title: z.string().describe('Até 80 caracteres.'),
+      target: z.number().describe('Quantas vezes por semana, 1 a 99.'),
+      weekStart: z.string().optional().describe('YYYY-MM-DD. Omitido: meta de toda semana.'),
+      categoryId: z.string().optional(),
+    },
+    async (input) => {
+      if (!canWrite) return RECUSA;
+      const valido = goalBody.safeParse(input);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
+      if ((await prisma.goal.count({ where: { userId } })) >= MAX_METAS) {
+        return asText({ erro: `Limite de ${MAX_METAS} metas.` });
+      }
+      return asText(await createGoal(userId, valido.data));
+    },
+  );
+
+  server.tool(
+    'weekly_update_goal',
+    'Edita o título, o alvo ou a categoria de uma meta. Manda só o que muda; categoryId null tira da categoria. Para mudar a contagem use weekly_set_goal_progress. Não apaga meta: isso é no app.',
+    {
+      id: z.string(),
+      title: z.string().optional(),
+      target: z.number().optional(),
+      categoryId: z.string().nullable().optional(),
+    },
+    async ({ id, ...patch }) => {
+      if (!canWrite) return RECUSA;
+      const valido = goalBody.pick({ title: true, target: true, categoryId: true }).partial().safeParse(patch);
+      if (!valido.success) return asText({ erro: zodMessage(valido.error) });
+      return asText(await updateGoal(userId, id, valido.data));
+    },
+  );
+
+  server.tool(
+    'weekly_set_goal_progress',
+    'Define quantas vezes a meta foi cumprida na semana (o número final, não "mais um"). O valor é limitado ao alvo.',
+    {
+      id: z.string(),
+      count: z.number().describe('Contagem total, 0 ou mais.'),
+      weekStart: z.string().optional().describe('YYYY-MM-DD. Omitido: a semana atual.'),
+    },
+    async ({ id, count, weekStart }) => {
+      if (!canWrite) return RECUSA;
+      const dia = weekStart ?? todayISO();
+      if (!isoDate.safeParse(dia).success) return asText({ erro: 'weekStart deve estar no formato YYYY-MM-DD.' });
+      if (!Number.isInteger(count) || count < 0 || count > 999) return asText({ erro: 'count deve ser um inteiro de 0 a 999.' });
+      return asText(await updateGoalProgress(userId, id, weekStartISO(dia), count));
+    },
+  );
+
+  /* ─── 10. anotação do dia ────────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_get_note',
+    'Lê a anotação de um dia (uma por dia). Chame antes de weekly_set_note para não apagar o que já estava escrito.',
+    { date: z.string().optional().describe('YYYY-MM-DD. Omitido: hoje.') },
+    async ({ date }) => {
+      const dia = date ?? todayISO();
+      if (!isoDate.safeParse(dia).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
+      return asText(await getNote(userId, dia));
+    },
+  );
+
+  server.tool(
+    'weekly_set_note',
+    'Grava a anotação de um dia. SUBSTITUI o texto inteiro daquele dia: leia com weekly_get_note e mande o texto completo se a ideia é acrescentar. Texto vazio limpa. Até 10.000 caracteres.',
+    {
+      content: z.string(),
+      date: z.string().optional().describe('YYYY-MM-DD. Omitido: hoje.'),
+    },
+    async ({ content, date }) => {
+      if (!canWrite) return RECUSA;
+      const dia = date ?? todayISO();
+      if (!isoDate.safeParse(dia).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
+      if (content.length > 10_000) return asText({ erro: 'A anotação ficou grande demais (máx. 10.000 caracteres).' });
+      return asText(await upsertNote(userId, dia, content));
+    },
+  );
+
+  /* ─── 11. etapas e dia extra ─────────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_mark_step',
+    'Marca ou desmarca UMA etapa do checklist de um item, num dia. Os ids das etapas vêm em weekly_list_items (steps) e weekly_get_week. Quando todas as etapas ficam feitas, o item do dia também fica.',
+    {
+      taskId: z.string(),
+      stepId: z.string(),
+      date: z.string().describe('YYYY-MM-DD — o dia da ocorrência.'),
+      done: z.boolean(),
+    },
+    async ({ taskId, stepId, date, done }) => {
+      if (!canWrite) return RECUSA;
+      if (!isoDate.safeParse(date).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
+      try {
+        return asText(await toggleStepCompletion(userId, taskId, stepId, date, done));
+      } catch (e) {
+        return asText({ erro: e instanceof Error ? e.message : 'Não foi possível marcar a etapa.' });
+      }
+    },
+  );
+
+  server.tool(
+    'weekly_add_extra_day',
+    'Faz uma rotina também cair em UM dia avulso, fora dos dias em que ela repete (ex.: "academia também nesta quinta"). Se aquele dia estava pulado, volta.',
+    {
+      taskId: z.string(),
+      date: z.string().describe('YYYY-MM-DD do dia extra.'),
+    },
+    async ({ taskId, date }) => {
+      if (!canWrite) return RECUSA;
+      if (!isoDate.safeParse(date).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
+      return asText(await addExtraOccurrence(userId, taskId, date));
     },
   );
 
   return server;
 }
 
+/**
+ * Tentativas com token errado, por IP, na janela de um minuto.
+ *
+ * O limite por token (abaixo) não protege o banco de quem manda um token
+ * diferente a cada pedido: cada um é um balde novo, e todo pedido vira uma
+ * consulta ao Postgres. Os acertos não entram na conta, então uma IA legítima
+ * nunca esbarra aqui — só quem fica errando.
+ *
+ * Em memória, por instância: basta para frear inundação; não é cota de cobrança.
+ */
+const FALHAS_POR_MINUTO = 30;
+const falhas = new Map<string, { n: number; ate: number }>();
+
+function contarFalha(ip: string): boolean {
+  const agora = Date.now();
+  const atual = falhas.get(ip);
+  if (!atual || atual.ate < agora) {
+    falhas.set(ip, { n: 1, ate: agora + 60_000 });
+    // Varre de vez em quando, senão o mapa cresce com cada IP que já errou.
+    if (falhas.size > 5_000) for (const [k, v] of falhas) if (v.ate < agora) falhas.delete(k);
+    return false;
+  }
+  atual.n += 1;
+  return atual.n > FALHAS_POR_MINUTO;
+}
+
 export async function mcpRemoteRoutes(app: FastifyInstance) {
-  app.post('/mcp', async (request, reply) => {
+  app.post('/mcp', {
+    config: {
+      rateLimit: {
+        // 120 chamadas por minuto POR TOKEN. Uma conversa longa não chega perto;
+        // um laço descontrolado de uma IA, ou um token vazado, sim. Chave é o
+        // hash do cabeçalho — nunca o token em claro — e, sem cabeçalho, o IP.
+        max: 120,
+        timeWindow: '1 minute',
+        keyGenerator: (req: { headers: { authorization?: string }; ip: string }) =>
+          `mcp:${crypto.createHash('sha256').update(req.headers.authorization ?? req.ip).digest('hex')}`,
+      },
+    },
+  }, async (request, reply) => {
     const auth = await userFromHeader(request.headers.authorization);
 
     if (!auth) {
+      if (contarFalha(request.ip)) {
+        return reply.code(429).send({
+          jsonrpc: '2.0',
+          error: { code: -32002, message: 'Muitas tentativas. Aguarde um minuto.' },
+          id: null,
+        });
+      }
       // 401 em JSON-RPC, não no formato de erro da API: quem lê isto é um
       // cliente MCP, e o 401 é o que dispara o pedido de credencial dele.
       return reply.code(401).send({

@@ -17,7 +17,7 @@ const isoDate = z.string().regex(ISO_DATE, 'Data deve ser YYYY-MM-DD');
 const hhmm = z.string().regex(HH_MM, 'Hora deve ser HH:MM');
 
 const taskShape = z.object({
-  title: z.string().min(1),
+  title: z.string().min(1).max(200, 'Título muito longo (máx. 200 caracteres)'),
   type: z.enum(['RECURRING', 'SCHEDULED']),
   weekdays: z.array(z.number().int().min(0).max(6)).default([]),
   date: isoDate.optional(),
@@ -28,7 +28,7 @@ const taskShape = z.object({
   reminderMin: z.number().int().default(60),
   categoryId: z.string().nullable().optional(),
   active: z.boolean().default(true),
-  notes: z.string().optional(),
+  notes: z.string().max(4000, 'Anotação muito longa (máx. 4000 caracteres)').optional(),
   recurrenceType: z.enum(['weekly', 'biweekly', 'monthly_date', 'monthly_weekday', 'yearly']).default('weekly'),
   biweeklyAnchor: isoDate.nullable().optional(),
   monthlyDay: z.number().int().min(1).max(31).nullable().optional(),
@@ -38,7 +38,7 @@ const taskShape = z.object({
   important: z.boolean().default(false),
   countdownDays: z.number().int().min(0).max(365).nullable().optional(),
   pausedUntil: isoDate.nullable().optional(),
-  steps: z.array(z.object({ id: z.string().optional(), title: z.string().min(1) })).optional(),
+  steps: z.array(z.object({ id: z.string().optional(), title: z.string().min(1).max(200) })).max(50, 'Etapas demais (máx. 50)').optional(),
 });
 
 type TaskShape = Partial<z.infer<typeof taskShape>>;
@@ -90,8 +90,8 @@ function checkCoherence(v: TaskShape, ctx: z.RefinementCtx) {
   }
 }
 
-const taskInputSchema = taskShape.superRefine(checkCoherence);
-const taskPatchSchema = taskShape.partial().superRefine(checkCoherence);
+export const taskInputSchema = taskShape.superRefine(checkCoherence);
+export const taskPatchSchema = taskShape.partial().superRefine(checkCoherence);
 
 export const tasksRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/', {

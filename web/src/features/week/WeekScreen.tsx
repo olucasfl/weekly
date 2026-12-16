@@ -199,9 +199,13 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
     setScopeFor(null);
 
     if (scope === 'one') {
-      skip.mutate({ taskId: occ.taskId, date: occ.date, skipped: true });
-      toast.undo(`“${occ.title}” saiu deste dia.`, () => {
-        skip.mutate({ taskId: occ.taskId, date: occ.date, skipped: false });
+      // Apagar o dia faz o cartão SUMIR (no servidor vira `removed`). Antes isto só
+      // marcava "pulei", e o cartão continuava na tela com o chip — parecia que
+      // apagar não tinha funcionado. O Desfazer traz o dia de volta.
+      del.mutate({ id: occ.taskId, scope: 'one', date: occ.date }, {
+        onSuccess: () => toast.undo(`“${occ.title}” saiu deste dia.`, () => {
+          skip.mutate({ taskId: occ.taskId, date: occ.date, skipped: false });
+        }),
       });
       return;
     }

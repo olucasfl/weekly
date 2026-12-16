@@ -10,10 +10,18 @@ aparecem no celular no próximo refresh.
 |---|---|
 | Cadastrar, editar, consultar e marcar itens em conversa | Usar pelo **celular** — o app móvel do Claude não roda servidor MCP local |
 | Cadastro em massa ("importa essas 30 rotinas") | Funcionar **sozinho**: não é automação, nem agente que vigia a agenda |
-| Depurar o motor ("por que a quinzenal não caiu nesta semana?") | O que as seis tools não expõem — o resto continua só no app |
+| Depurar o motor ("por que a quinzenal não caiu nesta semana?") | O que as tools não expõem — o resto continua só no app |
 | Rodar contra a API publicada **ou** local | Dispensar o app: o dia a dia continua sendo o PWA |
 
-## Instalar
+## Sem instalar nada: o servidor remoto
+
+A própria API já é um servidor MCP, em `POST <endereço da API>/mcp`. Qualquer IA que aceite
+servidor MCP remoto com cabeçalho fixo se conecta com **o endereço** e **o cabeçalho
+`Authorization: Bearer <token>`** — ambos aparecem em **Perfil → Integrações → Conectar uma IA
+(MCP)**. Funciona no celular, e é o caminho para quem não quer rodar nada local. As tools
+são as mesmas deste pacote. O que o token alcança está em [`api/CLAUDE.md`](../api/CLAUDE.md) §6.2.
+
+## Instalar (servidor local, stdio)
 
 ```bash
 cd mcp
@@ -23,7 +31,7 @@ npm run build
 
 ## Ligar
 
-1. No Weekly, **Perfil → Integrações → Conversar com o Claude**, ligue e escolha o
+1. No Weekly, **Perfil → Integrações → Conectar uma IA (MCP)**, ligue e escolha o
    escopo (**só ler** ou **ler e escrever**).
 2. Copie o token **na hora** — ele não é mostrado de novo.
 3. No `claude_desktop_config.json`:
@@ -48,7 +56,7 @@ npm run build
 Sem `WEEKLY_API_URL`, o servidor fala com `http://localhost:3333` — útil para testar
 contra a API rodando na sua máquina.
 
-## As seis tools
+## As tools
 
 | Tool | Para |
 |---|---|
@@ -58,6 +66,17 @@ contra a API rodando na sua máquina.
 | `weekly_update_item` | Editar um item |
 | `weekly_mark` | Marcar feito / não feito / pulado |
 | `weekly_list_categories` | As categorias, com id e cor |
+| `weekly_delete_item` | Apagar (soft delete, "deste dia em diante" ou só um dia, que some da Semana). Nunca apaga de vez |
+| `weekly_create_category` / `weekly_update_category` | Criar categoria (nome + cor) e renomear/trocar a cor |
+| `weekly_delete_category` | **Só no MCP remoto.** Apaga categoria que não está em uso; em uso, é recusado e lista o que usa |
+| `weekly_list_goals` / `weekly_create_goal` / `weekly_update_goal` | Metas semanais |
+| `weekly_set_goal_progress` | Define a contagem da semana (o número final) |
+| `weekly_get_note` / `weekly_set_note` | Anotação do dia (a gravação substitui o texto do dia) |
+| `weekly_mark_step` | Marca uma etapa do checklist |
+| `weekly_add_extra_day` | Faz uma rotina cair também num dia avulso |
+
+**Fora de propósito:** apagar meta, apagar categoria em uso, apagar de vez, conta, integrações,
+senha e cronômetro. O token abre a agenda, nunca a conta — e só a agenda **de quem o gerou**.
 
 `weekly_get_week` devolve **ocorrências** (os dias em que a regra cai);
 `weekly_list_items` devolve **itens** (a regra em si). A diferença é o que resolve

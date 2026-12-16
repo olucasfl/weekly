@@ -1914,29 +1914,62 @@
 
 .goal-card {
   padding: var(--sp-5);
+  border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-1);
 }
-
-[data-theme='dark'] .goal-card { background: var(--surface-2); }
 
 .goal-card__actions { display: flex; gap: 2px; }
 
 .goal-card__counter {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--sp-4);
-  margin-bottom: var(--sp-4);
+  margin: var(--sp-2) 0 var(--sp-4);
 }
 
 .goal-card__count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
   font-family: var(--font-display);
-  font-size: var(--fs-title);
+  font-size: 2.25rem;
   font-weight: 600;
-  min-width: 4ch;
-  text-align: center;
+  line-height: 1;
 }
+.goal-card__target { color: var(--text-dim); font-family: var(--font-body, inherit); font-size: var(--fs-body-s); font-weight: 500; }
+
+.goal-card__steps { display: flex; gap: var(--sp-3); }
+.goal-card__step {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.goal-card__step--plus { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.goal-card__step:disabled { opacity: .4; }
+
+.goal-card.is-done { border-color: var(--ok); background: var(--ok-soft); }
+.goal-card.is-done .goal-card__step--plus { background: var(--ok); }
+
+.goal-section { margin-bottom: var(--sp-8); }
+.goal-section__hint { margin-top: calc(-1 * var(--sp-1)); }
+
+.goal-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-6);
+  padding: var(--sp-5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.goal-summary__text { display: flex; align-items: baseline; gap: var(--sp-3); }
+.goal-summary__value { font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; }
+.goal-summary__label { color: var(--text-dim); font-size: var(--fs-body-s); }
 
 /* ─── progresso ───────────────────────────────────────────────────────────── */
 
@@ -2110,7 +2143,6 @@
 .goal.is-done .meter__fill,
 .goal-card.is-done .meter__fill { background: var(--ok); }
 
-.goal-card.is-done { box-shadow: var(--shadow-1), inset 0 0 0 1px var(--ok-soft); }
 
 .goal-card.is-done .goal-card__count { color: var(--ok-ink); }
 

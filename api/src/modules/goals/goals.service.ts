@@ -1,5 +1,6 @@
 import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertOwnCategory } from '../categories/categories.service.js';
 import { storageWeekOfWeekStart } from '../../../../shared/src/dates.js';
 
 export async function listGoals(userId: string, weekStart: string) {
@@ -40,6 +41,7 @@ export async function createGoal(
   userId: string,
   input: { title: string; target: number; weekStart?: string | null; categoryId?: string | null },
 ) {
+  await assertOwnCategory(userId, input.categoryId);
   return prisma.goal.create({
     data: {
       userId,
@@ -59,12 +61,15 @@ export async function updateGoal(
 ) {
   const existing = await prisma.goal.findFirst({ where: { id, userId } });
   if (!existing) throw notFound('Meta não encontrada');
+  await assertOwnCategory(userId, input.categoryId);
   return prisma.goal.update({
     where: { id },
     data: {
       title:      input.title,
       target:     input.target,
-      categoryId: input.categoryId ?? null,
+      // Omitido = não mexe. Antes `undefined ?? null` zerava a categoria a cada
+      // edição parcial (um PATCH só com o título tirava a meta da categoria).
+      categoryId: input.categoryId !== undefined ? input.categoryId : undefined,
     },
     include: { category: { select: { id: true, name: true, color: true } } },
   });

@@ -116,8 +116,8 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
   return body;
 }
 
-describe('/mcp — as seis tools', () => {
-  it('anuncia exatamente as seis, com os mesmos nomes do servidor local', async () => {
+describe('/mcp — o catálogo de tools', () => {
+  it('anuncia exatamente as dezoito', async () => {
     const app = await buildApp();
     const res = await app.inject({
       method: 'POST', url: '/mcp', headers: BOM,
@@ -128,8 +128,24 @@ describe('/mcp — as seis tools', () => {
       : res.json();
     const nomes = (body.result.tools as { name: string }[]).map((t) => t.name).sort();
     expect(nomes).toEqual([
-      'weekly_create_item', 'weekly_get_week', 'weekly_list_categories',
-      'weekly_list_items', 'weekly_mark', 'weekly_update_item',
+      'weekly_add_extra_day',
+      'weekly_create_category',
+      'weekly_create_goal',
+      'weekly_create_item',
+      'weekly_delete_category',
+      'weekly_delete_item',
+      'weekly_get_note',
+      'weekly_get_week',
+      'weekly_list_categories',
+      'weekly_list_goals',
+      'weekly_list_items',
+      'weekly_mark',
+      'weekly_mark_step',
+      'weekly_set_goal_progress',
+      'weekly_set_note',
+      'weekly_update_category',
+      'weekly_update_goal',
+      'weekly_update_item',
     ]);
     await app.close();
   });
@@ -196,6 +212,41 @@ describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
     expect(body.result.content[0].text).toMatch(/só de leitura/i);
   });
 
+  it('apagar também é recusado', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_delete_item', { id: 'x' });
+    expect(body.result.content[0].text).toMatch(/só de leitura/i);
+  });
+
+  // A conferência do patch roda antes de qualquer Prisma: dá para testar sem banco.
+  it('editar recusa data malformada em pausedUntil, sem gravar', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { pausedUntil: 'março' } });
+    expect(JSON.stringify(body)).toMatch(/YYYY-MM-DD/);
+  });
+
+  it('editar recusa campo desconhecido em vez de ignorar', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { deletedAt: '2026-12-13' } });
+    expect(JSON.stringify(body)).toMatch(/deletedAt/);
+  });
+
+  it('a descrição de editar cita pausedUntil', async () => {
+    ESCOPO.atual = 'readwrite';
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    const editar = (body.result.tools as { name: string; description: string }[])
+      .find((t) => t.name === 'weekly_update_item')!;
+    expect(editar.description).toMatch(/pausedUntil/);
+    await app.close();
+  });
+
   it('a tool continua no catálogo mesmo sem permissão, para o Claude saber explicar', async () => {
     ESCOPO.atual = 'read';
     const app = await buildApp();
@@ -209,5 +260,98 @@ describe('/mcp — escopo "só ler" trava a escrita no servidor', () => {
     expect((body.result.tools as { name: string }[]).map((t) => t.name))
       .toContain('weekly_create_item');
     await app.close();
+  });
+});
+
+describe('/mcp — as portas estreitas, agora que qualquer pessoa pode ligar', () => {
+  it('weekly_get_week recusa faixa de mais de 400 dias, sem ir ao banco', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_get_week', { weekStart: '2026-01-01', to: '9999-12-31' });
+    expect(body.result.content[0].text).toMatch(/400 dias/);
+  });
+
+  it('weekly_get_week recusa data que não é data', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_get_week', { weekStart: 'amanhã' });
+    expect(body.result.content[0].text).toMatch(/YYYY-MM-DD/);
+  });
+
+  it('criar recusa o que o app recusa: mensal sem dia do mês', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_create_item', {
+      title: 'Academia', type: 'RECURRING', startTime: '07:00', recurrenceType: 'monthly_date',
+    });
+    expect(body.result.content[0].text).toMatch(/dia do mês/);
+  });
+
+  it('criar recusa título gigante', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_create_item', {
+      title: 'x'.repeat(201), type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20',
+    });
+    expect(body.result.content[0].text).toMatch(/Título muito longo/);
+  });
+
+  it('editar recusa horário malformado', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_update_item', { id: 'x', patch: { startTime: '7h' } });
+    expect(JSON.stringify(body)).toMatch(/HH:MM/);
+  });
+});
+
+describe('/mcp — categorias, metas e anotações', () => {
+  async function chamar(nome: string, args: Record<string, unknown>) {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: 'POST', url: '/mcp', headers: BOM,
+      payload: { jsonrpc: '2.0', id: 50, method: 'tools/call', params: { name: nome, arguments: args } },
+    });
+    const body = res.body.includes('data: ')
+      ? JSON.parse(res.body.split('data: ')[1].split('\n')[0])
+      : res.json();
+    await app.close();
+    return body.result.content[0].text as string;
+  }
+
+  it('no escopo "só ler", todas as escritas novas são recusadas', async () => {
+    ESCOPO.atual = 'read';
+    const escritas: [string, Record<string, unknown>][] = [
+      ['weekly_create_category', { name: 'Saúde', color: '#00ff00' }],
+      ['weekly_update_category', { id: 'c1', name: 'X' }],
+      ['weekly_delete_category', { id: 'c1' }],
+      ['weekly_create_goal', { title: 'Ler', target: 3 }],
+      ['weekly_update_goal', { id: 'g1', target: 2 }],
+      ['weekly_set_goal_progress', { id: 'g1', count: 1 }],
+      ['weekly_set_note', { content: 'oi' }],
+      ['weekly_mark_step', { taskId: 't', stepId: 's', date: '2026-12-16', done: true }],
+      ['weekly_add_extra_day', { taskId: 't', date: '2026-12-16' }],
+    ];
+    for (const [nome, args] of escritas) {
+      expect(await chamar(nome, args), nome).toMatch(/só de leitura/);
+    }
+  });
+
+  it('criar categoria recusa cor que não é hex, sem ir ao banco', async () => {
+    ESCOPO.atual = 'readwrite';
+    expect(await chamar('weekly_create_category', { name: 'Saúde', color: 'verde' })).toMatch(/hex/i);
+  });
+
+  it('criar categoria recusa nome vazio', async () => {
+    ESCOPO.atual = 'readwrite';
+    expect(await chamar('weekly_create_category', { name: '', color: '#00ff00' })).toMatch(/nome/i);
+  });
+
+  it('criar meta recusa alvo fora de 1–99', async () => {
+    ESCOPO.atual = 'readwrite';
+    expect(await chamar('weekly_create_goal', { title: 'Ler', target: 500 })).toBeTruthy();
+    expect(await chamar('weekly_create_goal', { title: 'Ler', target: 500 })).toMatch(/erro|99|menor|maior/i);
+  });
+
+  it('anotação, etapa e dia extra recusam data malformada', async () => {
+    ESCOPO.atual = 'readwrite';
+    expect(await chamar('weekly_set_note', { content: 'x', date: 'ontem' })).toMatch(/YYYY-MM-DD/);
+    expect(await chamar('weekly_mark_step', { taskId: 't', stepId: 's', date: '12/16', done: true })).toMatch(/YYYY-MM-DD/);
+    expect(await chamar('weekly_add_extra_day', { taskId: 't', date: 'amanhã' })).toMatch(/YYYY-MM-DD/);
+    expect(await chamar('weekly_mark', { taskId: 't', date: 'hoje', done: true })).toMatch(/YYYY-MM-DD/);
   });
 });

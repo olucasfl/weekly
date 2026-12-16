@@ -6,7 +6,7 @@ import {
 } from './goals.service.js';
 import { idParam, isoDate, requireUser } from '../../lib/routes.js';
 
-const goalBody = z.object({
+export const goalBody = z.object({
   title: z.string().min(1, 'A meta precisa de um título').max(80, 'Título longo demais'),
   target: z.number().int().min(1).max(99).default(1),
   /** `null` = meta recorrente, de toda semana. */
