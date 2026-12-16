@@ -9,7 +9,7 @@
  * e a container query do CSS decide quanto cabe: o mesmo cartão aparece com 346px no
  * celular, 170px numa coluna do PC e 274px no painel de detalhe (§10.2).
  */
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Check, ChevronDown, Copy, Pencil, SkipForward, Trash2, Undo2, X } from 'lucide-react';
 import { IconButton } from '../../components/ui';
 import { formatTimeRange, formatDayMonth } from '../../lib/date';
@@ -126,9 +126,17 @@ export function ItemCard({
               <span className="agenda-dot" style={{ background: a.color }} aria-hidden />{a.name}
             </span>
           ))}
-          {sharedBy && <span className="item__meta--full">por {sharedBy}</span>}
+          {sharedBy && (
+            <span className="byline item__meta--full" style={{ '--ag': item.agendas?.[0]?.color } as CSSProperties} title={`Criado por ${sharedBy}`}>
+              <span className="byline__avatar" aria-hidden>{sharedBy.trim().charAt(0).toUpperCase()}</span>
+              <span className="byline__text"><span className="byline__label">criado por</span> <strong>{sharedBy.split(' ')[0]}</strong></span>
+            </span>
+          )}
           {item.done && item.doneBy?.name && item.doneBy.id !== item.createdBy?.id && (
-            <span className="item__meta--full">feito por {item.doneBy.name}</span>
+            <span className="byline byline--done item__meta--full" title={`Concluído por ${item.doneBy.name}`}>
+              <Check size={12} strokeWidth={3} aria-hidden />
+              <span className="byline__text"><span className="byline__label">feito por</span> <strong>{item.doneBy.name.split(' ')[0]}</strong></span>
+            </span>
           )}
           {item.category && <span className="item__meta--full">{item.category.name}</span>}
           {item.type === 'SCHEDULED' && !item.isMultiDay && (
