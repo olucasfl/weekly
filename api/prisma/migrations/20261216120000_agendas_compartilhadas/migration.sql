@@ -44,7 +44,7 @@ CREATE TABLE "AgendaMember" (
 CREATE TABLE "AgendaInvite" (
     "id" TEXT NOT NULL,
     "agendaId" TEXT NOT NULL,
-    "tokenHash" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
     "enabled" BOOLEAN NOT NULL DEFAULT true,
     "expiresAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -89,7 +89,7 @@ CREATE UNIQUE INDEX "AgendaMember_agendaId_userId_key" ON "AgendaMember"("agenda
 CREATE UNIQUE INDEX "AgendaInvite_agendaId_key" ON "AgendaInvite"("agendaId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "AgendaInvite_tokenHash_key" ON "AgendaInvite"("tokenHash");
+CREATE UNIQUE INDEX "AgendaInvite_code_key" ON "AgendaInvite"("code");
 
 -- CreateIndex
 CREATE INDEX "TaskAgenda_agendaId_idx" ON "TaskAgenda"("agendaId");

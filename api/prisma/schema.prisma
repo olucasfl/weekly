@@ -304,13 +304,14 @@ model AgendaMember {
   @@index([userId])
 }
 
-/// Um convite por agenda. Só o HASH do código fica no banco (como o token do MCP):
-/// uma cópia do banco não pode virar chave de entrada. Gerar outro substitui este.
+/// Um convite por agenda. O código fica em claro de propósito: o admin precisa
+/// reabrir a aba e copiar o link de novo, e o código só dá o papel VIEW (e se revoga
+/// ou se gira na hora). O token do MCP, que escreve, é que fica em hash.
 model AgendaInvite {
   id        String    @id @default(cuid())
   agendaId  String    @unique
   agenda    Agenda    @relation(fields: [agendaId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique
+  code      String    @unique
   enabled   Boolean   @default(true)
   expiresAt DateTime?
   createdAt DateTime  @default(now())

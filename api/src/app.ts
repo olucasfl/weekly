@@ -19,6 +19,7 @@ import { notesRoutes } from './modules/notes/notes.routes.js';
 import { goalsRoutes } from './modules/goals/goals.routes.js';
 import { studyTimerRoutes } from './modules/study-timer/study-timer.routes.js';
 import { integrationsRoutes, publicIntegrationRoutes } from './modules/integrations/integrations.routes.js';
+import { agendasRoutes, convitesRoutes } from './modules/agendas/agendas.routes.js';
 import { mcpRemoteRoutes } from './modules/integrations/mcpRemote.routes.js';
 import { resolveToken } from './modules/integrations/integrations.service.js';
 import { asZodError, zodMessage } from './lib/zodError.js';
@@ -63,6 +64,10 @@ export async function buildApp() {
   // dentro da rota, com o mesmo `resolveToken` das outras integrações.
   const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/, /^\/mcp$/];
 
+  // A prévia do convite é pública (quem ainda não tem conta precisa ver para onde vai).
+  // Só o GET dela: `/convites/:codigo/aceitar` não casa e continua exigindo login.
+  const PUBLIC_PREVIEW = /^\/convites\/[A-Za-z0-9_-]+$/;
+
   // O que um token de serviço do MCP pode tocar (ver o hook abaixo).
   const SERVICE_PATHS = /^\/(week|tasks|completions|categories|goals|notes)(\/|$)/;
 
@@ -72,6 +77,9 @@ export async function buildApp() {
       return;
     }
     if (TOKEN_PATHS.some((re) => re.test(path))) {
+      return;
+    }
+    if (request.method === 'GET' && PUBLIC_PREVIEW.test(path)) {
       return;
     }
 
@@ -210,6 +218,8 @@ export async function buildApp() {
   await app.register(goalsRoutes,  { prefix: '/goals' });
   await app.register(studyTimerRoutes, { prefix: '/study-timer' });
   await app.register(integrationsRoutes, { prefix: '/integrations' });
+  await app.register(agendasRoutes, { prefix: '/agendas' });
+  await app.register(convitesRoutes, { prefix: '/convites' });
   // As rotas por token ficam na raiz e fora do hook de autenticação (ver
   // PUBLIC_PATHS acima): quem as chama é o app de calendário do celular ou um
   // script de widget, que não têm sessão nenhuma.

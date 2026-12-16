@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **312 testes** (ver §8) |
+| `npm test` | vitest — **350 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 312 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 350 testes.
 
 ## 2. Estrutura
 
@@ -104,6 +104,8 @@ email. Credencial errada é 401, sempre.
 | `/notes` | GET /, PUT / | 1 nota por (userId, date) |
 | `/push` | GET /public-key, POST /subscribe, DELETE /subscribe, PATCH /timezone | VAPID; nova subscription remove as antigas do mesmo usuário |
 | `/dashboard` | GET /?start= · **GET /item/:taskId** | `/item` é streak + mapa do ano de UMA rotina (F7); fora do `/dashboard` porque expande um ano |
+| `/agendas` | GET/POST /, GET/PATCH/DELETE /:id, GET /:id/members, PATCH/DELETE /:id/members/:userId, PATCH /:id/me, POST /:id/leave, GET/POST/DELETE /:id/invite, GET /:id/atividade | membro vê; **admin** gerencia. Não-membro: **404**. Apagar conta repassa os itens de agenda (`prepararExclusaoDeConta`) |
+| `/convites` | GET /:codigo (**público**, prévia), POST /:codigo/aceitar | entra como `VIEW`; rate limit por IP |
 | `/study-timer` | GET/POST/PATCH/DELETE /session, POST /session/pause, /session/resume, GET /history | liberado por usuário; quem não tem recebe **404**, não 403 |
 | `/integrations` | GET /, **GET /holidays/places**, **GET /holidays/cities/:uf**, PATCH /:kind | autenticado; liga/desliga e troca token (§6). `/places` são os 27 estados, lidos da `date-holidays`. `/cities/:uf` são os municípios daquele estado, da tabela derivada, cada um com `temFeriado` — por estado e não todos, que seriam 260 KB para escolher uma cidade |
 | *(raiz, por token)* | GET /calendar/:token.ics, GET /widget?token= | **404** sem token válido (§6) |
@@ -186,11 +188,9 @@ momento em que a pessoa escolhe — ver `PlacePicker`.
 streak e fora do push. `/week` precisa devolver `readOnly` — aquele mapeamento reconstrói a task
 campo a campo, e o que não estiver escrito lá some.
 
-### 6.3 Agendas compartilhadas (em construção — Fase 0 feita)
+### 6.3 Agendas compartilhadas (em construção — Fases 0 e 1 da API feitas)
 
-Spec: [`../docs/agendas-compartilhadas.md`](../docs/agendas-compartilhadas.md). **Ainda não há rota nem tela**:
-só o chão. `Agenda`, `AgendaMember` (papel `VIEW`/`PARTICIPATE`/`EDIT_ALL`/`ADMIN`), `AgendaInvite` (só o
-hash), `TaskAgenda`, `AgendaLog`, e `Task.inPersonal` (default `true`: **a Pessoal não é uma linha**, é
+Spec: [`../docs/agendas-compartilhadas.md`](../docs/agendas-compartilhadas.md). **Rotas** (`/agendas`, `/convites`): criar/editar/apagar agenda, pessoas e papéis, sair, convite (gerar/girar/desligar), Atividade. **Itens ainda não entram nelas** (Fase 2). O MCP **não alcança** estas rotas (fora de `SERVICE_PATHS`): a IA nunca mexe em pessoas. Chão: `Agenda`, `AgendaMember` (papel `VIEW`/`PARTICIPATE`/`EDIT_ALL`/`ADMIN`), `AgendaInvite` (código em claro: só dá `VIEW` e se gira na hora), `TaskAgenda`, `AgendaLog`, e `Task.inPersonal` (default `true`: **a Pessoal não é uma linha**, é
 esta coluna). Migration `20261216120000_agendas_compartilhadas`, aditiva.
 
 Toda decisão de "quem pode" vive em `modules/agendas/access.ts` — **nenhum serviço compara papel à
@@ -218,7 +218,7 @@ deixaria Tasks e Goals sem categoria.
 > Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
 > Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
 > para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
-`npm test` roda 312. Nenhum toca o banco.
+`npm test` roda 350. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|

@@ -1,3 +1,4 @@
+import { prepararExclusaoDeConta } from '../agendas/agendas.service.js';
 import crypto from 'crypto';
 import { prisma } from '../../lib/prisma.js';
 import { createAccessToken, createRefreshToken, hashPassword, verifyPassword, verifyRefreshToken } from '../../lib/auth.js';
@@ -235,6 +236,8 @@ export async function changePassword(userId: string, currentPassword: string, ne
 }
 
 export async function deleteAccount(userId: string) {
+  // O que a pessoa criou em agendas compartilhadas fica com os outros (ver agendas.service).
+  await prepararExclusaoDeConta(userId);
   await prisma.user.delete({ where: { id: userId } });
   return { success: true };
 }

@@ -221,7 +221,7 @@ Um item é **visível** para a pessoa X se:
 |---|---|---|
 | `Agenda` | id, name, color, description, createdById | só compartilhadas |
 | `AgendaMember` | agendaId, userId, role (`VIEW`\|`PARTICIPATE`\|`EDIT_ALL`\|`ADMIN`), notify, joinedAt | `@@unique(agendaId, userId)` |
-| `AgendaInvite` | agendaId, tokenHash, enabled, createdAt, expiresAt? | token **em hash** (como o do MCP); gerar outro mata o anterior |
+| `AgendaInvite` | agendaId, code, enabled, createdAt, expiresAt? | código em claro (o admin precisa reabrir e copiar o link; só dá "Ver" e se gira na hora); gerar outro mata o anterior |
 | `AgendaLog` | id, agendaId, actorId, actorName (cópia), via (`app`\|`mcp`), action, taskId?, goalId?, targetUserId?, summary, changes (JSON antes/depois), createdAt | **só inserção**: nenhuma rota edita ou apaga; sobrevive à conta de quem agiu (por isso `actorName`) |
 | `TaskAgenda` | taskId, agendaId | `@@unique(taskId, agendaId)`; cascade ao apagar agenda |
 
