@@ -249,9 +249,7 @@ Duas diferenças de propósito em relação ao que existe hoje:
 2. **Gerenciar pessoas, convites e papéis fica só no app.** O token abre a agenda, nunca a conta nem
    as pessoas. A IA não convida, não rebaixa, não remove.
 
-**[DECIDIR]** Na tela de Integrações, o link do MCP pode ter **"agendas liberadas para este link"**
-(ex.: o Muse só vê Pessoal; outra IA só vê a Igreja). Proposta: sim, padrão = todas as que a pessoa
-tem, com a opção de restringir.
+**Decidido:** o link do MCP alcança **todas** as agendas da pessoa, sem restrição por link. O que limita a IA é o papel da pessoa em cada agenda (quem só vê, a IA também só vê) e o escopo "Só ler" / "Ler e escrever" que já existe.
 
 ## 6. O que NÃO entra (por enquanto)
 
@@ -278,18 +276,34 @@ A Fase 0 é onde se ganha ou perde a segurança. Eu **não começaria a 1 sem a 
 Migration: `Task.inPersonal` entra com `default true`, então **todo item atual vira Pessoal sozinho**. Roda
 com `npx prisma migrate deploy`, sem tocar nos dados.
 
-## 8. Resumo do que falta decidir
+## 8. Decisões fechadas e o que falta
 
-| # | Pergunta | Proposta |
+| # | Pergunta | Decisão |
 |---|---|---|
-| 1 | Tela Agendas: **não ser aba** da barra (já tem 5), e sim abrir por "Gerenciar agendas" e pelo Perfil? A aba atual **"Agenda"** (lista de rotinas) confunde com "Agendas": renomear essa para **"Rotinas"**? | sim, nos dois |
-| 2 | "Ver" pode marcar concluído? | não |
-| 3 | Link entra direto, ou admin aprova? | entra direto como Ver |
-| 4 | Filtro do topo lembra a última agenda ou volta para Todas? | volta para Todas (exceto ao chegar por convite) |
-| 5 | Item compartilhado: categoria do criador **não aparece para os outros** (vale a cor da agenda). Ok? | sim |
-| 6 | Meta compartilhada: contador manual na v1, auto por categoria só na Pessoal? | sim |
-| 7 | Quem pode **mudar as agendas de um item** (tirar da Igreja, pôr na Eu e Ana)? | o criador, só entre agendas em que ele tem Participar ou mais; admin da agenda pode tirar o item de lá |
-| 8 | Quando alguém **sai da agenda ou apaga a conta**, os itens que criou nela **ficam** (aparecem como "ex-membro")? E se a agenda é apagada, o item some só dela, ou some junto se não está em outra? | ficam; apagar agenda tira o item só dela, e quem tem o item na Pessoal continua com ele |
-| 9 | O push de item compartilhado vem ligado ou desligado por padrão para membros novos? | ligado, com mute por agenda |
-| 10 | MCP: "agendas liberadas para este link" | sim (§5) |
-| 11 | Limites (10 agendas por pessoa, 30 membros por agenda) servem? | sim |
+| 1 | Tela Agendas sem virar sexta aba (abre pelo seletor e pelo Perfil); aba "Agenda" vira **"Rotinas"** | **sim** |
+| 2 | "Ver" marca concluído? | **não** |
+| 3 | Link entra direto ou com aprovação? | **entra direto como Ver; o admin dá as permissões** |
+| 4 | Filtro do topo ao abrir o app | **sempre volta para Todas** (exceto ao chegar por convite) |
+| 5 | Quem sai da agenda ou apaga a conta: itens que criou | **ficam** |
+| 6 | Meta compartilhada | **contador manual na v1; automático por categoria só na Pessoal** |
+| 7 | Quem muda as agendas de um item que já existe | **em aberto** (ver abaixo) |
+| 8 | Push de item compartilhado | **ligado por padrão, com opção de desligar por agenda** |
+| 9 | Papéis | **Ver, Participar, Editar tudo, Admin**; o último admin não sai sem passar o cargo |
+| 10 | Categoria em item compartilhado | **pessoal; os outros não veem. Vale a cor da agenda** |
+| 11 | MCP | **todas as agendas**; convidar e mudar permissão só no app |
+| 12 | Limites (10 agendas por pessoa, 30 membros por agenda) | proposta mantida, sem objeção |
+
+### Em aberto: #7 — mexer em "onde o item mora"
+
+Um item pode estar em várias agendas. A pergunta é quem, **depois de criado**, pode tirá-lo de uma
+agenda ou pô-lo em outra.
+
+- **A (proposta):** o **criador** decide, só entre agendas onde ele tem pelo menos Participar. O
+  **admin** de uma agenda pode tirar qualquer item **daquela agenda**. Ninguém mexe na **Pessoal** de
+  outra pessoa (o item continua na Pessoal de quem o criou, não importa o que aconteça).
+- **B:** quem pode **editar** o item também pode mexer nas agendas dele.
+
+## 9. Próximo passo
+
+Fechando o #7, começa a **Fase 0** (tabelas + função central de permissão + testes de que quem não é
+membro não alcança nada), sem nenhuma tela nova.
