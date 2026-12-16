@@ -128,12 +128,9 @@ export function ItemCard({
             </span>
           ))}
           {(item.agendas ?? []).length > 0 && (
-            <AuthorInfo createdBy={item.createdBy} doneBy={item.doneBy} done={item.done} color={item.agendas?.[0]?.color} />
+            <AuthorInfo createdBy={item.createdBy} doneBy={item.doneBy} done={item.done} kind={item.type === 'SCHEDULED' ? 'Evento' : 'Rotina'} color={item.agendas?.[0]?.color} />
           )}
           {item.category && <span className="item__meta--full">{item.category.name}</span>}
-          {item.type === 'SCHEDULED' && !item.isMultiDay && (
-            <span className="item__meta--full">evento</span>
-          )}
           {hasSteps && (
             <button
               type="button"
