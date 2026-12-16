@@ -898,7 +898,7 @@ button.agenda-card:active { background: var(--surface-2); }
 .agenda-switch::-webkit-scrollbar { display: none; }
 .agenda-switch .chip { flex: none; display: inline-flex; align-items: center; gap: var(--sp-2); }
 .agenda-switch__manage { color: var(--text-dim); text-decoration: none; }
-.agenda-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.agenda-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none; } /* quadrado: categoria é bolinha */
 .agenda-tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .agenda-tags .chip { display: inline-flex; align-items: center; gap: var(--sp-2); }
 .form-hint { margin: var(--sp-2) 0 0; font-size: 13px; color: var(--text-dim); }
@@ -960,7 +960,7 @@ button.agenda-card:active { background: var(--surface-2); }
 @media (min-width: 640px) { .agenda-now__hint { display: block; } }
 /* No PC o seletor tem largura de botão, não de barra: não estica pela tela. */
 @media (min-width: 720px) { .agenda-now { flex: 0 1 380px; } }
-.agenda-dot--lg { width: 14px; height: 14px; }
+.agenda-dot--lg { width: 14px; height: 14px; border-radius: 4px; }
 .agenda-manage {
   flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 0 var(--sp-4); min-height: 56px; border-radius: var(--r-md); border: 1px solid var(--line-strong);

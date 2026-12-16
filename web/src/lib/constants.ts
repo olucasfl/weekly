@@ -31,6 +31,12 @@ export const COUNTDOWN_OPTIONS: [number, string][] = [
 ];
 
 /** Paleta sugerida ao criar categoria — os tons das categorias semeadas do guia. */
+/** Agendas têm paleta PRÓPRIA, sem nenhum tom de categoria (e marcador quadrado, não redondo):
+ *  categoria é "tipo de coisa", agenda é "de quem/onde" — não podem se confundir. */
+export const AGENDA_COLORS = [
+  '#0891B2', '#4D7C0F', '#BE185D', '#7C2D12', '#1E3A8A', '#374151',
+];
+
 export const CATEGORY_COLORS = [
   '#0E9A86', '#5B46E5', '#B07A07', '#C73F23',
   '#E35B3C', '#2563EB', '#9333EA', '#64748B',

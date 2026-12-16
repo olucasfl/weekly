@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { Button, Field, Input, Textarea } from '../../components/ui';
-import { CATEGORY_COLORS } from '../../lib/constants';
+import { AGENDA_COLORS } from '../../lib/constants';
 
 export type AgendaDraft = { name: string; color: string; description: string };
 
@@ -15,7 +15,7 @@ export function AgendaFormSheet({ title, initial, submitLabel, busy, onSubmit, o
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? '');
-  const [color, setColor] = useState(initial?.color ?? CATEGORY_COLORS[1]);
+  const [color, setColor] = useState(initial?.color ?? AGENDA_COLORS[0]);
   const [description, setDescription] = useState(initial?.description ?? '');
 
   const ok = name.trim().length > 0;
@@ -46,7 +46,7 @@ export function AgendaFormSheet({ title, initial, submitLabel, busy, onSubmit, o
         <div className="col" style={{ gap: 'var(--sp-3)' }}>
           <span className="form-label">Cor</span>
           <div className="catpick__cores">
-            {CATEGORY_COLORS.map((c) => (
+            {AGENDA_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
