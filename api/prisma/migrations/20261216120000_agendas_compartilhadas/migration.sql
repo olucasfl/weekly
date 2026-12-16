@@ -7,6 +7,7 @@ CREATE TYPE "AgendaRole" AS ENUM ('VIEW', 'PARTICIPATE', 'EDIT_ALL', 'ADMIN');
 
 -- AlterTable
 ALTER TABLE "Task" ADD COLUMN     "inPersonal" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "Task" ADD COLUMN     "archivedAt" TIMESTAMP(3);
 
 -- AlterTable
 ALTER TABLE "Completion" ADD COLUMN     "doneAt" TIMESTAMP(3),

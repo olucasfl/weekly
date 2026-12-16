@@ -7,6 +7,7 @@ import {
 } from './agendas.service.js';
 import { listarAtividade } from './agendaLog.service.js';
 import { ROLES } from './access.js';
+import { restoreItem } from '../tasks/tasks.service.js';
 
 const HEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const agendaBody = z.object({
@@ -124,6 +125,15 @@ export const agendasRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!userId) return reply;
     const q = request.query;
     return listarAtividade(userId, request.params.id, { actorId: q.pessoa, action: q.tipo, de: q.de, ate: q.ate, before: q.antes });
+  });
+
+  /** Restaurar um item apagado (admin). O botão da Atividade chama isto. */
+  app.post('/:id/itens/:taskId/restaurar', {
+    schema: { params: z.object({ id: z.string().min(1), taskId: z.string().min(1) }) },
+  }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    return restoreItem(userId, request.params.id, request.params.taskId);
   });
 };
 

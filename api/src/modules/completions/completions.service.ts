@@ -1,6 +1,8 @@
 import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { storageWeekOfDate } from '../../../../shared/src/dates.js';
+import { requireItemMark } from '../agendas/access.js';
+import { logItem, type Via } from '../agendas/itemLog.js';
 
 // Advances (or reverts) the progress of any goal linked to the completed task's category,
 // for the week the occurrence falls in — so finishing a routine in a category with an active
@@ -15,7 +17,7 @@ async function syncGoalProgress(userId: string, taskId: string, date: string, de
   // gravava o progresso numa chave que a tela nunca pedia e a barra não andava.
   const weekStart = storageWeekOfDate(date);
   const goals = await prisma.goal.findMany({
-    where: { userId, categoryId: task.categoryId, OR: [{ weekStart: null }, { weekStart }] },
+    where: { userId, agendaId: null, categoryId: task.categoryId, OR: [{ weekStart: null }, { weekStart }] },
     include: { progresses: { where: { userId, weekStart } } },
   });
 
@@ -32,26 +34,29 @@ async function syncGoalProgress(userId: string, taskId: string, date: string, de
 }
 
 /**
- * A tarefa tem de ser do usuário. `Completion` guarda `userId` E `taskId`, e a
- * chave estrangeira só pede que a tarefa exista — não de quem é. Sem esta
- * conferência, um `taskId` alheio criava uma marcação na minha conta apontando
- * para a tarefa de outra pessoa, e a mensagem de erro das etapas ainda revelava
- * que ela existe e quantas etapas tem.
+ * Quem pode marcar o item — e **de quem é a marcação**.
+ *
+ * O estado de "feito" é um só por (item, dia) e fica sempre na linha do **criador**
+ * (`Completion.userId` = dono do item). Assim, numa agenda compartilhada, "concluído"
+ * vale para todo mundo, e `doneById`/`doneAt` dizem quem foi. Item só da Pessoal é o
+ * caso particular em que quem marca e o dono são a mesma pessoa.
+ * Papel "Ver" não marca (403); quem não enxerga o item recebe 404.
  */
-async function assertOwnTask(userId: string, taskId: string) {
-  const own = await prisma.task.findFirst({ where: { id: taskId, userId }, select: { id: true } });
-  if (!own) throw notFound('Tarefa não encontrada');
+async function ownerForMark(actorId: string, taskId: string) {
+  const acc = await requireItemMark(actorId, taskId);
+  return acc;
 }
 
 export async function markCompletion(
-  userId: string,
+  actorId: string,
   taskId: string,
   date: string,
   done: boolean,
-  options: { resetSteps?: boolean } = {},
+  options: { resetSteps?: boolean; via?: Via } = {},
 ) {
   const { resetSteps = true } = options;
-  await assertOwnTask(userId, taskId);
+  const acc = await ownerForMark(actorId, taskId);
+  const userId = acc.ownerId;
   // Task com checklist só pode ser marcada como feita quando todas as etapas daquele dia
   // já estiverem concluídas — protege tanto o fluxo de step (toggleStepCompletion) quanto
   // quem chamar PUT /completions direto tentando pular o checklist.
@@ -77,9 +82,17 @@ export async function markCompletion(
 
   const completion = await prisma.completion.upsert({
     where: { userId_taskId_date: { userId, taskId, date } },
-    create: { userId, taskId, date, done, skipped: false },
-    update: { done },
+    create: { userId, taskId, date, done, skipped: false, doneById: done ? actorId : null, doneAt: done ? new Date() : null },
+    update: { done, doneById: done ? actorId : null, doneAt: done ? new Date() : null },
   });
+  if (done !== wasDone) {
+    await logItem({
+      userId: actorId, agendaIds: acc.agendaIds, taskId, via: options.via,
+      action: done ? 'marcacao.concluida' : 'marcacao.desfeita',
+      summary: `${done ? 'concluiu' : 'desfez'} "${acc.title}"`,
+      changes: { date: { de: null, para: date } },
+    });
+  }
 
   // Only sync on an actual flip — repeated calls with the same value (e.g. a retried
   // request) must not double-count the linked goal's progress.
@@ -102,14 +115,38 @@ export async function markCompletion(
   return completion;
 }
 
-export async function skipOccurrence(userId: string, taskId: string, date: string, skipped: boolean) {
-  await assertOwnTask(userId, taskId);
+export async function skipOccurrence(actorId: string, taskId: string, date: string, skipped: boolean, ctx: { via?: Via } = {}) {
+  const acc = await ownerForMark(actorId, taskId);
+  const userId = acc.ownerId;
+  await logItem({
+    userId: actorId, agendaIds: acc.agendaIds, taskId, via: ctx.via, action: 'marcacao.pulada',
+    summary: `${skipped ? 'pulou' : 'desfez o pulo de'} "${acc.title}" em ${date}`,
+  });
   return prisma.completion.upsert({
     where: { userId_taskId_date: { userId, taskId, date } },
     create: { userId, taskId, date, done: false, skipped },
     // Desfazer o pulo também desfaz o "apagar só este dia" (é o que o Desfazer do
     // aviso chama). Pular de novo NÃO apaga o dia: só `deleteTask` liga `removed`.
     update: skipped ? { skipped: true } : { skipped: false, removed: false },
+  });
+}
+
+/**
+ * Marcações de um conjunto de itens — de quem for o dono de cada um. Em agenda
+ * compartilhada o estado vive na linha do criador, então filtrar só pelo `userId`
+ * de quem olha esconderia o que os outros concluíram.
+ */
+export async function getCompletionsForTasks(ownerIds: string[], taskIds: string[], from: string, to: string) {
+  if (taskIds.length === 0) return [];
+  return prisma.completion.findMany({
+    where: { userId: { in: ownerIds }, taskId: { in: taskIds }, date: { gte: from, lte: to } },
+  });
+}
+
+export async function getStepCompletionsForTasks(ownerIds: string[], taskIds: string[], from: string, to: string) {
+  if (taskIds.length === 0) return [];
+  return prisma.stepCompletion.findMany({
+    where: { userId: { in: ownerIds }, taskStep: { taskId: { in: taskIds } }, date: { gte: from, lte: to } },
   });
 }
 
@@ -125,8 +162,10 @@ export async function getStepCompletionsForRange(userId: string, from: string, t
   });
 }
 
-export async function toggleStepCompletion(userId: string, taskId: string, stepId: string, date: string, done: boolean) {
-  const step = await prisma.taskStep.findFirst({ where: { id: stepId, taskId, userId } });
+export async function toggleStepCompletion(actorId: string, taskId: string, stepId: string, date: string, done: boolean) {
+  const acc = await ownerForMark(actorId, taskId);
+  const userId = acc.ownerId;
+  const step = await prisma.taskStep.findFirst({ where: { id: stepId, taskId } });
   if (!step) throw notFound('Etapa não encontrada');
 
   await prisma.stepCompletion.upsert({
@@ -148,7 +187,7 @@ export async function toggleStepCompletion(userId: string, taskId: string, stepI
   });
   const wasDone = existingCompletion?.done ?? false;
   if (allDone !== wasDone) {
-    await markCompletion(userId, taskId, date, allDone, { resetSteps: false });
+    await markCompletion(actorId, taskId, date, allDone, { resetSteps: false });
   }
 
   return { success: true, allDone };

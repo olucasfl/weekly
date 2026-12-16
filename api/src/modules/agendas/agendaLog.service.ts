@@ -86,7 +86,7 @@ export type FiltroAtividade = {
 /** Só o **admin** lê. Não-membro: 404. Membro sem ser admin: 403. */
 export async function listarAtividade(userId: string, agendaId: string, f: FiltroAtividade = {}) {
   await requireRole(userId, agendaId, 'manage');
-  return prisma.agendaLog.findMany({
+  const rows = await prisma.agendaLog.findMany({
     where: {
       agendaId,
       ...(f.actorId ? { actorId: f.actorId } : {}),
@@ -100,4 +100,10 @@ export async function listarAtividade(userId: string, agendaId: string, f: Filtr
     orderBy: { createdAt: 'desc' },
     take: Math.min(f.take ?? 50, 100),
   });
+  // `restauravel`: o item apagado ainda está apagado (senão o botão Restaurar não faz sentido).
+  const apagados = rows.filter((r) => r.action === 'item.apagado' && r.taskId).map((r) => r.taskId!);
+  const arquivados = apagados.length > 0
+    ? new Set((await prisma.task.findMany({ where: { id: { in: apagados }, archivedAt: { not: null } }, select: { id: true } })).map((t) => t.id))
+    : new Set<string>();
+  return rows.map((r) => ({ ...r, restauravel: !!r.taskId && arquivados.has(r.taskId) }));
 }

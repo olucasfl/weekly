@@ -321,5 +321,6 @@ export async function prepararExclusaoDeConta(userId: string) {
     await prisma.completion.updateMany({ where: { taskId: t.id }, data: { userId: novo } });
     await prisma.taskStep.updateMany({ where: { taskId: t.id }, data: { userId: novo } });
     await prisma.extraOccurrence.updateMany({ where: { taskId: t.id }, data: { userId: novo } });
+    await prisma.stepCompletion.updateMany({ where: { taskStep: { taskId: t.id } }, data: { userId: novo } });
   }
 }

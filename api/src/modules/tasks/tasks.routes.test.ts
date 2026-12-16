@@ -61,7 +61,7 @@ describe('GET /tasks deixa o feriado de fora', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(listTasks).toHaveBeenCalledWith(
-      'user-teste', undefined, false, { includeExternal: false },
+      'user-teste', undefined, false, { includeExternal: false, visibility: 'visible', agenda: undefined },
     );
   });
 
@@ -70,7 +70,7 @@ describe('GET /tasks deixa o feriado de fora', () => {
     await app.inject({
       method: 'GET', url: '/tasks?type=scheduled', headers: { authorization: token },
     });
-    expect(listTasks.mock.calls[0]?.[3]).toEqual({ includeExternal: false });
+    expect(listTasks.mock.calls[0]?.[3]).toMatchObject({ includeExternal: false });
   });
 });
 

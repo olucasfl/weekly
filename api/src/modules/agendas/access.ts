@@ -102,6 +102,7 @@ export async function requireCanCreateIn(userId: string, agendaIds: string[]): P
  */
 export function visibleTaskWhere(userId: string) {
   return {
+    archivedAt: null,
     OR: [
       { userId, inPersonal: true },
       { agendas: { some: { agenda: { members: { some: { userId } } } } } },
@@ -109,7 +110,28 @@ export function visibleTaskWhere(userId: string) {
   };
 }
 
-export type ItemAccess = { canView: true; canMark: boolean; canEdit: boolean; isCreator: boolean };
+/** Só a Pessoal da pessoa: o que Progresso, streak, `.ics` e widget enxergam. */
+export function personalTaskWhere(userId: string) {
+  return { userId, inPersonal: true, archivedAt: null };
+}
+
+/** Um recorte só de uma agenda (a pessoa já tem de ser membro — confira antes). */
+export function agendaTaskWhere(agendaId: string) {
+  return { archivedAt: null, agendas: { some: { agendaId } } };
+}
+
+/**
+ * O recorte pedido pelo seletor do topo: `undefined` = Todas, `'personal'` = só a
+ * Pessoal, senão o id de uma agenda — e aí a pessoa tem de ser membro (404 se não).
+ */
+export async function taskScopeWhere(userId: string, agenda?: string) {
+  if (!agenda) return visibleTaskWhere(userId);
+  if (agenda === 'personal') return personalTaskWhere(userId);
+  await requireMember(userId, agenda);
+  return agendaTaskWhere(agenda);
+}
+
+export type ItemAccess = { canView: true; canMark: boolean; canEdit: boolean; isCreator: boolean; ownerId: string; agendaIds: string[]; inPersonal: boolean; title: string };
 
 /**
  * O que a pessoa pode fazer com UM item, ou `null` se ela nem o enxerga (o chamador
@@ -127,7 +149,8 @@ export async function itemAccess(userId: string, taskId: string): Promise<ItemAc
     select: {
       userId: true,
       inPersonal: true,
-      agendas: { select: { agenda: { select: { members: { where: { userId }, select: { role: true } } } } } },
+      title: true,
+      agendas: { select: { agendaId: true, agenda: { select: { members: { where: { userId }, select: { role: true } } } } } },
     },
   });
   if (!task) return null;
@@ -144,6 +167,10 @@ export async function itemAccess(userId: string, taskId: string): Promise<ItemAc
     canMark: ownedInPersonal || some('mark'),
     canEdit,
     isCreator,
+    ownerId: task.userId,
+    agendaIds: task.agendas.map((ta) => ta.agendaId),
+    inPersonal: task.inPersonal,
+    title: task.title,
   };
 }
 

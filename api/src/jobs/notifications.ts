@@ -137,6 +137,7 @@ export function startNotificationJob() {
           // celular às 7h da manhã é notificação que ninguém pediu — e quem quiser
           // ser lembrado do Natal cria o item dele.
           readOnly: false,
+          archivedAt: null,
           OR: [{ reminder: true }, { important: true }],
         },
         include: {

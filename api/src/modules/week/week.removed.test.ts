@@ -10,11 +10,11 @@ import { describe, expect, it, vi } from 'vitest';
 const completions: { taskId: string; date: string; done: boolean; skipped: boolean; removed: boolean }[] = [];
 
 vi.mock('../completions/completions.service.js', () => ({
-  getCompletionsForRange: async () => completions,
-  getStepCompletionsForRange: async () => [],
+  getCompletionsForTasks: async () => completions,
+  getStepCompletionsForTasks: async () => [],
 }));
 vi.mock('../tasks/tasks.service.js', () => ({
-  getExtraOccurrencesForUser: async () => [],
+  getExtraOccurrencesForTasks: async () => [],
   getStepsForTaskIds: async () => [],
   listTasks: async () => [],
 }));

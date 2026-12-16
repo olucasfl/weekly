@@ -39,6 +39,9 @@ const taskShape = z.object({
   countdownDays: z.number().int().min(0).max(365).nullable().optional(),
   pausedUntil: isoDate.nullable().optional(),
   steps: z.array(z.object({ id: z.string().optional(), title: z.string().min(1).max(200) })).max(50, 'Etapas demais (máx. 50)').optional(),
+  // Onde o item mora: Pessoal (`inPersonal`, padrão) e/ou agendas compartilhadas.
+  agendaIds: z.array(z.string().min(1)).max(10).optional(),
+  inPersonal: z.boolean().optional(),
 });
 
 type TaskShape = Partial<z.infer<typeof taskShape>>;
@@ -101,6 +104,7 @@ export const tasksRoutes: FastifyPluginAsyncZod = async (app) => {
         // Na URL é texto. `z.coerce.boolean()` NÃO serve aqui: ele devolve `true`
         // para qualquer string não vazia, `'false'` inclusive — o oposto do pedido.
         includeDeleted: z.enum(['true', 'false']).optional().transform((v) => v === 'true'),
+        agenda: z.string().min(1).optional(),
       }),
     },
   }, async (request, reply) => {
@@ -109,7 +113,7 @@ export const tasksRoutes: FastifyPluginAsyncZod = async (app) => {
 
     const { type, includeDeleted } = request.query;
     const taskType = type === 'recurring' ? 'RECURRING' : type === 'scheduled' ? 'SCHEDULED' : undefined;
-    return listTasks(userId, taskType, includeDeleted === true, { includeExternal: false });
+    return listTasks(userId, taskType, includeDeleted === true, { includeExternal: false, visibility: 'visible', agenda: request.query.agenda });
   });
 
   app.post('/', { schema: { body: taskInputSchema } }, async (request, reply) => {

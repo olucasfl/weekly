@@ -193,6 +193,7 @@ describe('itens: quem enxerga e quem edita', () => {
 
   it('visibleTaskWhere: o que é dela na Pessoal OU numa agenda onde ela é membro', () => {
     expect(visibleTaskWhere('ana')).toEqual({
+      archivedAt: null,
       OR: [
         { userId: 'ana', inPersonal: true },
         { agendas: { some: { agenda: { members: { some: { userId: 'ana' } } } } } },

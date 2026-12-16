@@ -93,6 +93,8 @@ export async function collectForIcs(
     where: {
       userId,
       active: true,
+      inPersonal: true,
+      archivedAt: null,
       ...(opts.includePaused ? {} : { pausedUntil: null }),
       ...(opts.scope === 'recurring' ? { type: 'RECURRING' } : {}),
       ...(opts.scope === 'scheduled' ? { type: 'SCHEDULED' } : {}),

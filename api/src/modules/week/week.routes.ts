@@ -19,6 +19,8 @@ export const weekRoutes: FastifyPluginAsyncZod = async (app) => {
         /** B1: faixa livre. `from`/`to` servem qualquer número de dias num request só. */
         from: isoDate.optional(),
         to: isoDate.optional(),
+        /** Seletor do topo: `personal` ou o id de uma agenda. Sem ele, Todas. */
+        agenda: z.string().min(1).optional(),
       }),
     },
   }, async (request, reply) => {
@@ -37,6 +39,6 @@ export const weekRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.code(400).send({ statusCode: 400, message: 'Faixa maior que 400 dias' });
     }
 
-    return loadWeek(userId, start, end);
+    return loadWeek(userId, start, end, { agenda: q.agenda });
   });
 };

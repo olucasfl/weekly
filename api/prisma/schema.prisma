@@ -120,6 +120,9 @@ model Task {
   // agendas. Um item é visível para X se (userId = X E inPersonal) OU se está
   // numa agenda da qual X é membro.
   inPersonal       Boolean      @default(true)
+  // Apagar item de agenda compartilhada é sempre soft: some para todos e o admin
+  // restaura pela Atividade. Item só da Pessoal continua sendo apagado de verdade.
+  archivedAt       DateTime?
   agendas          TaskAgenda[]
   completions      Completion[]
   extraOccurrences ExtraOccurrence[]

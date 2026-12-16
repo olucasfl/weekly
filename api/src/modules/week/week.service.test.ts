@@ -26,8 +26,8 @@ type Completion = { taskId: string; date: string; done: boolean; skipped: boolea
 let completions: Completion[] = [];
 
 vi.mock('../completions/completions.service.js', () => ({
-  getCompletionsForRange: vi.fn(async () => completions),
-  getStepCompletionsForRange: vi.fn(async () => []),
+  getCompletionsForTasks: vi.fn(async () => completions),
+  getStepCompletionsForTasks: vi.fn(async () => []),
 }));
 vi.mock('../tasks/tasks.service.js', () => ({
   getStepsForTaskIds: vi.fn(async () => []),

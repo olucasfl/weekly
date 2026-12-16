@@ -1,6 +1,8 @@
 import { buildWeekOccurrences, type TaskLike, type OccurrenceItem } from '../../../../shared/src/recurrence.js';
-import { getCompletionsForRange, getStepCompletionsForRange } from '../completions/completions.service.js';
-import { getExtraOccurrencesForUser, getStepsForTaskIds, listTasks } from '../tasks/tasks.service.js';
+import { getCompletionsForTasks, getStepCompletionsForTasks } from '../completions/completions.service.js';
+import { getExtraOccurrencesForTasks, getStepsForTaskIds, listTasks } from '../tasks/tasks.service.js';
+import { roleCan, type Role } from '../agendas/access.js';
+import { prisma } from '../../lib/prisma.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
 // `today` entra sempre explícito (T2). O default é a data LOCAL do processo, nunca
@@ -22,12 +24,21 @@ export async function getWeekOccurrences(
   const weekEnd = rangeEnd && rangeEnd > addDaysISO(weekStart, 6)
     ? rangeEnd
     : addDaysISO(weekStart, 6);
+  // O estado de "feito" fica na linha do DONO do item (em agenda compartilhada, quem
+  // criou) — então a leitura é pelos itens, não só pelo `userId` de quem olha.
+  const ownerIds = [...new Set(tasks.map((t) => (t as { userId?: string }).userId ?? userId))];
+  const taskIds = tasks.map((t) => t.id);
   const [completions, stepDefs, stepCompletions] = await Promise.all([
-    getCompletionsForRange(userId, weekStart, weekEnd),
-    getStepsForTaskIds(tasks.map((t) => t.id)),
-    getStepCompletionsForRange(userId, weekStart, weekEnd),
+    getCompletionsForTasks(ownerIds, taskIds, weekStart, weekEnd),
+    getStepsForTaskIds(taskIds),
+    getStepCompletionsForTasks(ownerIds, taskIds, weekStart, weekEnd),
   ]);
   const completionMap = new Map(completions.map((c) => [`${c.taskId}:${c.date}`, c]));
+  const doneByIds = [...new Set(completions.filter((c) => c.done && c.doneById).map((c) => c.doneById!))];
+  const doneByUsers = doneByIds.length > 0
+    ? await prisma.user.findMany({ where: { id: { in: doneByIds } }, select: { id: true, name: true } })
+    : [];
+  const doneByName = new Map(doneByUsers.map((u) => [u.id, u.name]));
 
   const stepsByTask = new Map<string, { id: string; title: string }[]>();
   for (const s of stepDefs) {
@@ -114,6 +125,18 @@ export async function getWeekOccurrences(
         // refatoração não toca — nem para acrescentar um campo opcional. O motor não
         // lê nenhum dos dois; eles só atravessam daqui para a resposta.
         readOnly: (item.task as { readOnly?: boolean }).readOnly ?? false,
+        // Agendas compartilhadas: tudo isto atravessa por cast, como `readOnly`.
+        ...(() => {
+          const t = item.task as unknown as { createdBy?: unknown; agendas?: unknown; inPersonal?: boolean; canEdit?: boolean; canMark?: boolean };
+          return {
+            createdBy: t.createdBy ?? null,
+            agendas: t.agendas ?? [],
+            inPersonal: t.inPersonal ?? true,
+            canEdit: t.canEdit ?? true,
+            canMark: t.canMark ?? true,
+            doneBy: c?.done && c.doneById ? { id: c.doneById, name: doneByName.get(c.doneById) ?? null } : null,
+          };
+        })(),
         externalSource: (item.task as { externalSource?: string }).externalSource ?? 'manual',
         steps: taskSteps && taskSteps.length > 0
           ? taskSteps.map((s) => ({ id: s.id, title: s.title, done: stepDoneMap.get(`${s.id}:${item.date}`) ?? false }))
@@ -131,11 +154,19 @@ export async function getWeekOccurrences(
  * apareceria num canal e não no outro — que é exatamente o bug que o I6 já
  * custou uma vez.
  */
-export async function loadWeek(userId: string, start: string, end: string) {
-  const [tasks, extraOccurrences] = await Promise.all([
-    listTasks(userId, undefined, true),
-    getExtraOccurrencesForUser(userId, start, end),
-  ]);
+export async function loadWeek(userId: string, start: string, end: string, opts: { agenda?: string } = {}) {
+  // `visible`: a Semana mostra a Pessoal e tudo que está nas agendas da pessoa; o
+  // seletor do topo (`agenda`) estreita para uma só.
+  const tasks = await listTasks(userId, undefined, true, { visibility: 'visible', agenda: opts.agenda });
+  const extraOccurrences = await getExtraOccurrencesForTasks(tasks.map((t) => t.id), start, end);
+
+  // O que a pessoa pode fazer em cada item (o front esconde lápis e caixa de marcar).
+  const meus = await prisma.agendaMember.findMany({ where: { userId }, select: { agendaId: true, role: true } });
+  const papel = new Map(meus.map((m) => [m.agendaId, m.role as Role]));
+  const pode = (t: (typeof tasks)[number], action: 'mark' | 'editOwn' | 'editAny') => {
+    if (t.userId === userId && t.inPersonal) return true;
+    return t.agendas.some((a) => roleCan(papel.get(a.id), action === 'editOwn' && t.userId !== userId ? 'editAny' : action));
+  };
 
   const extraByTaskId = new Map<string, string[]>();
   for (const eo of extraOccurrences) {
@@ -148,6 +179,12 @@ export async function loadWeek(userId: string, start: string, end: string) {
     userId,
     tasks.map((task) => ({
       id: task.id,
+      userId: task.userId,
+      createdBy: task.createdBy,
+      agendas: task.agendas,
+      inPersonal: task.inPersonal,
+      canMark: !task.readOnly && pode(task, 'mark'),
+      canEdit: !task.readOnly && pode(task, 'editOwn'),
       title: task.title,
       type: task.type as 'RECURRING' | 'SCHEDULED',
       weekdays: task.weekdays,
@@ -181,5 +218,4 @@ export async function loadWeek(userId: string, start: string, end: string) {
     undefined,
     end,
   );
-
 }

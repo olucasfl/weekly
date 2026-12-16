@@ -2,6 +2,19 @@ import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { assertOwnCategory } from '../categories/categories.service.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
+import {
+  personalTaskWhere, requireCanCreateIn, requireItemEdit, requireRole, taskScopeWhere, visibleTaskWhere,
+} from '../agendas/access.js';
+import { actorOf, diffCampos, logItem, type Via } from '../agendas/itemLog.js';
+
+/** Onde o item mora. `inPersonal` é a Pessoal de quem criou; `agendaIds` são as compartilhadas. */
+export type Lugares = { agendaIds?: string[]; inPersonal?: boolean };
+
+/** Campos de item que o log conta (os pessoais — categoria, lembrete — ficam de fora). */
+const CAMPOS_LOGADOS = [
+  'title', 'type', 'weekdays', 'date', 'endDate', 'startTime', 'endTime', 'notes', 'important',
+  'recurrenceType', 'biweeklyAnchor', 'monthlyDay', 'monthlyWeekday', 'monthlyWeek', 'yearlyMonth', 'active', 'pausedUntil',
+] as const;
 
 export type TaskStepInput = { id?: string; title: string };
 
@@ -50,11 +63,20 @@ export async function listTasks(
   userId: string,
   type?: 'RECURRING' | 'SCHEDULED',
   includeDeleted = false,
-  { includeExternal = true }: { includeExternal?: boolean } = {},
+  { includeExternal = true, agenda, visibility = 'personal' }: {
+    includeExternal?: boolean;
+    /** Recorte do seletor do topo: `personal` ou o id de uma agenda. */
+    agenda?: string;
+    /** `personal` (padrão: só o que é da Pessoal, como sempre foi) ou `visible` (também as compartilhadas). */
+    visibility?: 'personal' | 'visible';
+  } = {},
 ) {
-  return prisma.task.findMany({
+  const scope = agenda
+    ? await taskScopeWhere(userId, agenda)
+    : visibility === 'visible' ? visibleTaskWhere(userId) : personalTaskWhere(userId);
+  const rows = await prisma.task.findMany({
     where: {
-      userId,
+      ...scope,
       ...(type ? { type } : {}),
       ...(!includeDeleted ? { deletedAt: null } : {}),
       ...(!includeExternal ? { externalSource: MANUAL } : {}),
@@ -63,15 +85,41 @@ export async function listTasks(
     include: {
       category: { select: { id: true, name: true, color: true } },
       steps: { orderBy: { order: 'asc' }, select: { id: true, title: true } },
+      user: { select: { id: true, name: true } },
+      agendas: { select: { agenda: { select: { id: true, name: true, color: true } } } },
     },
+  });
+  return rows.map(({ user, agendas, ...t }) => {
+    const mine = t.userId === userId;
+    return {
+      ...t,
+      // Categoria é da pessoa: quem vê o item de outra pessoa não vê a dela.
+      ...(mine ? {} : { categoryId: null, category: null }),
+      createdBy: { id: user.id, name: user.name, isMe: mine },
+      agendas: agendas.map((a) => a.agenda),
+    };
   });
 }
 
-export async function createTask(userId: string, input: Omit<TaskRecord, 'id' | 'userId'> & { steps?: TaskStepInput[] }) {
+export async function createTask(
+  userId: string,
+  input: Omit<TaskRecord, 'id' | 'userId'> & { steps?: TaskStepInput[] } & Lugares,
+  ctx: { via?: Via } = {},
+) {
   await assertOwnCategory(userId, input.categoryId);
-  return prisma.task.create({
+  const agendaIds = [...new Set(input.agendaIds ?? [])];
+  const inPersonal = input.inPersonal ?? true;
+  if (!inPersonal && agendaIds.length === 0) {
+    throw Object.assign(new Error('Escolha pelo menos uma agenda para o item.'), { statusCode: 400 });
+  }
+  // Todas as agendas são conferidas ANTES de gravar qualquer coisa.
+  await requireCanCreateIn(userId, agendaIds);
+
+  const created = await prisma.task.create({
     data: {
       userId,
+      inPersonal,
+      ...(agendaIds.length > 0 ? { agendas: { create: agendaIds.map((agendaId) => ({ agendaId })) } } : {}),
       title: input.title,
       type: input.type,
       weekdays: input.weekdays ?? [],
@@ -98,12 +146,43 @@ export async function createTask(userId: string, input: Omit<TaskRecord, 'id' | 
         : {}),
     },
   });
+  await logItem({ userId, agendaIds, action: 'item.criado', taskId: created.id, via: ctx.via, summary: `criou "${created.title}"` });
+  return created;
 }
 
-export async function updateTask(userId: string, id: string, input: Partial<TaskRecord> & { steps?: TaskStepInput[] }) {
-  const existing = await prisma.task.findFirst({ where: { id, userId } });
-  if (!existing) throw notFound('Tarefa não encontrada');
-  await assertOwnCategory(userId, input.categoryId);
+export async function updateTask(
+  userId: string,
+  id: string,
+  rawInput: Partial<TaskRecord> & { steps?: TaskStepInput[] } & Lugares,
+  ctx: { via?: Via } = {},
+) {
+  // Quem pode editar: o criador (item na sua Pessoal) ou quem tem papel na agenda do item.
+  const acc = await requireItemEdit(userId, id);
+  const existing = await prisma.task.findUniqueOrThrow({ where: { id } });
+  const ownerId = existing.userId;
+  const souDono = ownerId === userId;
+
+  // Categoria e lembrete são da pessoa que criou: os outros membros nem os veem, então
+  // uma edição vinda deles não pode mexer nisso.
+  const input = souDono ? rawInput : { ...rawInput, categoryId: undefined, reminder: undefined, reminderMin: undefined };
+  if (souDono) await assertOwnCategory(userId, input.categoryId);
+
+  // Onde o item mora: só muda se o pedido trouxe `agendaIds` e/ou `inPersonal`.
+  const antesAgendas = acc.agendaIds;
+  let depoisAgendas = antesAgendas;
+  let inPersonal = existing.inPersonal;
+  if (rawInput.agendaIds !== undefined || rawInput.inPersonal !== undefined) {
+    depoisAgendas = rawInput.agendaIds !== undefined ? [...new Set(rawInput.agendaIds)] : antesAgendas;
+    if (rawInput.inPersonal !== undefined && rawInput.inPersonal !== inPersonal) {
+      if (!souDono) throw Object.assign(new Error('Só quem criou decide se o item fica na Pessoal.'), { statusCode: 403 });
+      inPersonal = rawInput.inPersonal;
+    }
+    if (!inPersonal && depoisAgendas.length === 0) {
+      throw Object.assign(new Error('Escolha pelo menos uma agenda para o item.'), { statusCode: 400 });
+    }
+    // Para entrar numa agenda nova, tem de poder criar nela.
+    await requireCanCreateIn(userId, depoisAgendas.filter((a) => !antesAgendas.includes(a)));
+  }
 
   // Passos preservam identidade: quem já tem id é update (mantém o histórico de
   // StepCompletion), quem não tem é create, e quem sumiu da lista é deleteMany —
@@ -122,14 +201,21 @@ export async function updateTask(userId: string, id: string, input: Partial<Task
           create: input.steps!
             .map((s, i) => ({ s, i }))
             .filter(({ s }) => !s.id)
-            .map(({ s, i }) => ({ userId, title: s.title, order: i })),
+            .map(({ s, i }) => ({ userId: ownerId, title: s.title, order: i })),
         },
       }
     : {};
 
-  return prisma.task.update({
+  const atualizado = await prisma.task.update({
     where: { id },
     data: {
+      inPersonal,
+      ...(depoisAgendas !== antesAgendas
+        ? { agendas: {
+            deleteMany: { agendaId: { notIn: depoisAgendas } },
+            create: depoisAgendas.filter((a) => !antesAgendas.includes(a)).map((agendaId) => ({ agendaId })),
+          } }
+        : {}),
       title:          input.title,
       type:           input.type,
       weekdays:       input.weekdays,
@@ -154,6 +240,26 @@ export async function updateTask(userId: string, id: string, input: Partial<Task
       ...stepsWrite,
     },
   });
+
+  const mudou = diffCampos(existing as unknown as Record<string, unknown>, input as Record<string, unknown>, CAMPOS_LOGADOS);
+  const todas = [...new Set([...antesAgendas, ...depoisAgendas])];
+  if (Object.keys(mudou).length > 0) {
+    await logItem({ userId, agendaIds: depoisAgendas, action: 'item.editado', taskId: id, via: ctx.via, summary: `editou "${atualizado.title}"`, changes: mudou });
+  }
+  if (depoisAgendas !== antesAgendas) {
+    const nomes = await prisma.agenda.findMany({ where: { id: { in: todas } }, select: { id: true, name: true } });
+    const nome = (x: string) => nomes.find((n) => n.id === x)?.name ?? x;
+    const entrou = depoisAgendas.filter((a) => !antesAgendas.includes(a));
+    const saiu = antesAgendas.filter((a) => !depoisAgendas.includes(a));
+    if (entrou.length + saiu.length > 0) {
+      await logItem({
+        userId, agendaIds: todas, action: 'item.agendas', taskId: id, via: ctx.via,
+        summary: `mudou as agendas de "${atualizado.title}"`,
+        changes: { agendas: { de: antesAgendas.map(nome), para: depoisAgendas.map(nome) } },
+      });
+    }
+  }
+  return atualizado;
 }
 
 /** O que a remoção alcança — ver `ScopeDialog` no front e o §6.12 do guia visual. */
@@ -182,30 +288,61 @@ export async function deleteTask(
   id: string,
   scope: DeleteScope = 'forward',
   date?: string,
+  ctx: { via?: Via } = {},
 ) {
-  const existing = await prisma.task.findFirst({ where: { id, userId } });
-  if (!existing) throw notFound('Tarefa não encontrada');
+  const acc = await requireItemEdit(userId, id);
+  const ownerId = acc.ownerId;
+  const compartilhado = acc.agendaIds.length > 0;
+  const logar = (summary: string) =>
+    logItem({ userId, agendaIds: acc.agendaIds, action: 'item.apagado', taskId: id, via: ctx.via, summary });
 
   if (scope === 'all') {
-    await prisma.task.delete({ where: { id } });
+    // Em agenda compartilhada apagar é SEMPRE soft: some para todos e o admin restaura
+    // pela Atividade. Só a Pessoal (sem ninguém mais olhando) apaga de verdade.
+    if (compartilhado) {
+      await prisma.task.update({ where: { id }, data: { archivedAt: new Date() } });
+      await logar(`apagou "${acc.title}"`);
+    } else {
+      await prisma.task.delete({ where: { id } });
+    }
     return { success: true, scope };
   }
 
   if (scope === 'one') {
     if (!date) throw Object.assign(new Error('Data obrigatória para apagar só um dia'), { statusCode: 400 });
     await prisma.completion.upsert({
-      where: { userId_taskId_date: { userId, taskId: id, date } },
+      where: { userId_taskId_date: { userId: ownerId, taskId: id, date } },
       // `removed` faz o dia SUMIR da Semana; `skipped` junto mantém progresso,
       // streak e push tratando-o como pulado, sem mexer em nenhum deles.
-      create: { userId, taskId: id, date, done: false, skipped: true, removed: true },
+      create: { userId: ownerId, taskId: id, date, done: false, skipped: true, removed: true },
       update: { skipped: true, done: false, removed: true },
     });
+    await logar(`apagou o dia ${date} de "${acc.title}"`);
     return { success: true, scope };
   }
 
   const from = date ?? todayISO();
   await prisma.task.update({ where: { id }, data: { deletedAt: addDaysISO(from, -1) } });
+  await logar(`apagou "${acc.title}" a partir de ${from}`);
   return { success: true, scope };
+}
+
+/**
+ * Restaura um item apagado de uma agenda. **Só o admin dela**; o item tem de estar
+ * mesmo nessa agenda (senão um admin restauraria o que não é da agenda dele).
+ */
+export async function restoreItem(userId: string, agendaId: string, taskId: string, ctx: { via?: Via } = {}) {
+  await requireRole(userId, agendaId, 'manage');
+  const task = await prisma.task.findFirst({
+    where: { id: taskId, agendas: { some: { agendaId } } },
+    select: { id: true, title: true, archivedAt: true },
+  });
+  if (!task) throw notFound('Tarefa não encontrada');
+  if (!task.archivedAt) throw Object.assign(new Error('Este item já está ativo.'), { statusCode: 409 });
+  await prisma.task.update({ where: { id: taskId }, data: { archivedAt: null } });
+  const ags = await prisma.taskAgenda.findMany({ where: { taskId }, select: { agendaId: true } });
+  await logItem({ userId, agendaIds: ags.map((a) => a.agendaId), action: 'item.restaurado', taskId, via: ctx.via, summary: `restaurou "${task.title}"` });
+  return { success: true };
 }
 
 // Limpa de uma vez a lista de "Passados" da aba Eventos. É o mesmo soft-delete do
@@ -214,7 +351,7 @@ export async function deleteTask(
 export async function deletePastEvents(userId: string) {
   const today = todayISO();
   const events = await prisma.task.findMany({
-    where: { userId, type: 'SCHEDULED', deletedAt: null },
+    where: { userId, type: 'SCHEDULED', deletedAt: null, inPersonal: true, archivedAt: null, agendas: { none: {} } },
     select: { id: true, date: true, endDate: true },
   });
   // O "fim" de um evento multi-dia é o endDate; sem ele, a própria data. Filtro em JS
@@ -226,9 +363,9 @@ export async function deletePastEvents(userId: string) {
   return { success: true, count: pastIds.length };
 }
 
-export async function addExtraOccurrence(userId: string, taskId: string, date: string) {
-  const existing = await prisma.task.findFirst({ where: { id: taskId, userId } });
-  if (!existing) throw notFound('Tarefa não encontrada');
+export async function addExtraOccurrence(actorId: string, taskId: string, date: string) {
+  const acc = await requireItemEdit(actorId, taskId);
+  const userId = acc.ownerId;
 
   // B8: `upsert` pelo índice único que o schema já declara, no lugar do
   // `INSERT … ON CONFLICT` cru. O SQL à mão passava por fora do client — nome de
@@ -262,6 +399,15 @@ export async function getExtraOccurrencesForUser(userId: string, from: string, t
   // lexicograficamente na ordem certa — é a mesma comparação que o SQL fazia.
   return prisma.extraOccurrence.findMany({
     where: { userId, date: { gte: from, lte: to } },
+    select: { id: true, userId: true, taskId: true, date: true },
+  });
+}
+
+/** Os dias extras de um conjunto de itens (inclui os que são de outras pessoas e estão nas minhas agendas). */
+export async function getExtraOccurrencesForTasks(taskIds: string[], from: string, to: string) {
+  if (taskIds.length === 0) return [];
+  return prisma.extraOccurrence.findMany({
+    where: { taskId: { in: taskIds }, date: { gte: from, lte: to } },
     select: { id: true, userId: true, taskId: true, date: true },
   });
 }

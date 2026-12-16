@@ -38,7 +38,7 @@ export async function buildWidgetPayload(
   now = new Date(),
 ): Promise<WidgetPayload> {
   const tasks = await prisma.task.findMany({
-    where: { userId, active: true },
+    where: { userId, active: true, inPersonal: true, archivedAt: null },
     include: { category: true },
   });
 

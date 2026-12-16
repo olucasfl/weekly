@@ -118,6 +118,7 @@ vi.mock('../../lib/prisma.js', () => ({
     completion: { updateMany: vi.fn(async () => {}) },
     taskStep: { updateMany: vi.fn(async () => {}) },
     extraOccurrence: { updateMany: vi.fn(async () => {}) },
+    stepCompletion: { updateMany: vi.fn(async () => {}) },
   },
 }));
 

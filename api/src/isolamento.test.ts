@@ -23,8 +23,14 @@ const escritas: string[] = [];
 /** `findFirst({ where: { id, userId } })` só acha se o dono bate. */
 function tabela(nome: keyof typeof donos) {
   return {
-    findFirst: vi.fn(async ({ where }: { where: { id?: string; userId?: string } }) =>
-      where.id && donos[nome][where.id] === where.userId ? { id: where.id, userId: where.userId } : null),
+    findFirst: vi.fn(async ({ where }: { where: { id?: string; userId?: string; OR?: { userId?: string }[] } }) => {
+      // `visibleTaskWhere` (itemAccess) manda o dono dentro de `OR`; as outras tabelas, em `userId`.
+      const quem = where.userId ?? where.OR?.[0]?.userId;
+      return where.id && donos[nome][where.id] === quem
+        ? { id: where.id, userId: quem, inPersonal: true, title: 't', agendas: [] }
+        : null;
+    }),
+    findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, userId: donos[nome][where.id], inPersonal: true, title: 't' })),
     findUnique: vi.fn(async () => null),
     findMany: vi.fn(async () => []),
     create: vi.fn(async (a: unknown) => { escritas.push(`${nome}.create`); return a; }),
