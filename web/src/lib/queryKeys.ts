@@ -40,7 +40,7 @@ export const qk = {
 
   goals: {
     all: ['goals'] as const,
-    list: (weekStart: string) => ['goals', 'list', weekStart] as const,
+    list: (weekStart: string, agenda = 'all') => ['goals', 'list', weekStart, agenda] as const,
     summary: (weekStart: string) => ['goals', 'summary', weekStart] as const,
   },
 

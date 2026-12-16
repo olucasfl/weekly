@@ -95,6 +95,11 @@ export type Goal = {
   category: Category | null;
   count: number;
   done: boolean;
+  /** Meta de agenda compartilhada (contador único). `null` = Pessoal. */
+  agenda?: { id: string; name: string; color: string } | null;
+  createdBy?: { id: string; name: string; isMe: boolean };
+  canMark?: boolean;
+  canEdit?: boolean;
 };
 
 export type Dashboard = {

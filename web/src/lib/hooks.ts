@@ -50,9 +50,10 @@ export function useCategories(enabled = true) {
 }
 
 export function useGoals(weekStart: string) {
+  const agenda = useAgendaFilter((s) => s.agenda);
   return useQuery<Goal[]>({
-    queryKey: qk.goals.list(weekStart),
-    queryFn: () => api(`/goals?weekStart=${weekStart}`),
+    queryKey: qk.goals.list(weekStart, agenda),
+    queryFn: () => api(`/goals?weekStart=${weekStart}${agendaParam(agenda)}`),
   });
 }
 
@@ -316,7 +317,7 @@ export function useSaveGoal(weekStart: string, onError: (msg: string) => void) {
   return useMutation({
     mutationFn: ({ id, ...body }: {
       id?: string; title: string; target: number;
-      weekStart?: string | null; categoryId?: string | null;
+      weekStart?: string | null; categoryId?: string | null; agendaId?: string | null;
     }) => api(id ? `/goals/${id}` : '/goals', {
       method: id ? 'PATCH' : 'POST',
       body: JSON.stringify(body),

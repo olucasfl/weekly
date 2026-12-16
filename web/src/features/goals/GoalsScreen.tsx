@@ -18,17 +18,27 @@ import {
 } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import {
-  useCategories, useDeleteGoal, useGoalProgress, useGoals, useSaveGoal,
+  useAgendas, useCategories, useDeleteGoal, useGoalProgress, useGoals, useSaveGoal,
 } from '../../lib/hooks';
 import { addDaysISO, formatWeekRange, isoWeekNumber, todayISO, weekStartOf } from '../../lib/date';
 import type { Goal } from '../../lib/types';
+import { AgendaSwitcher } from '../../components/AgendaSwitcher';
+import { currentAgenda } from '../../store/agendaFilter';
 
 type Draft = {
   title: string;
   target: number;
   recurring: boolean;
   categoryId: string | null;
+  /** Onde a meta mora (só na criação): `null` = Pessoal. */
+  agendaId: string | null;
 };
+
+/** Meta nova nasce na agenda que o filtro do topo mostra (Todas e Pessoal → Pessoal). */
+function newAgenda(): string | null {
+  const a = currentAgenda();
+  return a === 'all' || a === 'personal' ? null : a;
+}
 
 export function GoalsScreen() {
   const toast = useToast();
@@ -38,6 +48,8 @@ export function GoalsScreen() {
 
   const { data: goals = [], isLoading } = useGoals(weekStart);
   const { data: categories = [] } = useCategories();
+  const { data: agendas = [] } = useAgendas();
+  const podeCriarEm = agendas.filter((a) => a.role !== 'VIEW');
   const onError = (m: string) => toast.error(m);
   const save = useSaveGoal(weekStart, onError);
   const del = useDeleteGoal(weekStart, onError);
@@ -60,7 +72,9 @@ export function GoalsScreen() {
       target: editing.draft.target,
       // `null` é "toda semana"; preenchido é "só nesta". É assim que a API distingue.
       weekStart: editing.draft.recurring ? null : weekStart,
-      categoryId: editing.draft.categoryId,
+      categoryId: editing.draft.agendaId ? null : editing.draft.categoryId,
+      // Só na criação; a agenda de uma meta não muda depois.
+      ...(editing.id ? {} : { agendaId: editing.draft.agendaId }),
     }, {
       onSuccess: () => {
         toast.show(editing.id ? 'Meta salva.' : 'Meta criada.');
@@ -72,7 +86,7 @@ export function GoalsScreen() {
   return (
     <>
       <AppNav onCreate={() => setEditing({
-        draft: { title: '', target: 3, recurring: true, categoryId: null },
+        draft: { title: '', target: 3, recurring: true, categoryId: null, agendaId: newAgenda() },
       })} />
 
       <main className="shell__main">
@@ -101,6 +115,8 @@ export function GoalsScreen() {
           </div>
         </header>
 
+        <AgendaSwitcher />
+
         {isLoading && <ListSkeleton rows={3} />}
 
         {goals.length > 0 && (
@@ -123,7 +139,7 @@ export function GoalsScreen() {
             action={(
               <Button variant="primary" icon={<Plus size={18} />}
                       onClick={() => setEditing({
-                        draft: { title: '', target: 3, recurring: true, categoryId: null },
+                        draft: { title: '', target: 3, recurring: true, categoryId: null, agendaId: newAgenda() },
                       })}>
                 Criar meta
               </Button>
@@ -131,6 +147,8 @@ export function GoalsScreen() {
           />
         )}
 
+        {agendas.length === 0 ? (
+          <>
         {recurring.length > 0 && (
           <GoalSection
             title="Toda semana"
@@ -139,7 +157,7 @@ export function GoalsScreen() {
             onBump={(g, d) => progress.mutate({ id: g.id, count: Math.max(0, g.count + d) })}
             onEdit={(g) => setEditing({
               id: g.id,
-              draft: { title: g.title, target: g.target, recurring: true, categoryId: g.categoryId },
+              draft: { title: g.title, target: g.target, recurring: true, categoryId: g.categoryId, agendaId: g.agenda?.id ?? null },
             })}
             onDelete={setConfirmDel}
           />
@@ -152,10 +170,31 @@ export function GoalsScreen() {
             onBump={(g, d) => progress.mutate({ id: g.id, count: Math.max(0, g.count + d) })}
             onEdit={(g) => setEditing({
               id: g.id,
-              draft: { title: g.title, target: g.target, recurring: false, categoryId: g.categoryId },
+              draft: { title: g.title, target: g.target, recurring: false, categoryId: g.categoryId, agendaId: g.agenda?.id ?? null },
             })}
             onDelete={setConfirmDel}
           />
+        )}
+          </>
+        ) : (
+          // Com agendas compartilhadas, as metas se agrupam por agenda: a Pessoal primeiro.
+          [{ id: null as string | null, name: 'Pessoal', color: null as string | null }, ...agendas]
+            .map((ag) => ({ ag, lista: goals.filter((g) => (g.agenda?.id ?? null) === ag.id) }))
+            .filter((x) => x.lista.length > 0)
+            .map(({ ag, lista }) => (
+              <GoalSection
+                key={ag.id ?? 'personal'}
+                title={ag.name}
+                dot={ag.color ?? undefined}
+                goals={lista}
+                onBump={(g, d) => progress.mutate({ id: g.id, count: Math.max(0, g.count + d) })}
+                onEdit={(g) => setEditing({
+                  id: g.id,
+                  draft: { title: g.title, target: g.target, recurring: g.weekStart === null, categoryId: g.categoryId, agendaId: g.agenda?.id ?? null },
+                })}
+                onDelete={setConfirmDel}
+              />
+            ))
         )}
       </main>
 
@@ -192,7 +231,28 @@ export function GoalsScreen() {
               )}
             </Field>
 
-            <div className="col" style={{ gap: 'var(--sp-3)' }}>
+            {!editing.id && podeCriarEm.length > 0 && (
+              <div className="col" style={{ gap: 'var(--sp-3)' }}>
+                <span className="form-label">Em qual agenda</span>
+                <div className="filter-row">
+                  <Chip on={editing.draft.agendaId === null}
+                        onClick={() => setEditing({ ...editing, draft: { ...editing.draft, agendaId: null } })}>
+                    Pessoal
+                  </Chip>
+                  {podeCriarEm.map((ag) => (
+                    <Chip key={ag.id} dot={ag.color} on={editing.draft.agendaId === ag.id}
+                          onClick={() => setEditing({ ...editing, draft: { ...editing.draft, agendaId: ag.id, categoryId: null } })}>
+                      {ag.name}
+                    </Chip>
+                  ))}
+                </div>
+                {editing.draft.agendaId && (
+                  <span className="field-hint">Meta compartilhada: o contador é um só e todos veem. Conta à mão, sem categoria.</span>
+                )}
+              </div>
+            )}
+
+            {!editing.draft.agendaId && <div className="col" style={{ gap: 'var(--sp-3)' }}>
               <span className="form-label">Categoria</span>
               <span className="field-hint">
                 Com categoria, riscar um item dela na Semana conta +1 aqui sozinho.
@@ -213,7 +273,7 @@ export function GoalsScreen() {
                   </Chip>
                 ))}
               </div>
-            </div>
+            </div>}
 
             <SwitchRow
               label="Toda semana"
@@ -253,8 +313,9 @@ export function GoalsScreen() {
   );
 }
 
-function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
+function GoalSection({ title, dot, hint, goals, onBump, onEdit, onDelete }: {
   title: string;
+  dot?: string;
   hint?: string;
   goals: Goal[];
   onBump: (g: Goal, delta: number) => void;
@@ -264,7 +325,7 @@ function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
   return (
     <section className="stack goal-section">
       <div className="section-head">
-        <h2 className="section-head__title">{title}</h2>
+        <h2 className="section-head__title">{dot && <span className="agenda-dot" style={{ background: dot }} aria-hidden />} {title}</h2>
       </div>
       {hint && <p className="meta dim goal-section__hint">{hint}</p>}
 
@@ -275,21 +336,23 @@ function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
               {g.category && <span className="dot" style={{ background: g.category.color }} aria-hidden />}
               {g.title}
             </span>
-            <div className="goal-card__actions">
-              <IconButton label={`Editar ${g.title}`} onClick={() => onEdit(g)}>
-                <Pencil size={17} />
-              </IconButton>
-              <IconButton label={`Apagar ${g.title}`} danger onClick={() => onDelete(g)}>
-                <Trash2 size={17} />
-              </IconButton>
-            </div>
+            {g.canEdit !== false && (
+              <div className="goal-card__actions">
+                <IconButton label={`Editar ${g.title}`} onClick={() => onEdit(g)}>
+                  <Pencil size={17} />
+                </IconButton>
+                <IconButton label={`Apagar ${g.title}`} danger onClick={() => onDelete(g)}>
+                  <Trash2 size={17} />
+                </IconButton>
+              </div>
+            )}
           </div>
 
           <div className="goal-card__counter">
             <span className="goal-card__count tnum">
               {g.count}<span className="goal-card__target">de {g.target}</span>
             </span>
-            <div className="goal-card__steps">
+            {g.canMark !== false && <div className="goal-card__steps">
               <IconButton label={`Diminuir ${g.title}`} className="goal-card__step" disabled={g.count === 0}
                           onClick={() => onBump(g, -1)}>
                 <Minus size={18} />
@@ -298,8 +361,9 @@ function GoalSection({ title, hint, goals, onBump, onEdit, onDelete }: {
                           onClick={() => onBump(g, 1)}>
                 <Plus size={18} />
               </IconButton>
-            </div>
+            </div>}
           </div>
+          {g.agenda && g.createdBy && !g.createdBy.isMe && <p className="meta dim">por {g.createdBy.name}</p>}
 
           <Meter value={g.count} max={g.target} label={`${g.title}: ${g.count} de ${g.target}`} />
         </article>

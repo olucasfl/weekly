@@ -25,9 +25,10 @@ function tabela(nome: keyof typeof donos) {
   return {
     findFirst: vi.fn(async ({ where }: { where: { id?: string; userId?: string; OR?: { userId?: string }[] } }) => {
       // `visibleTaskWhere` (itemAccess) manda o dono dentro de `OR`; as outras tabelas, em `userId`.
-      const quem = where.userId ?? where.OR?.[0]?.userId;
+      // Metas: `goalFor` busca só por id e confere o dono depois — devolve com o dono real.
+      const quem = where.userId ?? where.OR?.[0]?.userId ?? (nome === 'goal' && where.id ? donos[nome][where.id] : undefined);
       return where.id && donos[nome][where.id] === quem
-        ? { id: where.id, userId: quem, inPersonal: true, title: 't', agendas: [] }
+        ? { id: where.id, userId: quem, inPersonal: true, title: 't', agendas: [], agendaId: null, target: 1 }
         : null;
     }),
     findUniqueOrThrow: vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, userId: donos[nome][where.id], inPersonal: true, title: 't' })),

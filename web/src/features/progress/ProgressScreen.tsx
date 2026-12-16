@@ -65,6 +65,11 @@ export function ProgressScreen() {
           </div>
         </header>
 
+        {/* Progresso é só da Pessoal. Quem só usa agendas compartilhadas vê isto, e não um zero que parece defeito. */}
+        {!isLoading && (dashboard?.total ?? 0) === 0 && history.every((h) => !h.isLoading && (h.data?.total ?? 0) === 0) && (
+          <p className="card meta dim">Adicione algo na sua agenda pessoal para ver seu progresso.</p>
+        )}
+
         <section className="progress-hero reveal" style={{ '--i': 0 } as React.CSSProperties}>
           <WeekRing
             size={148}

@@ -12,16 +12,18 @@ export const goalBody = z.object({
   /** `null` = meta recorrente, de toda semana. */
   weekStart: isoDate.nullable().optional(),
   categoryId: z.string().nullable().optional(),
+  /** Meta de uma agenda compartilhada (sem ele, é da Pessoal). Não muda depois de criada. */
+  agendaId: z.string().min(1).nullable().optional(),
 });
 
 /** `weekStart` deixou de ser opcional-que-vira-400: agora é exigido no schema. */
-const weekQuery = z.object({ weekStart: isoDate });
+const weekQuery = z.object({ weekStart: isoDate, /** Seletor do topo: all (padrão), personal ou o id da agenda. */ agenda: z.string().min(1).optional() });
 
 export const goalsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get('/', { schema: { querystring: weekQuery } }, async (request, reply) => {
     const userId = requireUser(request, reply);
     if (!userId) return reply;
-    return listGoals(userId, request.query.weekStart);
+    return listGoals(userId, request.query.weekStart, { agenda: request.query.agenda ?? 'all' });
   });
 
   app.get('/summary', { schema: { querystring: weekQuery } }, async (request, reply) => {
@@ -37,7 +39,7 @@ export const goalsRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.patch('/:id', {
-    schema: { params: idParam, body: goalBody.partial() },
+    schema: { params: idParam, body: goalBody.partial().omit({ agendaId: true }) },
   }, async (request, reply) => {
     const userId = requireUser(request, reply);
     if (!userId) return reply;
