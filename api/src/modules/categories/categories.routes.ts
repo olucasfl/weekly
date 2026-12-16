@@ -3,7 +3,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { createCategory, deleteCategory, listCategories, updateCategory } from './categories.service.js';
 import { idParam, requireUser } from '../../lib/routes.js';
 
-const categoryBody = z.object({
+export const categoryBody = z.object({
   name: z.string().min(1, 'A categoria precisa de um nome').max(40, 'Nome longo demais'),
   // Hex de 3 ou 6 dígitos. Sem isto dava para gravar qualquer string como cor, e
   // ela chegava ao `style` do cartão como nada.

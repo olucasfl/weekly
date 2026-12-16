@@ -37,7 +37,8 @@ describe('token de serviço: só a agenda', () => {
     ['PATCH', '/integrations/mcp'],
     ['PATCH', '/integrations/ics'],
     ['GET', '/push/public-key'],
-    ['GET', '/notes'],
+    ['GET', '/study-timer/session'],
+    ['GET', '/dashboard'],
   ] as const)('%s %s é recusado com 403', async (method, url) => {
     const res = await chamar(method, url);
     expect(res.statusCode).toBe(403);
@@ -52,6 +53,11 @@ describe('token de serviço: só a agenda', () => {
   it('as rotas da agenda passam pelo hook (e caem na validação, sem banco)', async () => {
     // 400 de validação = o hook deixou passar e a rota começou a trabalhar.
     expect((await chamar('GET', '/week?from=nao-e-data')).statusCode).toBe(400);
+  });
+
+  it('não apaga categoria nem meta com o token', async () => {
+    expect((await chamar('DELETE', '/categories/abc')).statusCode).toBe(403);
+    expect((await chamar('DELETE', '/goals/abc')).statusCode).toBe(403);
   });
 
   it('um caminho disfarçado não passa na lista', async () => {

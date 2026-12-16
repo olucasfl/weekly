@@ -29,3 +29,17 @@ export async function deleteCategory(userId: string, id: string) {
   await prisma.category.delete({ where: { id } });
   return { success: true };
 }
+
+/**
+ * Garante que a categoria existe E é do usuário.
+ *
+ * Sem isto, `categoryId` era gravado como veio: um id de outra pessoa entrava
+ * (a chave estrangeira só exige que a linha exista) e o nome e a cor dela
+ * voltavam no `include` da lista. Agora que qualquer um liga o MCP, e a IA
+ * monta ids sozinha, a porta precisa conferir.
+ */
+export async function assertOwnCategory(userId: string, categoryId: string | null | undefined) {
+  if (!categoryId) return;
+  const found = await prisma.category.findFirst({ where: { id: categoryId, userId }, select: { id: true } });
+  if (!found) throw notFound('Categoria não encontrada');
+}

@@ -1,5 +1,6 @@
 import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertOwnCategory } from '../categories/categories.service.js';
 import { addDaysISO, todayISO } from '../../../../shared/src/dates.js';
 
 export type TaskStepInput = { id?: string; title: string };
@@ -67,6 +68,7 @@ export async function listTasks(
 }
 
 export async function createTask(userId: string, input: Omit<TaskRecord, 'id' | 'userId'> & { steps?: TaskStepInput[] }) {
+  await assertOwnCategory(userId, input.categoryId);
   return prisma.task.create({
     data: {
       userId,
@@ -101,6 +103,7 @@ export async function createTask(userId: string, input: Omit<TaskRecord, 'id' | 
 export async function updateTask(userId: string, id: string, input: Partial<TaskRecord> & { steps?: TaskStepInput[] }) {
   const existing = await prisma.task.findFirst({ where: { id, userId } });
   if (!existing) throw notFound('Tarefa não encontrada');
+  await assertOwnCategory(userId, input.categoryId);
 
   // Passos preservam identidade: quem já tem id é update (mantém o histórico de
   // StepCompletion), quem não tem é create, e quem sumiu da lista é deleteMany —

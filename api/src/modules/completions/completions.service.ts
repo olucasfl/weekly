@@ -1,3 +1,4 @@
+import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { storageWeekOfDate } from '../../../../shared/src/dates.js';
 
@@ -30,6 +31,18 @@ async function syncGoalProgress(userId: string, taskId: string, date: string, de
   }
 }
 
+/**
+ * A tarefa tem de ser do usuário. `Completion` guarda `userId` E `taskId`, e a
+ * chave estrangeira só pede que a tarefa exista — não de quem é. Sem esta
+ * conferência, um `taskId` alheio criava uma marcação na minha conta apontando
+ * para a tarefa de outra pessoa, e a mensagem de erro das etapas ainda revelava
+ * que ela existe e quantas etapas tem.
+ */
+async function assertOwnTask(userId: string, taskId: string) {
+  const own = await prisma.task.findFirst({ where: { id: taskId, userId }, select: { id: true } });
+  if (!own) throw notFound('Tarefa não encontrada');
+}
+
 export async function markCompletion(
   userId: string,
   taskId: string,
@@ -38,6 +51,7 @@ export async function markCompletion(
   options: { resetSteps?: boolean } = {},
 ) {
   const { resetSteps = true } = options;
+  await assertOwnTask(userId, taskId);
   // Task com checklist só pode ser marcada como feita quando todas as etapas daquele dia
   // já estiverem concluídas — protege tanto o fluxo de step (toggleStepCompletion) quanto
   // quem chamar PUT /completions direto tentando pular o checklist.
@@ -89,6 +103,7 @@ export async function markCompletion(
 }
 
 export async function skipOccurrence(userId: string, taskId: string, date: string, skipped: boolean) {
+  await assertOwnTask(userId, taskId);
   return prisma.completion.upsert({
     where: { userId_taskId_date: { userId, taskId, date } },
     create: { userId, taskId, date, done: false, skipped },
@@ -112,7 +127,7 @@ export async function getStepCompletionsForRange(userId: string, from: string, t
 
 export async function toggleStepCompletion(userId: string, taskId: string, stepId: string, date: string, done: boolean) {
   const step = await prisma.taskStep.findFirst({ where: { id: stepId, taskId, userId } });
-  if (!step) throw new Error('Etapa não encontrada');
+  if (!step) throw notFound('Etapa não encontrada');
 
   await prisma.stepCompletion.upsert({
     where: { userId_taskStepId_date: { userId, taskStepId: stepId, date } },

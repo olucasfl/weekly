@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **231 testes** (ver §8) |
+| `npm test` | vitest — **257 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 231 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 257 testes.
 
 ## 2. Estrutura
 
@@ -131,7 +131,7 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
 | Feriados | Offline, sem chave. Nacionais e estaduais vêm da `date-holidays`; os **municipais** de uma tabela derivada (§6.1). Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`ibge`** | `integrations/holidays.service.ts` |
 | Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
-| MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (7 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
+| MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (18 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
 
 ### 6.2 MCP aberto a todos: o que o token alcança
 
@@ -142,8 +142,10 @@ passa por mãos de terceiros (IAs, conectores), a regra é: **o token abre a age
 |---|---|---|
 | Token em hash (SHA-256) no banco; em claro só na resposta que o cria | `integrations.service.ts` (`hashToken`) | uma cópia do banco não pode virar chave de escrita. Token antigo em claro entra uma vez e é regravado como hash; **um hash apresentado como token nunca entra** |
 | Escopo padrão `read`; escrever é escolha explícita | `DEFAULTS.mcp` | o seguro é o padrão |
-| Só alcança `/week`, `/tasks`, `/completions`, `/categories` (e `/mcp`) | hook em `app.ts` (`SERVICE_PATHS`) | sem isto, um token de escrita vazado apagava a conta e religava integrações. Lista de **permitidos**: rota nova nasce fechada |
-| Não apaga de vez nem em lote (`scope=all`, `/tasks/scheduled/past`) | hook em `app.ts` | o que o MCP apaga é sempre recuperável |
+| Só alcança `/week`, `/tasks`, `/completions`, `/categories`, `/goals`, `/notes` (e `/mcp`) | hook em `app.ts` (`SERVICE_PATHS`) | sem isto, um token de escrita vazado apagava a conta e religava integrações. Lista de **permitidos**: rota nova nasce fechada |
+| Não apaga de vez nem em lote (`scope=all`, `/tasks/scheduled/past`), nem categoria, nem meta (REST). No MCP remoto, `weekly_delete_category` só apaga categoria **sem uso** | hook em `app.ts` | o que o MCP apaga é sempre recuperável; categoria em uso levaria os itens junto |
+| **Só a conta de quem gerou o token.** Todo serviço filtra por `userId`; `assertOwnCategory` e `assertOwnTask` conferem os ids que a IA monta (categoria e tarefa de outra conta são 404) | `categories.service.ts`, `completions.service.ts`, `isolamento.test.ts` | a FK só exige que a linha exista, não de quem é: sem a conferência, um id alheio era gravado |
+| Tetos: 50 categorias e 100 metas por conta via MCP; nota de 10.000 caracteres | `mcpRemote.routes.ts` | laço de IA não enche o banco |
 | Mesmas validações do app (data, hora, tamanho, coerência da recorrência) | `mcpRemote.routes.ts` | o MCP aceitava o que o app recusa |
 | Faixa de `weekly_get_week` com teto de 400 dias | `mcpRemote.routes.ts` | sem teto, um `to` no ano 9999 fazia o motor expandir milhões de dias e derrubava a API para todos |
 | 120 chamadas/min **por token**; 30 tokens errados/min **por IP** | `mcpRemote.routes.ts` | o primeiro freia laço de IA ou token vazado; o segundo protege o Postgres de quem erra de propósito |
@@ -205,7 +207,7 @@ deixaria Tasks e Goals sem categoria.
 > Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
 > Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
 > para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
-`npm test` roda 231. Nenhum toca o banco.
+`npm test` roda 257. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|
@@ -215,6 +217,7 @@ deixaria Tasks e Goals sem categoria.
 | `jobs/notifications.test.ts` | datas e fusos do push, com relógio fixo |
 | `modules/integrations/ics.service.test.ts` | o `.ics` (o primeiro teste falha se alguém "otimizar" para RRULE) e os feriados |
 | `modules/tasks/tasks.routes.test.ts` | que `GET /tasks` pede a lista **sem** o que veio de integração — o feriado é `Task` como qualquer outra, e sem o filtro volta calado para a Agenda |
+| `isolamento.test.ts` | **a conta A não alcança nada da conta B** — 17 operações (marcar, editar, apagar, categoria, meta) com ids alheios, todas 404 e nenhuma grava |
 | `app.routes.test.ts` | que toda rota registra, que validação é 400 com frase legível, e que `/calendar` e `/widget` são 404 |
 
 `app.routes.test.ts` usa `app.inject()` com carga que o schema recusa: a resposta sai antes de

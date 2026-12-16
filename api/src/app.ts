@@ -64,7 +64,7 @@ export async function buildApp() {
   const TOKEN_PATHS = [/^\/calendar\/[^/]+$/, /^\/widget$/, /^\/mcp$/];
 
   // O que um token de serviço do MCP pode tocar (ver o hook abaixo).
-  const SERVICE_PATHS = /^\/(week|tasks|completions|categories)(\/|$)/;
+  const SERVICE_PATHS = /^\/(week|tasks|completions|categories|goals|notes)(\/|$)/;
 
   app.addHook('preHandler', async (request, reply) => {
     const path = request.url.split('?')[0];
@@ -108,13 +108,22 @@ export async function buildApp() {
         if (!SERVICE_PATHS.test(path)) {
           reply.code(403).send({
             statusCode: 403,
-            message: 'Este token só alcança a agenda (semana, itens, marcações e categorias).',
+            message: 'Este token só alcança a agenda (semana, itens, marcações, categorias, metas e anotações).',
           });
           return;
         }
         // Apagar de vez e em lote ficam só para o app, com sessão. O que o MCP
         // apaga é sempre recuperável: "deste dia em diante" ou um dia só.
         if (request.method === 'DELETE') {
+          // Categoria e meta levam junto o que não volta (a cor, o histórico de
+          // contagem). O app apaga; o token não.
+          if (/^\/(categories|goals)\//.test(path)) {
+            reply.code(403).send({
+              statusCode: 403,
+              message: 'Este token não apaga categorias nem metas por aqui.',
+            });
+            return;
+          }
           const scope = new URL(request.url, 'http://x').searchParams.get('scope');
           if (scope === 'all' || path === '/tasks/scheduled/past') {
             reply.code(403).send({
