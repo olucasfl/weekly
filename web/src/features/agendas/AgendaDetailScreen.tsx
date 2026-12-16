@@ -4,9 +4,10 @@
  * Convite e Atividade só existem para o admin — para os outros as abas nem aparecem.
  * Quem não é membro (ou a agenda não existe) cai no mesmo "não encontrada".
  */
+import { apiText } from '../../lib/api';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Bot, Check, Copy, Link2, Pencil, Share2, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, Bot, Check, Copy, Download, Link2, Pencil, Share2, Trash2, Undo2, X } from 'lucide-react';
 import { AppNav } from '../../components/AppNav';
 import { Sheet } from '../../components/Sheet';
 import {
@@ -415,6 +416,18 @@ function AtividadeTab({ id }: { id: string }) {
   const q = useAgendaLog(id, tipo, true);
   const toast = useToast();
   const restaurar = useRestoreItem(id, (m) => toast.error(m));
+
+  async function baixar() {
+    try {
+      const csv = await apiText(`/agendas/${id}/atividade.csv`);
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'atividade.csv'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não deu para exportar.');
+    }
+  }
   const linhas = (q.data?.pages ?? []).flat();
 
   const grupos: { dia: string; itens: AgendaLogEntry[] }[] = [];
@@ -430,6 +443,10 @@ function AtividadeTab({ id }: { id: string }) {
         {TIPOS.map((t) => (
           <Chip key={t.value || 'tudo'} on={tipo === t.value} onClick={() => setTipo(t.value)}>{t.label}</Chip>
         ))}
+      </div>
+
+      <div>
+        <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={baixar}>Exportar CSV</Button>
       </div>
 
       {q.isLoading && <ListSkeleton rows={4} />}

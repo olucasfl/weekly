@@ -145,6 +145,22 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+/** Baixa um recurso de texto (CSV) com a sessão; tenta renovar o token uma vez. */
+export async function apiText(path: string): Promise<string> {
+  let token = _getToken?.() ?? null;
+  let res = await fetch(`${API_URL}${path}`, { headers: buildHeaders(token) });
+  if (res.status === 401) {
+    token = await tryRefresh();
+    if (!token) { _onUnauthorized?.(); throw new Error('Sessão expirada'); }
+    res = await fetch(`${API_URL}${path}`, { headers: buildHeaders(token) });
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({})) as { message?: string };
+    throw new Error(body.message ?? 'Erro na requisição');
+  }
+  return res.text();
+}
+
 /**
  * Sobe a fila de marcações feitas offline (P4).
  *

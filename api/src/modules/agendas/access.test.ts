@@ -226,8 +226,16 @@ describe('a Atividade', () => {
 
   it('é só inserção: o módulo não exporta nada que edite ou apague', () => {
     expect(Object.keys(agendaLog).sort()).toEqual([
-      'CAMPOS_PESSOAIS', 'listarAtividade', 'registrar', 'registrarEmVarias', 'semCamposPessoais',
+      'CAMPOS_PESSOAIS', 'exportarAtividadeCsv', 'listarAtividade', 'registrar', 'registrarEmVarias', 'semCamposPessoais',
     ]);
+  });
+
+  it('o CSV é só do admin e neutraliza fórmula de planilha', async () => {
+    logs.push({ createdAt: new Date('2026-12-16T10:00:00Z'), actorName: '=HYPERLINK("x")', via: 'app', action: 'item.criado', summary: 'criou "Culto"', changes: null });
+    await expect(agendaLog.exportarAtividadeCsv('pedro', 'igreja')).rejects.toMatchObject({ statusCode: 403 });
+    const csv = await agendaLog.exportarAtividadeCsv('ana', 'igreja');
+    expect(csv.split('\r\n')[0]).toBe('"quando","quem","via","acao","resumo","mudancas"');
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
   });
 
   it('o registro guarda o nome de quem agiu e se veio da IA', async () => {

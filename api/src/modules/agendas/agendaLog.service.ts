@@ -107,3 +107,25 @@ export async function listarAtividade(userId: string, agendaId: string, f: Filtr
     : new Set<string>();
   return rows.map((r) => ({ ...r, restauravel: !!r.taskId && arquivados.has(r.taskId) }));
 }
+
+const CSV_MAX_LINHAS = 5000;
+
+/** Uma célula de CSV: aspas dobradas, e `=`/`+`/`-`/`@` no começo viram texto (injeção de fórmula no Excel). */
+function celula(v: unknown): string {
+  let s = v === null || v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+/** A Atividade inteira em CSV (só o admin). Mais novas primeiro, até 5.000 linhas. */
+export async function exportarAtividadeCsv(userId: string, agendaId: string): Promise<string> {
+  await requireRole(userId, agendaId, 'manage');
+  const rows = await prisma.agendaLog.findMany({
+    where: { agendaId },
+    orderBy: { createdAt: 'desc' },
+    take: CSV_MAX_LINHAS,
+  });
+  const cab = ['quando', 'quem', 'via', 'acao', 'resumo', 'mudancas'];
+  const linhas = rows.map((r) => [r.createdAt.toISOString(), r.actorName, r.via, r.action, r.summary, r.changes].map(celula).join(','));
+  return [cab.map(celula).join(','), ...linhas].join('\r\n') + '\r\n';
+}

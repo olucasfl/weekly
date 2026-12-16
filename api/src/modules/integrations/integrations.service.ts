@@ -29,6 +29,8 @@ export type IcsOptions = {
   privacy: 'title' | 'category' | 'fixed';
   /** `VALARM` fica desligado: senão o lembrete toca duas vezes. */
   alarm: boolean;
+  /** Ids de agendas compartilhadas cujos itens entram no calendário (além da Pessoal). Só vale para as que a pessoa ainda integra. */
+  sharedAgendas?: string[];
 };
 
 export type HolidayOptions = {
@@ -74,6 +76,7 @@ export const DEFAULTS: Record<IntegrationKind, unknown> = {
     untimedAsAllDay: true,
     privacy: 'title',
     alarm: false,
+    sharedAgendas: [],
   } satisfies IcsOptions,
   /*
    * `current+next` e não `current`: o padrão antigo deixava a virada do ano

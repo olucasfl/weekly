@@ -1,3 +1,4 @@
+<!-- Status (dez/2026): Fases 0–5 implementadas na branch develop; migration ainda não aplicada em produção. -->
 # Agendas compartilhadas — spec (rascunho para decidir)
 
 > **Status: só planejamento.** Nada disto está implementado. Cada trecho marcado com **[DECIDIR]**

@@ -136,8 +136,15 @@ para o dia inteiro é um botão que diz isso.
 `ProtectedRoute` manda para `/auth` com `state.from`, e volta para lá depois do login. Também
 sincroniza o fuso do push (`PATCH /push/timezone`).
 
-Navegação: **5 abas** — Semana, Agenda, Metas, Progresso, Perfil. No celular é `.bottom-nav` com um
-botão central de criar; no PC, `.top-nav`.
+Navegação: **5 abas** — Semana, **Rotinas** (rota `/agenda`; antes "Agenda"), Metas, Progresso, Perfil. No celular é
+`.bottom-nav` com um botão central de criar; no PC, `.top-nav`.
+
+**Seletor de agenda** (`components/AgendaSwitcher`, estado em `store/agendaFilter.ts`): Todas · Pessoal · cada agenda
+compartilhada, no topo de Semana, Rotinas e Metas. **Só aparece para quem tem agenda compartilhada** e **nunca é
+persistido** — o app sempre abre em "Todas" (exceto ao chegar por convite). O filtro entra nas chaves de
+`qk.week/tasks/goals` e vira `?agenda=` na API. No formulário do item, "Em quais agendas" começa pelo filtro atual
+(Todas → Pessoal); item é um só, editar vale em todas. O cartão mostra cor da agenda, "por fulano" e "feito por
+fulano", e esconde lápis/caixa conforme `canEdit`/`canMark`.
 
 ### Troca de tela (dez/2026)
 

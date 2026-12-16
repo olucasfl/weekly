@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { prisma } from '../../lib/prisma.js';
+import { agendaIdsOf } from '../agendas/access.js';
 import { getWeekOccurrences } from '../week/week.service.js';
 import { getExtraOccurrencesForUser } from '../tasks/tasks.service.js';
 import { addDaysISO, mondayOfISO, todayISO } from '../../../../shared/src/dates.js';
@@ -89,11 +90,20 @@ export async function collectForIcs(
   const from = mondayOfISO(addDaysISO(today, -7 * opts.weeksBehind));
   const to = addDaysISO(mondayOfISO(today), 7 * opts.weeksAhead - 1);
 
+  // Agendas compartilhadas escolhidas — mas só as de que a pessoa AINDA é membro: sair de
+  // uma agenda tem de parar de vazar os itens dela pelo link do calendário.
+  const meusIds = await agendaIdsOf(userId);
+  const escolhidas = Array.isArray(opts.sharedAgendas) ? opts.sharedAgendas.filter((a) => typeof a === 'string') : [];
+  const compartilhadas = escolhidas.length > 0
+    ? escolhidas.filter((a) => new Set<string>(meusIds).has(a))
+    : [];
   const tasks = await prisma.task.findMany({
     where: {
-      userId,
+      OR: [
+        { userId, inPersonal: true },
+        ...(compartilhadas.length > 0 ? [{ agendas: { some: { agendaId: { in: compartilhadas } } } }] : []),
+      ],
       active: true,
-      inPersonal: true,
       archivedAt: null,
       ...(opts.includePaused ? {} : { pausedUntil: null }),
       ...(opts.scope === 'recurring' ? { type: 'RECURRING' } : {}),

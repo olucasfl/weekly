@@ -5,7 +5,7 @@ import {
   acceptInvite, createAgenda, deleteAgenda, disableInvite, getAgenda, getInvite, leaveAgenda,
   listAgendas, listMembers, previewInvite, removeMember, rotateInvite, setMemberRole, setMyNotify, updateAgenda,
 } from './agendas.service.js';
-import { listarAtividade } from './agendaLog.service.js';
+import { exportarAtividadeCsv, listarAtividade } from './agendaLog.service.js';
 import { ROLES } from './access.js';
 import { restoreItem } from '../tasks/tasks.service.js';
 
@@ -125,6 +125,17 @@ export const agendasRoutes: FastifyPluginAsyncZod = async (app) => {
     if (!userId) return reply;
     const q = request.query;
     return listarAtividade(userId, request.params.id, { actorId: q.pessoa, action: q.tipo, de: q.de, ate: q.ate, before: q.antes });
+  });
+
+  /** A Atividade em CSV, para guardar fora do app (admin). */
+  app.get('/:id/atividade.csv', { schema: { params: idParam } }, async (request, reply) => {
+    const userId = requireUser(request, reply);
+    if (!userId) return reply;
+    const csv = await exportarAtividadeCsv(userId, request.params.id);
+    return reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', 'attachment; filename="atividade.csv"')
+      .send(csv);
   });
 
   /** Restaurar um item apagado (admin). O botão da Atividade chama isto. */

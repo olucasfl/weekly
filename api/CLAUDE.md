@@ -15,14 +15,14 @@ Node + TypeScript (ESM) + Fastify 4 + `fastify-type-provider-zod` + Prisma + Pos
 | `npm run start:dev` | dev server com watch (tsx) — nota: o script `dev:api` da raiz aponta pra `npm --prefix api run dev`, que **não existe** aqui; use `start:dev` |
 | `npm run build` | `tsc` → `dist/` |
 | `npm start` | roda `dist/api/src/server.js` (produção) |
-| `npm test` | vitest — **350 testes** (ver §8) |
+| `npm test` | vitest — **372 testes** (ver §8) |
 | `npm run lint` | ⚠️ **não funciona** — ver abaixo |
 
 O script `lint` existe nos dois pacotes desde sempre e nunca rodou: `eslint@9` está
 declarado, mas não há arquivo de config (`eslint.config.js`) em nenhum dos dois, nem o plugin de
 TypeScript, e o `--ext` do script saiu do eslint 9. Deixado como está de propósito — fazer
 funcionar é instalar dependência e encarar o passivo de uma vez, decisão de quem for mexer. Quem
-guarda a qualidade aqui hoje são o `tsc` (no build) e os 350 testes.
+guarda a qualidade aqui hoje são o `tsc` (no build) e os 372 testes.
 
 ## 2. Estrutura
 
@@ -133,7 +133,7 @@ A tabela é `Integration` (`userId` + `kind`, `kind` ∈ `ics` | `widget` | `mcp
 | `.ics` | Assinatura de calendário. **Um VEVENT por ocorrência, nunca RRULE** — o gerador consome `getWeekOccurrences` em vez de traduzir o motor. UID estável por (item, data). 7 opções, incluindo privacidade do título | `integrations/ics.service.ts` |
 | Feriados | Offline, sem chave. Nacionais e estaduais vêm da `date-holidays`; os **municipais** de uma tabela derivada (§6.1). Cada feriado é uma `Task` comum `SCHEDULED` + `readOnly` — o motor não sabe que feriado existe. As opções guardam **`uf`/`ibge`** | `integrations/holidays.service.ts` |
 | Widget | JSON pequeno de campos estáveis, lido por Scriptable (iOS) ou KWGT (Android). Scripts em `../widgets/` | `integrations/widget.service.ts` |
-| MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (18 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
+| MCP | Token de serviço. Servidor **remoto** em `POST /mcp` (19 tools, qualquer IA com cabeçalho `Authorization`) e local em `../mcp/` (stdio). Aberto a todo usuário (§6.2) | `integrations/mcpRemote.routes.ts`, `../mcp/README.md` |
 
 ### 6.2 MCP aberto a todos: o que o token alcança
 
@@ -188,14 +188,39 @@ momento em que a pessoa escolhe — ver `PlacePicker`.
 streak e fora do push. `/week` precisa devolver `readOnly` — aquele mapeamento reconstrói a task
 campo a campo, e o que não estiver escrito lá some.
 
-### 6.3 Agendas compartilhadas (em construção — Fases 0 e 1 da API feitas)
+### 6.3 Agendas compartilhadas (Fases 0–5 feitas; migration **ainda não aplicada em produção**)
 
-Spec: [`../docs/agendas-compartilhadas.md`](../docs/agendas-compartilhadas.md). **Rotas** (`/agendas`, `/convites`): criar/editar/apagar agenda, pessoas e papéis, sair, convite (gerar/girar/desligar), Atividade. **Itens ainda não entram nelas** (Fase 2). O MCP **não alcança** estas rotas (fora de `SERVICE_PATHS`): a IA nunca mexe em pessoas. Chão: `Agenda`, `AgendaMember` (papel `VIEW`/`PARTICIPATE`/`EDIT_ALL`/`ADMIN`), `AgendaInvite` (código em claro: só dá `VIEW` e se gira na hora), `TaskAgenda`, `AgendaLog`, e `Task.inPersonal` (default `true`: **a Pessoal não é uma linha**, é
-esta coluna). Migration `20261216120000_agendas_compartilhadas`, aditiva.
+Spec: [`../docs/agendas-compartilhadas.md`](../docs/agendas-compartilhadas.md). Chão: `Agenda`, `AgendaMember`
+(papel `VIEW`/`PARTICIPATE`/`EDIT_ALL`/`ADMIN`, `notify`), `AgendaInvite` (código em claro: só dá `VIEW` e se gira na
+hora), `TaskAgenda` (item↔agendas, M:N), `AgendaLog`, e em `Task`: `inPersonal` (**a Pessoal não é uma linha**, é esta
+coluna) e `archivedAt`. Migration `20261216120000_agendas_compartilhadas`, aditiva — `npx prisma migrate deploy`.
 
-Toda decisão de "quem pode" vive em `modules/agendas/access.ts` — **nenhum serviço compara papel à
-mão**. Não-membro recebe **404**, nunca 403. O log (`agendaLog.service.ts`) é só inserção e nunca grava
-categoria nem lembrete pessoais.
+**Quem pode (único lugar: `modules/agendas/access.ts`).** Nenhum serviço compara papel à mão. Não-membro = **404**, nunca
+403. `visibleTaskWhere` = `archivedAt null` e (`userId = eu` na Pessoal OU em agenda onde sou membro); `personalTaskWhere`
+é o que Progresso, dashboard, streak, `.ics` e widget enxergam (Progresso é **só da Pessoal**).
+
+**Itens.** Um item é uma linha; "em várias agendas" é só `TaskAgenda`. Editar/apagar vale para todas.
+- `POST/PATCH /tasks` aceitam `agendaIds` e `inPersonal`; `GET /tasks` e `GET /week` aceitam `?agenda=personal|<id>`
+  (sem ele: Todas). Resposta traz `createdBy`, `agendas`, `canEdit`, `canMark` (e `doneBy` na semana).
+- **De quem é a marcação:** `Completion`/`StepCompletion`/`ExtraOccurrence` ficam sempre na linha do **criador**
+  (`ownerId`), com `doneById`/`doneAt` — "concluído" vale para todos. "Ver" não marca (403).
+- **Categoria e lembrete são da pessoa que criou**: outros membros veem `categoryId: null`, e edição deles não mexe nisso.
+- **Apagar em agenda compartilhada é soft** (`archivedAt`); só o admin restaura (`POST /agendas/:id/itens/:taskId/restaurar`).
+  Item só da Pessoal continua sendo apagado de verdade.
+- Log (`itemLog.ts` → `agendaLog.service.ts`, só inserção, nunca categoria/lembrete): item.*, marcacao.*, meta.*, pessoa.*.
+  `GET /agendas/:id/atividade` (+ `restauravel`) e `/atividade.csv` — só admin.
+
+**Metas.** `Goal.agendaId` (null = Pessoal). Meta de agenda: contador **único** na linha de quem criou, sem categoria
+(o contador automático por categoria só existe na Pessoal). `GET /goals?agenda=`.
+
+**MCP.** Alcança **todas** as agendas da pessoa; nunca `/agendas` nem `/convites` (convidar/permissões só no app).
+`weekly_create_item` exige `agendaIds` (`"personal"` = Pessoal): sem ele **nada é criado** e a resposta manda perguntar.
+`weekly_list_agendas`, filtro `agendaId` em semana/itens/metas; as ações entram no log como **via IA**.
+
+**Push.** `jobs/sharedPush.ts` (aditivo): cada item de agenda vira uma cópia para cada outro membro com `notify`,
+com lembrete padrão de 1 h (o lembrete do criador é pessoal).
+
+**`.ics`.** Opção `sharedAgendas` (ids): só vale para agendas de que a pessoa ainda é membro.
 
 ## 7. Banco
 
@@ -218,7 +243,7 @@ deixaria Tasks e Goals sem categoria.
 > Daí os dois configs: `tsconfig.json` **exclui** `**/*.test.ts` e é o que o
 > Render roda — antes disso, oito arquivos de teste iam para `dist/`, ou seja,
 > para produção. `tsconfig.typecheck.json` inclui tudo e não emite nada.
-`npm test` roda 350. Nenhum toca o banco.
+`npm test` roda 372. Nenhum toca o banco.
 
 | Arquivo | Protege |
 |---|---|
@@ -229,6 +254,7 @@ deixaria Tasks e Goals sem categoria.
 | `modules/integrations/ics.service.test.ts` | o `.ics` (o primeiro teste falha se alguém "otimizar" para RRULE) e os feriados |
 | `modules/tasks/tasks.routes.test.ts` | que `GET /tasks` pede a lista **sem** o que veio de integração — o feriado é `Task` como qualquer outra, e sem o filtro volta calado para a Agenda |
 | `modules/agendas/access.test.ts` | **agendas compartilhadas (Fase 0)**: a matriz de papéis inteira, não-membro = 404 (nunca 403), item da Pessoal invisível a outros membros, último admin, e a Atividade (só admin lê; só inserção; sem campo pessoal) |
+| `modules/agendas/itens.test.ts`, `modules/goals/metasCompartilhadas.test.ts`, `jobs/sharedPush.test.ts` | **Fases 2–4**: criar/marcar/apagar/restaurar por papel, de quem é a marcação, metas compartilhadas, cópias de push |
 | `isolamento.test.ts` | **a conta A não alcança nada da conta B** — 17 operações (marcar, editar, apagar, categoria, meta) com ids alheios, todas 404 e nenhuma grava |
 | `app.routes.test.ts` | que toda rota registra, que validação é 400 com frase legível, e que `/calendar` e `/widget` são 404 |
 

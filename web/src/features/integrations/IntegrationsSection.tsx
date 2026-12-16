@@ -14,7 +14,7 @@ import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle, CalendarDays, Check, ChevronDown, Copy, Flag, LayoutGrid, RefreshCw, Terminal,
 } from 'lucide-react';
-import { useIntegrations, useSetIntegration, useHolidayCities, useHolidayPlaces } from '../../lib/hooks';
+import { useAgendas, useIntegrations, useSetIntegration, useHolidayCities, useHolidayPlaces } from '../../lib/hooks';
 import { PlacePicker, placeLabel } from './PlacePicker';
 import { Badge, ListSkeleton, LoadFailed, Segmented, SwitchRow } from '../../components/ui';
 import { useToast } from '../../components/Toast';
@@ -147,8 +147,10 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
   const o = integration.options as {
     scope: string; weeksAhead: number; weeksBehind: number;
     privacy: string; untimedAsAllDay: boolean; includePaused: boolean;
-    includeHolidays: boolean; alarm: boolean;
+    includeHolidays: boolean; alarm: boolean; sharedAgendas?: string[];
   };
+  const { data: agendas = [] } = useAgendas();
+  const incluidas = o.sharedAgendas ?? [];
 
   return (
     <Opener
@@ -231,6 +233,22 @@ function IcsBlock({ integration, onChange, busy }: BlockProps) {
               ]}
             />
           </Labelled>
+
+          {agendas.length > 0 && (
+            <Labelled label="Agendas compartilhadas" hint="Os itens delas entram no calendário. Sair da agenda tira do calendário sozinho.">
+              <div className="agenda-tags">
+                {agendas.map((a) => {
+                  const on = incluidas.includes(a.id);
+                  return (
+                    <button key={a.id} type="button" className="chip" aria-pressed={on}
+                            onClick={() => onChange({ options: { sharedAgendas: on ? incluidas.filter((x) => x !== a.id) : [...incluidas, a.id] } })}>
+                      <span className="agenda-dot" style={{ background: a.color }} aria-hidden /> {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </Labelled>
+          )}
 
           <SwitchRow
             label="Item sem hora como dia inteiro"
