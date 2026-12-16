@@ -63,7 +63,9 @@ const PUBLIC_PATHS = new Set([
 
 function buildHeaders(token: string | null, init?: RequestInit) {
   return {
-    'Content-Type': 'application/json',
+    // Só com corpo: o Fastify recusa `Content-Type: application/json` com corpo vazio
+    // (400), e é o caso de ligar o convite, aceitar, sair da agenda, restaurar…
+    ...(init?.body !== undefined && init?.body !== null ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(init?.headers ?? {}),
   };
