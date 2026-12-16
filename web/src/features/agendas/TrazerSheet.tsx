@@ -8,7 +8,7 @@ import { Sheet } from '../../components/Sheet';
 import { Button, ListSkeleton } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { useAgendas, useBringFromPersonal, useItemsFrom } from '../../lib/hooks';
-import { formatDayMonth } from '../../lib/date';
+import { formatDayMonth, todayISO } from '../../lib/date';
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -25,7 +25,12 @@ export function TrazerSheet({ agendaId, onClose }: { agendaId: string; onClose: 
 
   // Só os que ainda não estão nesta agenda.
   const lista = useMemo(
-    () => data.filter((i) => i.canEdit !== false && !(i.agendas ?? []).some((a) => a.id === agendaId)),
+    () => {
+      const hoje = todayISO();
+      // Evento que já passou não entra: não há o que trazer de algo que acabou.
+      const passou = (i: (typeof data)[number]) => i.type === 'SCHEDULED' && !!i.date && (i.endDate ?? i.date) < hoje;
+      return data.filter((i) => i.canEdit !== false && !passou(i) && !(i.agendas ?? []).some((a) => a.id === agendaId));
+    },
     [data, agendaId],
   );
   const todos = lista.length > 0 && sel.size === lista.length;
