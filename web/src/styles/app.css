@@ -905,3 +905,13 @@ button.agenda-card:active { background: var(--surface-2); }
 .item__agenda { display: inline-flex; align-items: center; gap: 5px; }
 
 .agenda-switch__new { color: var(--accent); border-color: var(--accent); }
+
+.trazer-list { list-style: none; margin: var(--sp-3) 0 0; padding: 0; display: grid; gap: var(--sp-2); }
+.trazer-row {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; text-align: left;
+  padding: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md, 12px);
+  background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.trazer-row[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.trazer-row__text { display: flex; flex-direction: column; min-width: 0; }
+.trazer-row__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

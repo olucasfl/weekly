@@ -21,6 +21,7 @@ import {
 } from '../../lib/hooks';
 import type { AgendaLogEntry, AgendaRole } from '../../lib/types';
 import { AgendaFormSheet } from './AgendaFormSheet';
+import { TrazerSheet } from './TrazerSheet';
 import { ROLE_HINT, ROLE_LABEL, ROLE_ORDER, initials, inviteUrl } from './agendaMeta';
 
 type Aba = 'geral' | 'pessoas' | 'convite' | 'atividade';
@@ -96,6 +97,7 @@ function GeralTab({ id }: { id: string }) {
   const { data: agenda } = useAgenda(id);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'sair' | 'apagar' | null>(null);
+  const [trazer, setTrazer] = useState(false);
 
   const update = useUpdateAgenda(id, (m) => toast.error(m));
   const notify = useSetMyNotify(id, (m) => toast.error(m));
@@ -119,6 +121,17 @@ function GeralTab({ id }: { id: string }) {
         </div>
         <p style={{ margin: 0 }}>{agenda.description || <span className="dim">Sem descrição.</span>}</p>
       </section>
+
+      {agenda.role !== 'VIEW' && (
+        <section className="card stack">
+          <div className="col">
+            <span className="form-label">Trazer da Pessoal</span>
+            <span className="meta dim">Põe aqui itens que já são seus. Continua sendo um item só.</span>
+          </div>
+          <Button variant="ghost" icon={<Download size={16} />} onClick={() => setTrazer(true)}>Escolher itens</Button>
+        </section>
+      )}
+      {trazer && <TrazerSheet agendaId={id} onClose={() => setTrazer(false)} />}
 
       <section className="card">
         <SwitchRow

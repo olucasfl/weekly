@@ -210,6 +210,8 @@ coluna) e `archivedAt`. Migration `20261216120000_agendas_compartilhadas`, aditi
 - Log (`itemLog.ts` → `agendaLog.service.ts`, só inserção, nunca categoria/lembrete): item.*, marcacao.*, meta.*, pessoa.*.
   `GET /agendas/:id/atividade` (+ `restauravel`) e `/atividade.csv` — só admin.
 
+**Trazer da Pessoal.** `POST /agendas/:id/trazer` (`taskIds` ou `todos`) põe itens que já são meus também na agenda (só os meus; continua um item só).
+
 **Metas.** `Goal.agendaId` (null = Pessoal). Meta de agenda: contador **único** na linha de quem criou, sem categoria
 (o contador automático por categoria só existe na Pessoal). `GET /goals?agenda=`.
 

@@ -560,3 +560,25 @@ export function useRestoreItem(agendaId: string, onError: (msg: string) => void)
     },
   });
 }
+
+
+/** Os itens da minha Pessoal (para "Trazer da Pessoal"), independente do filtro do topo. */
+export function usePersonalItems() {
+  return useQuery<Item[]>({
+    queryKey: qk.tasks.list('all', false, 'personal'),
+    queryFn: () => api('/tasks?agenda=personal'),
+  });
+}
+
+/** Põe itens da Pessoal também numa agenda (continua sendo um item só). */
+export function useBringFromPersonal(agendaId: string, onError: (msg: string) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { taskIds?: string[]; todos?: boolean }) =>
+      api<{ count: number }>(`/agendas/${agendaId}/trazer`, { method: 'POST', body: JSON.stringify(body) }),
+    onError: (err) => onError(err instanceof Error ? err.message : 'Não deu para trazer.'),
+    onSuccess: () => {
+      for (const k of invalidationGroups.itemChanged()) qc.invalidateQueries({ queryKey: k });
+    },
+  });
+}

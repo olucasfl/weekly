@@ -9,6 +9,7 @@ import { notFound } from '../../lib/routes.js';
 import { prisma } from '../../lib/prisma.js';
 import { requireMember, requireRole, roleCan, wouldLeaveWithoutAdmin, type Role } from './access.js';
 import { registrar } from './agendaLog.service.js';
+import { actorOf } from './itemLog.js';
 
 export const MAX_AGENDAS_CRIADAS = 10;
 export const MAX_MEMBROS = 30;
@@ -323,4 +324,35 @@ export async function prepararExclusaoDeConta(userId: string) {
     await prisma.extraOccurrence.updateMany({ where: { taskId: t.id }, data: { userId: novo } });
     await prisma.stepCompletion.updateMany({ where: { taskStep: { taskId: t.id } }, data: { userId: novo } });
   }
+}
+
+
+const MAX_TRAZER = 500;
+
+/**
+ * "Trazer da Pessoal": põe itens que já são MEUS (e estão na minha Pessoal) também nesta
+ * agenda. Continua sendo um item só — editar vale nos dois lugares, como sempre.
+ *
+ * Só o que é da própria pessoa: o filtro é por `userId`, então um id alheio simplesmente
+ * não entra (nem avisa que existe). Feriado (`readOnly`/externo) fica de fora.
+ * `taskIds: null` = todos os elegíveis (até 500).
+ */
+export async function trazerDaPessoal(userId: string, agendaId: string, taskIds: string[] | null) {
+  await requireRole(userId, agendaId, 'create');
+  const itens = await prisma.task.findMany({
+    where: {
+      userId, inPersonal: true, archivedAt: null, readOnly: false, externalSource: 'manual',
+      agendas: { none: { agendaId } },
+      ...(taskIds ? { id: { in: taskIds } } : {}),
+    },
+    select: { id: true, title: true },
+    take: MAX_TRAZER,
+  });
+  if (itens.length === 0) return { count: 0 };
+  await prisma.taskAgenda.createMany({ data: itens.map((i) => ({ taskId: i.id, agendaId })), skipDuplicates: true });
+  const actor = await actorOf(userId);
+  for (const i of itens) {
+    await registrar({ agendaId, actor, action: 'item.agendas', summary: `trouxe "${i.title}" da Pessoal`, taskId: i.id });
+  }
+  return { count: itens.length };
 }

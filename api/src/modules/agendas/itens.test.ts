@@ -60,8 +60,15 @@ vi.mock('../../lib/prisma.js', () => {
           return t;
         }),
         delete: vi.fn(async ({ where }: { where: { id: string } }) => { db.deletadas.push(where.id); }),
+        findMany: vi.fn(async ({ where }: { where: { userId: string; id?: { in: string[] }; agendas: { none: { agendaId: string } } } }) =>
+          db.tarefas.filter((t) => t.userId === where.userId && !t.agendas.includes(where.agendas.none.agendaId)
+            && (!where.id || where.id.in.includes(t.id)))),
       },
-      taskAgenda: { findMany: vi.fn(async ({ where }: { where: { taskId: string } }) => (db.tarefas.find((t) => t.id === where.taskId)?.agendas ?? []).map((agendaId) => ({ agendaId }))) },
+      taskAgenda: {
+        createMany: vi.fn(async ({ data }: { data: { taskId: string; agendaId: string }[] }) => {
+          for (const d of data) db.tarefas.find((t) => t.id === d.taskId)!.agendas.push(d.agendaId);
+        }),
+        findMany: vi.fn(async ({ where }: { where: { taskId: string } }) => (db.tarefas.find((t) => t.id === where.taskId)?.agendas ?? []).map((agendaId) => ({ agendaId }))) },
       taskStep: { findMany: vi.fn(async () => []) },
       stepCompletion: { findMany: vi.fn(async () => []), updateMany: vi.fn() },
       category: { findFirst: vi.fn(async () => null) },
@@ -79,6 +86,7 @@ vi.mock('../../lib/prisma.js', () => {
 });
 
 const { createTask, deleteTask, restoreItem } = await import('../tasks/tasks.service.js');
+const { trazerDaPessoal } = await import('./agendas.service.js');
 const { markCompletion } = await import('../completions/completions.service.js');
 
 const novo = { title: 'Culto', type: 'SCHEDULED', weekdays: [], date: '2026-12-20', startTime: '19:00', reminder: false, reminderMin: 0, active: true } as never;
@@ -154,5 +162,30 @@ describe('apagar item de agenda compartilhada', () => {
     db.tarefas.push({ id: 'diario', userId: 'ana', title: 'Diário', inPersonal: true, archivedAt: null, agendas: [] });
     await deleteTask('ana', 'diario', 'all');
     expect(db.deletadas).toEqual(['diario']);
+  });
+});
+
+describe('trazer da Pessoal', () => {
+  beforeEach(() => {
+    db.tarefas.push(
+      { id: 'dela1', userId: 'maria', title: 'Ensaio', inPersonal: true, archivedAt: null, agendas: [] },
+      { id: 'dela2', userId: 'maria', title: 'Oração', inPersonal: true, archivedAt: null, agendas: ['igreja'] },
+    );
+  });
+  it('quem só vê não traz (403); estranho recebe 404', async () => {
+    await expect(trazerDaPessoal('joao', 'igreja', null)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(trazerDaPessoal('intruso', 'igreja', null)).rejects.toMatchObject({ statusCode: 404 });
+  });
+  it('"todos" traz só o que é dela e ainda não está na agenda — item continua único', async () => {
+    const r = await trazerDaPessoal('maria', 'igreja', null);
+    expect(r).toEqual({ count: 1 });
+    expect(db.tarefas.find((t) => t.id === 'dela1')!.agendas).toEqual(['igreja']);
+    expect(db.tarefas.filter((t) => t.title === 'Ensaio')).toHaveLength(1);
+    expect(db.logs.map((l) => l.action)).toEqual(['item.agendas']);
+  });
+  it('id de item alheio não entra (nem avisa que existe)', async () => {
+    const r = await trazerDaPessoal('maria', 'igreja', ['culto']);
+    expect(r).toEqual({ count: 0 });
+    expect(db.tarefas.find((t) => t.id === 'culto')!.agendas).toEqual(['igreja']);
   });
 });
