@@ -57,6 +57,11 @@ vi.mock('./modules/integrations/integrations.service.js', async (orig) => ({
       : null),
 }));
 
+vi.mock('./modules/agendas/agendas.service.js', async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  listAgendas: async () => [{ id: 'ag1', name: 'Igreja', role: 'PARTICIPATE', memberCount: 3 }],
+}));
+
 const BOM = { ...RPC, authorization: `Bearer ${'x'.repeat(40)}` };
 
 describe('/mcp — protocolo', () => {
@@ -97,7 +102,7 @@ describe('/mcp — protocolo', () => {
       : res.json();
     const tools = payload.result.tools as { name: string; description: string }[];
     expect(tools.map((t) => t.name)).toContain('weekly_get_week');
-    expect(tools[0].description).toMatch(/ocorrências/i);
+    expect(tools.find((x) => x.name === 'weekly_get_week')!.description).toMatch(/ocorrências/i);
     await app.close();
   });
 });
@@ -117,7 +122,7 @@ async function callTool(name: string, args: Record<string, unknown> = {}) {
 }
 
 describe('/mcp — o catálogo de tools', () => {
-  it('anuncia exatamente as dezoito', async () => {
+  it('anuncia exatamente as dezenove', async () => {
     const app = await buildApp();
     const res = await app.inject({
       method: 'POST', url: '/mcp', headers: BOM,
@@ -136,6 +141,7 @@ describe('/mcp — o catálogo de tools', () => {
       'weekly_delete_item',
       'weekly_get_note',
       'weekly_get_week',
+      'weekly_list_agendas',
       'weekly_list_categories',
       'weekly_list_goals',
       'weekly_list_items',
@@ -279,15 +285,37 @@ describe('/mcp — as portas estreitas, agora que qualquer pessoa pode ligar', (
   it('criar recusa o que o app recusa: mensal sem dia do mês', async () => {
     ESCOPO.atual = 'readwrite';
     const body = await callTool('weekly_create_item', {
-      title: 'Academia', type: 'RECURRING', startTime: '07:00', recurrenceType: 'monthly_date',
+      title: 'Academia', type: 'RECURRING', startTime: '07:00', recurrenceType: 'monthly_date', agendaIds: ['personal'],
     });
     expect(body.result.content[0].text).toMatch(/dia do mês/);
+  });
+
+  it('criar SEM agendaIds não cria nada e manda perguntar, listando as agendas', async () => {
+    ESCOPO.atual = 'readwrite';
+    const body = await callTool('weekly_create_item', {
+      title: 'Ensaio', type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20',
+    });
+    const texto = body.result.content[0].text;
+    expect(texto).toMatch(/Nada foi criado/);
+    expect(texto).toMatch(/Pergunte/);
+    expect(texto).toMatch(/Igreja/);
+    expect(texto).toMatch(/personal/);
+  });
+
+  it('weekly_list_agendas devolve a Pessoal e as compartilhadas com o papel', async () => {
+    ESCOPO.atual = 'read';
+    const body = await callTool('weekly_list_agendas', {});
+    const lista = JSON.parse(body.result.content[0].text);
+    expect(lista).toEqual([
+      expect.objectContaining({ id: 'personal', nome: 'Pessoal' }),
+      expect.objectContaining({ id: 'ag1', nome: 'Igreja', papel: 'PARTICIPATE' }),
+    ]);
   });
 
   it('criar recusa título gigante', async () => {
     ESCOPO.atual = 'readwrite';
     const body = await callTool('weekly_create_item', {
-      title: 'x'.repeat(201), type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20',
+      title: 'x'.repeat(201), type: 'SCHEDULED', startTime: '10:00', date: '2026-12-20', agendaIds: ['personal'],
     });
     expect(body.result.content[0].text).toMatch(/Título muito longo/);
   });

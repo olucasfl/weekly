@@ -2,6 +2,7 @@ import webpush from 'web-push';
 import { prisma } from '../lib/prisma.js';
 import { env } from '../env.js';
 import { buildWeekOccurrences } from '../../../shared/src/recurrence.js';
+import { copiasParaMembros } from './sharedPush.js';
 
 /*
  * As funções puras abaixo são exportadas só para o teste (T4) poder chamá-las.
@@ -143,6 +144,19 @@ export function startNotificationJob() {
         include: {
           user: { include: { pushSubscriptions: true } },
           extraOccurrences: { select: { date: true } },
+          // Agendas compartilhadas: quem mais é avisado (membros que não desligaram o aviso).
+          agendas: {
+            select: {
+              agenda: {
+                select: {
+                  members: {
+                    where: { notify: true },
+                    select: { userId: true, user: { include: { pushSubscriptions: true } } },
+                  },
+                },
+              },
+            },
+          },
         },
       });
 
@@ -175,6 +189,12 @@ export function startNotificationJob() {
         const list = byUser.get(t.userId) ?? [];
         list.push(t);
         byUser.set(t.userId, list);
+        // Agenda compartilhada: cada outro membro recebe o item como se fosse dele.
+        for (const copia of copiasParaMembros(t)) {
+          const dele = byUser.get(copia.userId) ?? [];
+          dele.push(copia as unknown as typeof t);
+          byUser.set(copia.userId, dele);
+        }
       }
 
       const nowMs = Date.now();
@@ -251,7 +271,7 @@ export function startNotificationJob() {
               const diff = nowMin - reminderAt;
               if (diff < 0 || diff > 1) continue;
 
-              const dedupeKey = `${task.id}-${dateStr}-${reminderAt}-${tz}`;
+              const dedupeKey = `${task.id}-${task.userId}-${dateStr}-${reminderAt}-${tz}`;
               if (sentThisMinute.has(dedupeKey)) continue;
               sentThisMinute.set(dedupeKey, nowMs);
 
@@ -292,7 +312,7 @@ export function startNotificationJob() {
                 const diff = nowMin - startMin;
                 if (diff < 0 || diff > 1) continue;
 
-                const dedupeKey = `day-${task.id}-${dateStr}-${reminderDays}-${tz}`;
+                const dedupeKey = `day-${task.id}-${task.userId}-${dateStr}-${reminderDays}-${tz}`;
                 if (sentThisMinute.has(dedupeKey)) continue;
                 sentThisMinute.set(dedupeKey, nowMs);
 

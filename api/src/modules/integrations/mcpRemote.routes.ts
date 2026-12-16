@@ -34,6 +34,7 @@ import { zodMessage } from '../../lib/zodError.js';
 import { taskInputSchema, taskPatchSchema } from '../tasks/tasks.routes.js';
 import { resolveToken } from './integrations.service.js';
 import { loadWeek } from '../week/week.service.js';
+import { listAgendas } from '../agendas/agendas.service.js';
 import { createTask, deleteTask, listTasks, updateTask } from '../tasks/tasks.service.js';
 import {
   assertOwnCategory, createCategory, deleteCategory, listCategories, updateCategory,
@@ -107,6 +108,17 @@ const PATCH_ITEM = z
   .partial()
   .strict();
 
+/**
+ * `agendaIds` do MCP: a IA diz em quais agendas o item vai, e `"personal"` é a Pessoal.
+ * Traduz para o que o serviço entende. Os ids que não são da pessoa viram 404 lá dentro
+ * (`requireCanCreateIn`), então a IA nunca põe item em agenda alheia.
+ */
+function lugares(agendaIds: string[]) {
+  return { inPersonal: agendaIds.includes('personal'), agendaIds: agendaIds.filter((a) => a !== 'personal') };
+}
+
+const AGENDA_FILTRO = z.string().optional().describe('Só desta agenda: "personal" ou o id de weekly_list_agendas. Omitido: todas.');
+
 /** O token vem no cabeçalho; devolve o dono e o escopo, ou null. */
 async function userFromHeader(header: string | undefined) {
   const token = header?.replace(/^Bearer\s+/i, '').trim();
@@ -127,6 +139,21 @@ async function userFromHeader(header: string | undefined) {
 function buildServer(userId: string, canWrite: boolean) {
   const server = new McpServer({ name: 'weekly', version: '1.0.0' });
 
+  /* ─── 0. as agendas da pessoa ───────────────────────────────────────────── */
+
+  server.tool(
+    'weekly_list_agendas',
+    'Lista as agendas da pessoa: a Pessoal ("personal") e as compartilhadas de que ela participa, com o papel dela em cada uma (VIEW só vê; PARTICIPATE cria e marca; EDIT_ALL edita tudo; ADMIN gerencia). Chame antes de criar itens ou metas. Convidar gente e mudar permissões só se faz no app.',
+    {},
+    async () => {
+      const agendas = await listAgendas(userId);
+      return asText([
+        { id: 'personal', nome: 'Pessoal', papel: 'ADMIN', observacao: 'Só você vê.' },
+        ...agendas.map((a) => ({ id: a.id, nome: a.name, papel: a.role, pessoas: a.memberCount })),
+      ]);
+    },
+  );
+
   /* ─── 1. a semana ───────────────────────────────────────────────────────── */
 
   server.tool(
@@ -135,8 +162,9 @@ function buildServer(userId: string, canWrite: boolean) {
     {
       weekStart: z.string().optional().describe('Primeiro dia da faixa, YYYY-MM-DD. Omitido: a semana atual.'),
       to: z.string().optional().describe('Último dia da faixa, YYYY-MM-DD. Sem ele, são 7 dias.'),
+      agendaId: AGENDA_FILTRO,
     },
-    async ({ weekStart, to }) => {
+    async ({ weekStart, to, agendaId }) => {
       const start = weekStart ?? weekStartISO(todayISO());
       const end = to ?? weekEndISO(start);
       /*
@@ -150,7 +178,7 @@ function buildServer(userId: string, canWrite: boolean) {
       }
       if (end < start) return asText({ erro: '`to` é anterior a `weekStart`.' });
       if (diffDays(start, end) > 400) return asText({ erro: 'Faixa maior que 400 dias. Peça em partes.' });
-      return asText(await loadWeek(userId, start, end));
+      return asText(await loadWeek(userId, start, end, { agenda: agendaId }));
     },
   );
 
@@ -158,9 +186,9 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_list_items',
-    'Lista as rotinas e eventos cadastrados, com a regra de recorrência de cada um. Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
-    {},
-    async () => asText(await listTasks(userId, undefined, false, { includeExternal: false })),
+    'Lista as rotinas e eventos cadastrados (da Pessoal e das agendas compartilhadas), com a regra de recorrência de cada um e em quais agendas está (agendas, createdBy). Diferente de weekly_get_week: aqui são os ITENS (a regra), lá são as OCORRÊNCIAS (os dias em que ela cai).',
+    { agendaId: AGENDA_FILTRO },
+    async ({ agendaId }) => asText(await listTasks(userId, undefined, false, { includeExternal: false, visibility: 'visible', agenda: agendaId })),
   );
 
   /* ─── 3. categorias ──────────────────────────────────────────────────────── */
@@ -194,17 +222,27 @@ function buildServer(userId: string, canWrite: boolean) {
       categoryId: z.string().optional(),
       notes: z.string().optional(),
       important: z.boolean().optional(),
+      agendaIds: z.array(z.string()).describe('OBRIGATÓRIO: em quais agendas o item vai — ids de weekly_list_agendas, "personal" para a Pessoal. Pode ser mais de uma (é um item só, que aparece em todas). Se a pessoa não disse, PERGUNTE: sem isto nada é criado.').optional(),
     },
     async (input) => {
       if (!canWrite) return RECUSA;
+      if (!input.agendaIds || input.agendaIds.length === 0) {
+        const agendas = await listAgendas(userId);
+        return asText({
+          erro: 'Nada foi criado: falta saber em quais agendas o item vai.',
+          façaAgora: 'Pergunte à pessoa em quais agendas (ela pode escolher mais de uma) e chame de novo com agendaIds.',
+          agendas: [{ id: 'personal', nome: 'Pessoal' }, ...agendas.map((a) => ({ id: a.id, nome: a.name, papel: a.role }))],
+        });
+      }
       // As mesmas regras de `POST /tasks`: formato de data e hora, tamanho do
       // título e a coerência da recorrência (mensal precisa do dia do mês etc.).
       // Sem isto o MCP aceitava o que o app recusa, e uma rotina mensal sem dia
       // era salva e nunca aparecia.
-      const valido = taskInputSchema.safeParse(input);
+      const { agendaIds, ...resto } = input;
+      const valido = taskInputSchema.safeParse(resto);
       if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const criado = await createTask(userId, valido.data as any);
+      const criado = await createTask(userId, { ...(valido.data as any), ...lugares(agendaIds) }, { via: 'mcp' });
 
       /*
        * O item é criado ANTES de cobrar o que falta, e não depois de perguntar.
@@ -250,13 +288,14 @@ function buildServer(userId: string, canWrite: boolean) {
     {
       id: z.string(),
       patch: PATCH_ITEM,
+      agendaIds: z.array(z.string()).optional().describe('Muda as agendas do item (ids, "personal" para a Pessoal). Omitido: não mexe.'),
     },
-    async ({ id, patch }) => {
+    async ({ id, patch, agendaIds }) => {
       if (!canWrite) return RECUSA;
       const valido = taskPatchSchema.safeParse(patch);
       if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return asText(await updateTask(userId, id, valido.data as any));
+      return asText(await updateTask(userId, id, { ...(valido.data as any), ...(agendaIds ? lugares(agendaIds) : {}) }, { via: 'mcp' }));
     },
   );
 
@@ -274,8 +313,8 @@ function buildServer(userId: string, canWrite: boolean) {
     async ({ taskId, date, done, skipped }) => {
       if (!canWrite) return RECUSA;
       if (!isoDate.safeParse(date).success) return asText({ erro: 'date deve estar no formato YYYY-MM-DD.' });
-      if (skipped !== undefined) return asText(await skipOccurrence(userId, taskId, date, skipped));
-      return asText(await markCompletion(userId, taskId, date, done ?? false));
+      if (skipped !== undefined) return asText(await skipOccurrence(userId, taskId, date, skipped, { via: 'mcp' }));
+      return asText(await markCompletion(userId, taskId, date, done ?? false, { via: 'mcp' }));
     },
   );
 
@@ -291,7 +330,7 @@ function buildServer(userId: string, canWrite: boolean) {
     },
     async ({ id, scope, date }) => {
       if (!canWrite) return RECUSA;
-      return asText(await deleteTask(userId, id, scope ?? 'forward', date));
+      return asText(await deleteTask(userId, id, scope ?? 'forward', date, { via: 'mcp' }));
     },
   );
 
@@ -374,12 +413,12 @@ function buildServer(userId: string, canWrite: boolean) {
 
   server.tool(
     'weekly_list_goals',
-    'Lista as metas da semana (as de toda semana + as só daquela), com o contador atual e se já foi batida.',
-    { weekStart: z.string().optional().describe('YYYY-MM-DD, dia da semana a olhar. Omitido: a semana atual.') },
-    async ({ weekStart }) => {
+    'Lista as metas da semana (as de toda semana + as só daquela), da Pessoal e das agendas compartilhadas, com o contador atual e se já foi batida.',
+    { weekStart: z.string().optional().describe('YYYY-MM-DD, dia da semana a olhar. Omitido: a semana atual.'), agendaId: AGENDA_FILTRO },
+    async ({ weekStart, agendaId }) => {
       const dia = weekStart ?? todayISO();
       if (!isoDate.safeParse(dia).success) return asText({ erro: 'weekStart deve estar no formato YYYY-MM-DD.' });
-      return asText(await listGoals(userId, weekStartISO(dia)));
+      return asText(await listGoals(userId, weekStartISO(dia), { agenda: agendaId ?? 'all' }));
     },
   );
 
@@ -391,15 +430,16 @@ function buildServer(userId: string, canWrite: boolean) {
       target: z.number().describe('Quantas vezes por semana, 1 a 99.'),
       weekStart: z.string().optional().describe('YYYY-MM-DD. Omitido: meta de toda semana.'),
       categoryId: z.string().optional(),
+      agendaId: z.string().optional().describe('Meta de uma agenda compartilhada (id de weekly_list_agendas): contador único, sem categoria. Omitido ou "personal": Pessoal. Pergunte se a pessoa tem agendas compartilhadas e não disse.'),
     },
     async (input) => {
       if (!canWrite) return RECUSA;
-      const valido = goalBody.safeParse(input);
+      const valido = goalBody.safeParse({ ...input, agendaId: input.agendaId === 'personal' ? undefined : input.agendaId });
       if (!valido.success) return asText({ erro: zodMessage(valido.error) });
       if ((await prisma.goal.count({ where: { userId } })) >= MAX_METAS) {
         return asText({ erro: `Limite de ${MAX_METAS} metas.` });
       }
-      return asText(await createGoal(userId, valido.data));
+      return asText(await createGoal(userId, valido.data, { via: 'mcp' }));
     },
   );
 
@@ -416,7 +456,7 @@ function buildServer(userId: string, canWrite: boolean) {
       if (!canWrite) return RECUSA;
       const valido = goalBody.pick({ title: true, target: true, categoryId: true }).partial().safeParse(patch);
       if (!valido.success) return asText({ erro: zodMessage(valido.error) });
-      return asText(await updateGoal(userId, id, valido.data));
+      return asText(await updateGoal(userId, id, valido.data, { via: 'mcp' }));
     },
   );
 
@@ -433,7 +473,7 @@ function buildServer(userId: string, canWrite: boolean) {
       const dia = weekStart ?? todayISO();
       if (!isoDate.safeParse(dia).success) return asText({ erro: 'weekStart deve estar no formato YYYY-MM-DD.' });
       if (!Number.isInteger(count) || count < 0 || count > 999) return asText({ erro: 'count deve ser um inteiro de 0 a 999.' });
-      return asText(await updateGoalProgress(userId, id, weekStartISO(dia), count));
+      return asText(await updateGoalProgress(userId, id, weekStartISO(dia), count, { via: 'mcp' }));
     },
   );
 
