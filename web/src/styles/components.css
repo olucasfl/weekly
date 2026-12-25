@@ -480,7 +480,12 @@
 .day-strip {
   display: flex;
   gap: var(--sp-2);
+  /* Deixa a página rolar na vertical e entrega o arrasto horizontal ao JS
+     (useSwipe): arrastar a faixa troca de semana. */
+  touch-action: pan-y;
+  transition: transform var(--dur-base) var(--ease-out);
 }
+.day-strip.is-swiping { transition: none; }
 
 .day-pill {
   flex: 1;
