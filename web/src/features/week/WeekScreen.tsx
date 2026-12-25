@@ -25,6 +25,7 @@ import {
 } from '../../components/ui';
 import { useToast } from '../../components/Toast';
 import { ItemCard } from '../items/ItemCard';
+import { useSwipe } from '../../lib/swipe';
 import { ItemForm, draftFromItem, emptyDraft } from '../items/ItemForm';
 import { GoalsCard } from '../goals/GoalsCard';
 import { DayNote } from './DayNote';
@@ -119,6 +120,10 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
   const goDay = (iso: string) => navigate(`/dia/${iso}`);
   const goWeek = (delta: number) => goDay(addDaysISO(selectedDate, delta * 7));
   const goToday = () => goDay(today);
+
+  // Arrastar a faixa dos dias para o lado troca de semana: ← vai para a próxima,
+  // → volta para a anterior. É o mesmo gesto das setas, que só existiam como botão.
+  const stripSwipe = useSwipe({ onLeft: () => goWeek(1), onRight: () => goWeek(-1) });
 
   // ─── recortes ─────────────────────────────────────────────────────────────
   const visible = useMemo(
@@ -308,7 +313,14 @@ export function WeekScreen({ view, openForm }: { view?: ViewMode; openForm?: boo
 
         {mode === 'list' && (
           <>
-            <div className="day-strip" style={{ marginBottom: 'var(--sp-6)' }}>
+            <div
+              className={`day-strip${stripSwipe.swiping ? ' is-swiping' : ''}`}
+              style={{
+                marginBottom: 'var(--sp-6)',
+                ...(stripSwipe.dx ? { transform: `translateX(${stripSwipe.dx * 0.5}px)` } : null),
+              }}
+              {...stripSwipe.bind}
+            >
               {weekDays.map((iso, i) => {
                 const count = visible.filter((o) => o.date === iso).length;
                 const allDone = count > 0 && visible.filter((o) => o.date === iso).every((o) => o.done);
